@@ -92,20 +92,21 @@ export function buildIron({plan,instep,colors}){
       grid(68,1,(u,v)=>base(mix(from,to,(1-cos(u*PI))/2),z,v?y2:y1),c);
     }
   }
-  band(x=>ySole(x)-4,x=>ySole(x)+2,([x])=>color(welt,.81+.31*taper(436,478,x)));
-  band(x=>ySole(x)+2,x=>ySole(x)+8,color(welt,.8));
-  band(x=>ySole(x)+8,x=>lower(x)-3,color(rubber,1.12),heelEnd);
+  const edgeFinish=([x])=>taper(240,290,x)*(1-taper(1010,1054,x));
+  band(x=>ySole(x)-4,x=>ySole(x)+2,p=>color(welt,.79+.29*taper(436,478,p[0]),.63*edgeFinish(p)));
+  band(x=>ySole(x)+2,x=>ySole(x)+8,p=>color(welt,.77,.5*edgeFinish(p)));
+  band(x=>ySole(x)+8,x=>lower(x)-3,(p,u,v)=>color(rubber,v?.98:1.28,.69*edgeFinish(p)),heelEnd);
   band(x=>lower(x)-3,lower,color(rubber,.83),heelEnd);
   grid(100,6,(u,v,i,j)=>{
     const [t,z]=loop(u,heelEnd),p=base(t,z,ySole);
     const h=p[1]+8,baseY=heelBottom(p[0]);
     p[1]=[h,h+3,h+11,mix(h,baseY,.56),baseY-10,baseY-3,baseY][j];
     return heelTaper(p,v);
-  },([x],u,v)=>color([75,49,43],.84+.17*sin(v*PI),0,.83*(1-taper(245,331,x))),true);
+  },(p,u,v)=>color([75,49,43],.85+.16*sin(v*PI),.82*edgeFinish(p)*taper(.068,.10,abs(.5-u)),.83*(1-taper(245,331,p[0]))),true);
   // Curved ground-facing tread and separate heel. The stitched welt stays
   // level across its width and rises independently along the length.
   for(const [a,b,y,c] of [[0,1,x=>ySole(x)-3,color(welt)],[heelEnd,1,lower,color(rubber,1,-1)],[0,heelEnd,heelBottom,color(rubber,1,-1)]]){
-    grid(84,5,(u,v)=>{
+    grid(84,2,(u,v)=>{
       const p=base(mix(a,b,.5-.5*cos(u*PI)),v*2-1,y);
       return y===heelBottom?heelTaper(p,1):p;
     },c);
@@ -182,7 +183,15 @@ export function buildIron({plan,instep,colors}){
     const drop=clamp((level-7)/5)*clamp((end-level)/5)*clamp((x-450)/300);
     const crown=drop*pow(abs(sin(theta)),2.25)*46;
     const y=mix(mix(y0,y1,t*t)+crown,ySole(x)+1,clamp((level-(end-4))/4));
-    const dip=clamp(1-abs(theta)/.42)*clamp((8.8-level)/.5);
+    const a=abs(theta);
+    const bed=1-taper(7.9,9.7,level);
+    const dip=(1-taper(.1,.54,a))*bed;
+    const centerline=mix(toe,back,.09);
+    const toeRoll=taper(3.2,7.6,level);
+    const eye=centerline+toeRoll*18;
+    const bedX=eye+11-11*pow(a/.61,2);
+    const shaft=mix(x,bedX,bed*(1-taper(.55,1.04,a)));
+    const recess=dip*(3+toeRoll*7);
     // At the heel use actual distances along the boot. A fraction of the
     // ever-longer instep makes a false waist and pinches the backstay.
     const d=x-back,h=heelAt(y);
@@ -191,7 +200,12 @@ export function buildIron({plan,instep,colors}){
     const zz=h.center+sign*breadth*arc;
     const z=mix(zz,across,taper(91,224,d));
     const rise=backstay(y,z,d,h);
-    return [x-(dip*9)-rise*(1-q),y-8*pow(dip,2)*clamp(1-level),z+sign*rise*arc];
+    // Keep the toe leather round over the forefoot. An inset at the
+    // cap seam and a slightly higher roll soften the otherwise flat crown.
+    const front=taper(762,853,x)*(1-taper(843,910,y));
+    const roll=front*(16*pow(abs(sin(theta)),2)-4);
+    const cap=taper(842,854,x)*(1-taper(856,904,x))*(1-taper(850,922,y));
+    return [shaft-dip*5-rise*(1-q),y+recess+roll-3*cap,z+sign*rise*arc];
   }
   // The one-piece counter rounds over at the collar, wraps the shaft,
   // flares out over the ankle, and then continues to the welt. Integrate
@@ -227,9 +241,14 @@ export function buildIron({plan,instep,colors}){
     const contour=1-.24*(1-taper(1.8,6,abs(distance)))+.12*(1-taper(2,7,abs(distance+10)));
     const rim=taper(0,.025,v),hem=taper(1,15,ySole(x)-y);
     const rear=(1-taper(20,83,d))*taper(-.006,.007,v);
-    const weight=.98*taper(v*end<8?.77:.47,v*end<8?1.15:.84,theta)*hem*rim*taper(20,47,d);
-    const shade=(1.12-.24*clamp((v-.77)/.24))*(1+.15*taper(823,858,x));
-    return color(tongue?dark:leather,shade*contour,weight,rear);
+    const lining=(1-taper(.22,.42,theta))*(1-taper(7.8,8.65,v*end))*.73;
+    const zone=1-taper(8.5,9.6,v*end);
+    const front=taper(765,808,x);
+    const side=taper(.46+zone*.52,.84+zone*.28,theta);
+    const weight=.98*mix(side,1,front)*hem*rim*taper(20,47,d);
+    const shadow=(1-taper(.55,1.07,theta))*taper(.14,.32,theta)*(1-taper(8.12,9.24,v*end));
+    const shade=1.15-.25*clamp((v-.77)/.24);
+    return color(tongue?dark:leather,shade*contour*(1-.44*shadow),weight*(1-shadow),lining||rear);
   },true);
   // Rolled collar, open well and progressively darker lining.
   function inside(a,t){
@@ -240,42 +259,81 @@ export function buildIron({plan,instep,colors}){
   grid(64,4,(u,t)=>inside((2*u-1)*PI,t),(_,u,t)=>color([104,58,37],1-.89*t),true);
   grid(64,1,(u,t)=>t?[386,680,-22]:inside((2*u-1)*PI,1),color([16,9,8]),true);
   tube(t=>skin(t,0),2.6,color([121,70,50]),64,5,true);
-  // Only the edge of the tongue changes depth here. The photo already
-  // contains collar, cap, vamp and counter stitching.
-  for(const s of [-1,1])tube(t=>ring(t*8.55,.42*s),2.1,color(dark,.89),24,5);
-  // Tongue projects above the collar and sits behind seven crossed laces.
-  grid(20,6,(u,v)=>{
-    const a=(u-.5)*1.09,[x,y,z]=ring(0,a);
-    return [x-(1-v)*35,y-(1-v)*(28+29*sin(PI*u)),z];
-  },color(leather,1.15));
-  const laceLevels=[.87,2.23,3.48,4.56,5.72,6.85,7.98];
+  // The two leather facings curl up off the vamp. The edge is furthest
+  // forward beside the tongue and returns to the double seam on the side.
+  // These rows give angle around the boot and the last ring under the edge.
+  const lowerEdge=[[.30,8.12],[.39,8.36],[.5,8.73],[.61,9.04],[.75,9.55],[.88,10.22],[.98,10.97],[1.08,11.96]];
+  function facing(level,a,s,under=0){
+    const [x,y,z]=ring(level,s*a);
+    const toe=taper(3.2,7.7,level);
+    const along=curve(lowerEdge,a)-level;
+    const tip=1-taper(0,1.64,along);
+    const outside=1-taper(.65,1.08,a);
+    const lift=(5+2*(1-taper(.32,.61,a))+tip*13)*outside;
+    const h=lift-under-.7*taper(1.01,1.08,a);
+    const brim=tip*(1-taper(.36,.64,a))*8;
+    return [x+h*(.78-.45*toe)-brim,y-h*(.2+.81*toe)-brim*.6,z+s*h*(.72-.41*toe)];
+  }
+  for(const s of [-1,1]){
+    // The last few rings roll under. The inner and forward cuts have
+    // thickness even when looking into the opening from the toe.
+    const arc=[.30,.31,.34,.40,.48,.55,.61,.68,.75,.81,.88,.95,1.01,1.08];
+    const strip=(i,j)=>{
+      const a=arc[i],end=curve(lowerEdge,a);
+      const level=j<13?j*.56:mix(6.72,end,[.24,.47,.67,.82,.94,1,1,.99][j-13]);
+      const fold=[0,1.65,7][Math.max(0,j-18)];
+      return facing(level,a,s,fold);
+    };
+    grid(arc.length-1,20,(u,t,i,j)=>strip(i,j),([x,y,z],u,t)=>{
+      const hem=taper(.92,.983,t),welt=taper(.64,.9,u),lip=1-taper(0,.1,u);
+      const finish=.98*welt*(1-hem)*taper(0,.11,t);
+      const piping=1-.36*(1-taper(.005,.07,abs(u-.769)))-.26*(1-taper(.002,.05,abs(u-.154)));
+      return color(leather,(1.19+lip*.28-.19*welt)*(1-.69*hem)*piping,finish);
+    });
+    grid(20,2,(_,v,j)=>{const [x,y,z]=strip(0,j);return [x-6*v,y+4*v,z-s*5*v];},
+      (_,u,t)=>color(dark,.98-.65*t));
+  }
+  // Bent leather tongue with a rounded, returned top. Its lower end is
+  // buried in the instep so it cannot detach from the boot in profile.
+  grid(22,9,(u,v,i,j)=>{
+    const w=2*u-1,a=w*(.51+.13*sin(PI*v)),[x,y,z]=ring(0,a);
+    const drop=18*w*w-3*w;
+    const dx=[1,-1,-9,-19,-22,-24,-26,-19,-10,-6][j];
+    const dy=[35,-5,-26,-49,-53,-54,-52,-22,-1,35][j];
+    return [x+dx-9*w*w,y+dy+drop*sin(PI*v),z];
+  },(_,u,t)=>color(leather,t<.48?1.04+.28*sin(PI*u):t<.65?1.46:.53,0,t<.48?.91:0));
+  const laceLevels=[.87,2.23,3.48,4.63,5.64,6.73,7.88];
+  const mount=(level,side)=>facing(level,.61,side);
   for(const [index,level] of laceLevels.entries()){
     for(const side of [1,-1]){
-      const a=side*.61,pt=ring(level,a);
-      const tangent=norm(sub(ring(level,a+.02),ring(level,a-.02)));
-      const down=norm(sub(ring(level+.05,a),ring(level-.05,a)));
+      const pt=mount(level,side);
+      const tangent=norm(sub(facing(level,.63,side),facing(level,.59,side)));
+      const down=norm(sub(mount(level+.04,side),mount(level-.04,side)));
       let normal=norm(cross(tangent,down));if(normal[0]<0)normal=normal.map(x=>-x);
       const up=cross(normal,tangent);
-      const center=plus(pt,normal,2);
+      const center=plus(pt,normal,2.3);
       const circle=(u,r,d)=>plus(plus(plus(center,normal,d),tangent,cos(TAU*u)*r),up,sin(TAU*u)*r);
-      grid(14,6,(u,v)=>circle(u,10+2.4*cos(TAU*v),2.7*sin(TAU*v)),color(brass,1.28),true,true);
+      grid(14,6,(u,v)=>circle(u,10+2.35*cos(TAU*v),2.6*sin(TAU*v)),color(brass,1.15),true,true);
       if(index<3){
-        grid(14,4,(u,v)=>circle(u,[6,6,12,11,0][Math.round(v*4)],v*14),color(brass,1.18),true);
+        grid(14,5,(u,v)=>circle(u,[6,6,12,12,9,0][Math.round(v*5)],v*14),color(brass,1.14),true);
       }else grid(14,1,(u,v)=>circle(u,10*v,1),color([26,15,12]),true);
       if(index===laceLevels.length-1&&side===-1)continue;
       const other=laceLevels[index+1]??level;
+      // Anchor both ends in their hardware. Cross over/under with a
+      // shallow bow across the tongue, then run the bottom lace straight.
+      const start=mount(level,side),finish=mount(other,-side);
       const cord=t=>{
-        const at=mix(level,other,t),theta=side*.61*(1-2*t);
-        const p=ring(at,theta);
-        const height=5+sin(PI*t)*(side>0?12:17);
-        return [p[0]+height*.77,p[1]-height*clamp((at-1)/5)*.67,p[2]];
+        const p=plus(start,sub(finish,start),t),toe=taper(3.2,7,level);
+        const bend=Math.sin(t*PI);
+        const height=5+Math.min(1,bend*3)*4+bend*(side>0?5:15);
+        return [p[0]+height*(1-.30*toe),p[1]-height*(.19+.73*toe),p[2]];
       };
-      tube(cord,5.2,color([39,28,27]),16,6);
+      tube(cord,4.95,(_,u,t)=>color([46,33,29],1+.2*cos(u*TAU*2+t*TAU*7)),14,7);
     }
   }
   // 14 bytes per vertex. Coordinates use quarter pixels, normals use signed
   // normalized bytes and a signed material weight selects profile or outsole.
-  // The last byte blends a calibrated rear projection into that material.
+  // The last byte blends the backstay or the tongue based on position.
   const count=V.length;
   if(count>=65535)throw Error('Too many vertices');
   const bin=new DataView(new ArrayBuffer(8+count*14+I.length*2));

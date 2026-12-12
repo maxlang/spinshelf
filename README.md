@@ -18,9 +18,29 @@ Tap any boot and drag on two axes to rotate it. Hold before dragging to lift ins
 
 Open [the Iron Ranger 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron#aisle) or tap the boot with a **3D** tag on a mobile aisle shelf. Select **Sole** to see the difference between the inner and outer curves. From **Side**, drag up to see the tread or down to look into the collar. **Front**, **Heel** and **Top** are fixed views of the same surface.
 
-The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplied eight references. A ninth [rear view from Red Wing London](https://www.redwinglondon.com/products/red-wing-iron-ranger-boots-8111) anchors the backstay and heel counter. The side profile and outsole guide the length, toe spring, arch and tread. Each leather panel uses a fixed blend of the relevant views. Stitching already visible in the photos stays in those photos. The geometry includes the rounded counter, laces, an open collar, a separate heel block and raised tread.
+The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplies eight references. A ninth [rear view from Red Wing London](https://www.redwinglondon.com/products/red-wing-iron-ranger-boots-8111) anchors the backstay and heel counter. The side profile and outsole guide the length, toe spring, arch and tread. In the [three-quarter view](https://maxlang.github.io/spinshelf/dist/?boot=iron&view=laces#aisle), look just ahead of the bottom lace. The two leather facings curve up off the vamp and fold back under their edges. The eyelets and crossed cords follow the raised surface.
 
-The viewer loads the 495 kB mesh when needed. It requests the profile, rear and sole directly from the image hosts, with caching and credentials disabled. It samples the side and sole at 640 × 640 and the rear crop at 320 × 640. Closing the viewer cancels pending work and releases those buffers. The fitted shape and vertex colors still work if a host blocks a request. The repository contains measurements, a mesh and source URLs. It omits the source photographs.
+Select **Photos** to check the original product details. Swipe or use the arrows to browse eight manufacturer photos. Tap to magnify, drag to pan, or pinch. Closing Photos returns to the same 3D pose. The loupe requests one image at a time and drops the previous image when you switch or close it.
+
+The viewer loads the 491 kB mesh on demand. It requests profile, tongue and toe, rear and sole directly from the image hosts with caching and credentials disabled. Two crops preserve original pixels from the 1,200-pixel views (912 × 608 and 368 × 556). The sole uses 640 × 640 and the heel uses 320 × 640. The stitching wraps over the toe from a single source. The open boot photo contributes leather only where it agrees with the tied boot. The fitted shape and vertex colors still work if a host blocks a request. The repository contains measurements, a mesh and source URLs. It omits the source photographs.
+
+While the fitted boot turns, a small filter smooths high-contrast edges. When it stops, the viewer takes four separate color and depth samples per pixel and averages them according to coverage. It computes a strip each frame, reuses up to 1.25 MiB of color and depth scratch space and presents the completed image in one step. The final canvas is capped at 640,000 pixels on the compact path and 880,000 on desktop. Those limits exclude the source textures, display buffers and browser overhead. A new turn interrupts refinement. Closing the viewer cancels outstanding work and releases the buffers. The aisle keeps its separate thumbnail budget.
+
+### Extending the viewer to other products
+
+The fitted 8111 is one hand-calibrated example. The following is a proposed selection policy for a broader catalog.
+
+| Available product data | Representation to try | Check before enabling full rotation |
+|---|---|---|
+| Merchant glTF or GLB | Use the supplied mesh with matching materials and part transforms | Confirm the SKU, dimensions, color, units and joint limits |
+| A consistent turntable or many overlapping views | Fit a textured mesh or a Gaussian splat with a simple collision mesh | Withhold several angles and compare outlines, highlights, seams, and small features |
+| Several catalog shots | Fit a category template or evaluate a sparse-view reconstruction on a server | Verify foreground masks, camera poses, part positions and detail against an unused view |
+| One photo, mismatched variants or major unseen surfaces | Show the original photos with modest depth or a limited orbit | Keep unsupported angles out of the purchase view |
+
+1. Group images by exact product, color, left or right item, and state. Separate tied, untied, worn, paired and detail shots before estimating camera positions. Retain a close-up as a material reference even when it cannot supply geometry. [Apple’s capture guidance](https://developer.apple.com/documentation/realitykit/capturing-photographs-for-realitykit-object-capture/) explains how overlap and movement affect alignment.
+2. Use one consistent pose for flexible parts. For the 8111, isolate the cords from the leather and route one set through the eyelets. For headphones, fit the cups separately from the band. Give an earbud case a hinge with a measured axis and stops. Share geometry between colors only after checking the silhouettes, seams and hardware. The [glTF material variants extension](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_variants) supports switching finishes.
+3. Benchmark [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) on stable captures. Changed laces, lighting and occlusions are separate problems. [WildGaussians](https://proceedings.neurips.cc/paper_files/paper/2024/hash/25c0fe7b157821dd3140727dc07461da-Abstract-Conference.html) addresses inconsistent inputs. [GRM](https://arxiv.org/abs/2403.14621) is a sparse-view candidate. [SuGaR](https://arxiv.org/abs/2311.12775) describes binding splats to an editable mesh. Use a rigid or jointed proxy for picking and physics.
+4. Test on unseen product photos. Track silhouette overlap, the error in projected landmarks such as eyelets, material color under comparable lighting, and visible defects during rotation. Reject doubled seams, incorrect hardware and invented logos. On a physical phone, measure time to first interaction, slow frames and peak memory across repeated opens and closes. Stream a single detailed product only after selection.
 
 ### Time an 8111 rebuild
 
@@ -137,6 +157,7 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
 | wayfinding.js, aisle-plan.js | Lock swipes to one axis and compute shelf and bay positions |
 | iron.js, iron-sources.js, iron-heel.js | Calibrate and render the fitted 8111 |
+| iron-photos.js | Inspect one full-resolution Red Wing photograph at a time |
 | iron-measure.js, iron-build.js, tools/ | Measure reference photos and build the mesh in Node or in a browser |
 | iron-bench.js, iron-timing.js | Time optional worker builds and report results on the device |
 | aisle.js, aisle-canvas.js, aisle.css, walk-import.js | Project the aisle and stream local or remote catalog previews |

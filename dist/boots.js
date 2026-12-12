@@ -5,8 +5,9 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=8';
-import {loadIron,finishIron} from './iron.js?v=8';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=9';
+import {loadIron,finishIron,refineIron} from './iron.js?v=9';
+import {openPhotos} from './iron-photos.js?v=9';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -826,11 +827,11 @@ window.addEventListener('keydown',e=>{
 let viewer=null,detailOrder=[];
 function stopViewer(){
   if(!viewer)return;
-  cancelAnimationFrame(viewer.raf);
+  cancelAnimationFrame(viewer.raf);cancelAnimationFrame(viewer.refining);
   viewer.abort?.abort();viewer.resize?.disconnect();
   if(viewer.model.fitted){
     viewer.model.textures.fill(null);
-    viewer.model.depth=viewer.model.screen=null;
+    viewer.model.depth=viewer.model.screen=viewer.model.samples=viewer.model.edgeRows=null;
   }
   viewer=null;
   const canvas=$('modelCanvas');
@@ -844,31 +845,52 @@ function startViewer(r,model){
   stopViewer();
   const canvas=$('modelCanvas'),port=$('modelPort'),ctx=canvas.getContext('2d');
   let W=port.clientWidth,H=port.clientHeight;
-  let s=Math.min(.87*W,model.mesh.rx*H*.72);
+  let s=Math.min(.91*W,model.mesh.rx*H*.74);
   let size=s/model.mesh.rx;
   const full=!!model.fitted;
   let floor=full?H*.5:H*.874-size*.515;
   const b=body('boot',W/2,floor);
-  const v=viewer={r,model,raf:0};
+  const v=viewer={r,model,raf:0,refining:0};
   let cw=s*1.19,ch=size*1.34;
   const shadow=$('modelShadow');
-  let dimensions=0;
-  function fitCanvas(interactive){
-    const quality=full?(interactive?1.15:2):1.55;
-    const scale=compact?Math.min(quality,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
-    if(scale===dimensions)return;
+  let dimensions=0,high=null,settled=false;
+  // Keep motion and the final still on a single canvas. Finish one strip
+  // per frame and present the entire sharper image at once, only if the
+  // user is still inspecting the same pose. A new drag cancels the job.
+  function fitCanvas(){
+    const scale=full?Math.min(1.4,Math.sqrt(160000/(cw*ch))):
+      compact?Math.min(1.55,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
+    const w=Math.round(cw*scale),h=Math.round(ch*scale);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     dimensions=scale;
-    canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
     canvas.style.width=cw+'px';canvas.style.height=ch+'px';
     shadow.style.width=s*.95+'px';
-    dirty=true;
+  }
+  function cancelRefinement(){
+    cancelAnimationFrame(v.refining);v.refining=0;settled=false;
+  }
+  function refine(fit){
+    const scale=Math.min(Math.max(2,devicePixelRatio)*Math.max(1,zoom),Math.sqrt((compact?640000:880000)/(cw*ch)));
+    const w=Math.floor(cw*scale),h=Math.floor(ch*scale);
+    if(!high||high.width!==w||high.height!==h)high=ctx.createImageData(w,h);
+    const job=refineIron(model,w,h,angle,pitch,size*scale/fit,high.data);
+    function step(){
+      v.refining=0;
+      if(viewer!==v||dirty||document.hidden)return;
+      if(!job.next().done){v.refining=requestAnimationFrame(step);return;}
+      canvas.width=w;canvas.height=h;ctx.putImageData(high,0,0);
+      settled=true;
+    }
+    v.refining=requestAnimationFrame(step);
   }
   let angle=full?.68:orientation[camera]||.38,spin=false,previous=0,dirty=true,hand=null,velocity=0;
   const spinButton=$('spinBoot');
   let pitch=full?.16:.054,zoom=1,held=0,pinch=0,initialZoom=1;
   // Align the heel camera with the long axis of the asymmetric last.
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
-  const heelFirst=full&&new URLSearchParams(location.search).get('view')==='heel';
+  const view=full&&new URLSearchParams(location.search).get('view');
+  const heelFirst=view==='heel';
+  if(view==='laces'){angle=.8;pitch=.22;zoom=1.08;}
   if(heelFirst)[angle,pitch]=heel;
   const presets=[['sideBoot',0,.045],['frontBoot',Math.PI/2,.045],['backBoot',...heel]];
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
@@ -885,12 +907,11 @@ function startViewer(r,model){
     const moving=stepBody(b,dt,{size,floor,ceiling:size*.52,left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
     if(spin){angle+=dt*.84;dirty=true;}
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
-    // Keep one bounded canvas. Resolve fine detail once motion stops.
-    fitCanvas(spin||Math.abs(velocity)>.025||hand?.intent.mode==='turn');
-    // Keep enough room for the pitch of a long toe at the front and rear.
+    const turning=spin||Math.abs(velocity)>.025||hand?.intent.mode==='turn'||fingers.size>1;
+    const fit=full?Math.max(1,(Math.abs(Math.cos(pitch))+Math.abs(Math.sin(pitch))*(.70+Math.abs(Math.sin(angle))))/1.24)
+      :1+.34*Math.abs(Math.sin(angle)*pitch);
     if(dirty){
-      const fit=full?Math.max(1,(Math.abs(Math.cos(pitch))+Math.abs(Math.sin(pitch))*(.70+Math.abs(Math.sin(angle))))/1.24)
-        :1+.34*Math.abs(Math.sin(angle)*pitch);
+      cancelRefinement();fitCanvas();
       drawBoot(ctx,model,angle,pitch,s*dimensions/fit);
       for(const [id,y,p] of presets){
         const selected=!spin&&Math.cos(angle-y)>.999&&Math.abs(pitch-p)<.035;
@@ -898,9 +919,25 @@ function startViewer(r,model){
       }
       dirty=false;
     }
+    if(full&&!turning&&!settled&&!v.refining)refine(fit);
     canvas.style.transform='translate3d('+(b.x-cw/2)+'px,'+(b.y-ch/2)+'px,0) rotate('+b.roll+'rad) scale('+zoom+')';
     shadow.style.opacity=String(clamp(1-(floor-b.y)/size,.2,1)*(full?Math.cos(pitch)**2:1));
     shadow.style.left=b.x+'px';
+    if(full){
+      // The heel and ball rest at different depths in a three-quarter
+      // view. Follow their projected contact line as the camera tilts.
+      const sin=Math.sin(angle),cos=Math.cos(angle);
+      const base=size*zoom/(fit*(1+.059*sin*sin));
+      const contact=x=>{
+        const z=-sin*x,k=base/(1-.177*(z*Math.cos(pitch)-.49*Math.sin(pitch)));
+        return [k*x*cos,k*(.49*Math.cos(pitch)+z*Math.sin(pitch))];
+      };
+      const [hx,hy]=contact(.57),[tx,ty]=contact(-.31);
+      shadow.style.left=b.x+(tx+hx)/2+'px';
+      shadow.style.top=floor+(hy+ty)/2+'px';
+      shadow.style.width=Math.abs(tx-hx)+base*.64+'px';
+      shadow.style.transform='translate(-50%,-50%) rotate('+Math.atan((hy-ty)*(hx-tx)/((hx-tx)**2+base*base*.044))+'rad)';
+    }
     if(moving||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
   }
   function tick(){if(v===viewer&&!v.raf)v.raf=requestAnimationFrame(draw);}
@@ -909,9 +946,9 @@ function startViewer(r,model){
     if(v!==viewer||!port.clientWidth||!port.clientHeight)return;
     if(W===port.clientWidth&&H===port.clientHeight)return;
     W=port.clientWidth;H=port.clientHeight;
-    s=Math.min(.87*W,model.mesh.rx*H*.72);size=s/model.mesh.rx;
+    s=Math.min(.91*W,model.mesh.rx*H*.74);size=s/model.mesh.rx;
     floor=full?H*.5:H*.874-size*.515;
-    cw=s*1.19;ch=size*1.34;dimensions=0;
+    cw=s*1.19;ch=size*1.34;dirty=true;
     b.x=W/2;b.y=floor;tick();
   });
   v.resize.observe(port);
@@ -945,7 +982,7 @@ function startViewer(r,model){
   port.onpointermove=e=>{
     if(!fingers.has(e.pointerId))return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(fingers.size>=2){zoom=clamp(initialZoom*distance()/pinch,.75,2);tick();return;}
+    if(fingers.size>=2){cancelRefinement();zoom=clamp(initialZoom*distance()/pinch,.75,2);tick();return;}
     if(!hand||e.pointerId!==hand.id)return;
     const x=e.clientX-hand.rect.x,y=e.clientY-hand.rect.y;
     const mode=decide(hand.intent,e.clientX,e.clientY,e.timeStamp,'viewer');
@@ -963,7 +1000,7 @@ function startViewer(r,model){
     tick();
   };
   port.onpointerup=port.onpointercancel=port.onlostpointercapture=e=>{
-    fingers.delete(e.pointerId);
+    if(fingers.delete(e.pointerId))tick();
     if(!hand||e.pointerId!==hand.id)return;
     clearTimeout(held);
     if(b.grip)release(b);
@@ -972,7 +1009,7 @@ function startViewer(r,model){
     hand=null;tick();
   };
   port.ondblclick=()=>setAngle(.43);
-  port.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.75,2);tick();};
+  port.onwheel=e=>{e.preventDefault();cancelRefinement();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.75,2);tick();};
   port.onkeydown=e=>{
     if(e.key===' '){e.preventDefault();spinButton.click();}
     else if(e.key.startsWith('Arrow')){
@@ -985,17 +1022,17 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js').then(({timingPanel})=>{
+      import('./iron-timing.js?v=9').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
-          model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;
+          model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
           model.screen=null;dirty=true;tick();
         });
       }).catch(()=>{if(v===viewer)$('ironBench').hidden=true;});
     }
     finishIron(model,()=>{dirty=true;tick();},v.abort.signal,heelFirst).then(()=>{
       if(v!==viewer)return;
-      $('fitCaption').textContent=model.textures.every(Boolean)?'8111 · Live leather, heel and tread detail':'8111 · Approximate finish';
+      $('fitCaption').textContent=model.textures.every(Boolean)?'Photo-textured 3D':'Approximate finish';
     });
   }
 }
@@ -1024,7 +1061,7 @@ function detail(r){
   const d=$('details'),panel=$('detailContents');
   panel.innerHTML=`
    <div class="stickyClose"><button class="close floating" aria-label="Close">${sym('X')}</button></div>
-   <div class="visual">
+   <div class="visual${r.id==='iron'?' iron':''}">
     <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate. Hold to lift.">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
@@ -1035,7 +1072,7 @@ function detail(r){
    </div>
    <div class="facts">
     <div class="maker"></div><h2 id="detailTitle"></h2><p class="variant"></p>
-    ${r.id==='iron'?'<p id="fitCaption">8111 · Fitted from nine views</p>':''}
+    ${r.id==='iron'?`<div class="ironInfo"><p id="fitCaption">8111 · Fitted from nine views</p><button id="seePhotos">${sym('Image')}Photos</button></div>`:''}
     ${r.id==='iron'&&new URLSearchParams(location.search).has('bench')?`
       <section id="ironBench" aria-label="Device benchmark">
        <button type="button" class="primary" disabled>Time a rebuild</button>
@@ -1055,6 +1092,10 @@ function detail(r){
   $('detailTitle').textContent=r.name;
   panel.querySelector('.variant').textContent=r.variant;
   $('modelPoster').append(thumbnail(r));
+  if($('seePhotos'))$('seePhotos').onclick=()=>{
+    if($('spinBoot').getAttribute('aria-pressed')==='true')$('spinBoot').click();
+    openPhotos(sym,r.link);
+  };
   const specs=panel.querySelector('.specGroup');
   for(const [k,value] of [['Upper',r.material],['Toe',r.toe],['Sole',r.sole],['Fastening',r.closure]]){const line=node('div');line.append(node('span','',k),node('b','',value));specs.append(line);}
   $('soldRecords').querySelector('p').textContent=r.note;

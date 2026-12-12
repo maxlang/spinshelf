@@ -370,3 +370,31 @@ body.boots{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-directio
 @media(min-width:981px){
  .tray.maybe,.tray.wish{width:183px;min-width:183px}
 }
+
+/* A neutral studio surround keeps the leather and the contact shadow legible. */
+.visual.iron{background:radial-gradient(ellipse at 46% 45%,#fdfcf9,#eeebe5 85%)}
+.iron #modelShadow{background:radial-gradient(ellipse closest-side,#3821135e,#57382023 60%,transparent);filter:blur(4px);height:9%;bottom:8%}
+.iron #modelShadow::after{content:'';position:absolute;inset:37% 8% 20%;background:radial-gradient(ellipse closest-side,#2f1d1461,transparent)}
+.iron #angleButtons{box-shadow:0 3px 16px #4833230e}
+.iron .switchBoot button{background:#ffffffd9}
+.iron .switchBoot{left:0}
+.ironInfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px 0 15px}
+.ironInfo #fitCaption{font-size:.83rem;margin:0;color:#635b50}
+#seePhotos{padding:0 13px;height:39px;font-size:.9rem;background:#f1efeb;border-radius:22px;flex:none}
+#seePhotos:hover{background:#e9e5de}
+#seePhotos svg{width:17px;height:17px}
+#ironPhotos{padding:0;width:min(94vw,780px,calc(92dvh - 132px));overflow:hidden}
+.photoBar,.photoNav{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:60px;padding:10px 14px 10px 20px}
+#ironPhotos .original{background:#f2f2f2;overflow:hidden;isolation:isolate;aspect-ratio:1;position:relative;display:grid;place-items:center;touch-action:none;user-select:none;cursor:zoom-in}
+#ironPhotos .zoomed{cursor:grab}
+#ironPhotos .zoomed:active{cursor:grabbing}
+#ironPhotos img{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;object-fit:contain}
+#ironPhotos a{text-decoration:underline}
+#ironPhotos .magnify,.photoNav button{width:44px;height:44px;flex:none;background:#f2f2f2;border-radius:50%}
+#ironPhotos .magnify{position:absolute;bottom:14px;right:14px;background:#fffe}
+#ironPhotos button svg{width:20px;height:20px}
+.photoNav{padding:12px 14px}
+.photoNav span{text-align:center;font-weight:700;font-size:.95rem}
+.photoNav small{display:block;color:#736c63;font-size:.83rem;font-weight:400}
+@media(max-width:760px){.iron .switchBoot{left:12px;width:auto}.ironInfo{margin:-6px 0 12px}}
+@media(max-height:450px){#ironPhotos{width:90dvh}.photoNav,.photoBar{position:absolute;inset:auto 0 0;z-index:1;background:#ffffffe8;padding:4px 9px;min-height:0}.photoBar{top:0;bottom:auto}#ironPhotos .magnify{bottom:60px}}

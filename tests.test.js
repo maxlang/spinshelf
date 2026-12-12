@@ -593,7 +593,7 @@ test('mobile walk reuses its canvas pool, skips image encodes and releases buffe
 
 import {stopAt,beginSwipe,trackSwipe,destination} from './dist/wayfinding.js';
 import {readFileSync} from 'node:fs';
-import {decodeIron,renderIron,finishIron} from './dist/iron.js';
+import {decodeIron,renderIron,refineIron,finishIron} from './dist/iron.js';
 import {gallery,rearView} from './dist/iron-sources.js';
 import {buildIron} from './dist/iron-build.js';
 import {newFit,measureIron} from './dist/iron-measure.js';
@@ -655,7 +655,7 @@ test('the preprocessed mesh is valid, fits 16-bit indices and has distinct upper
   assert.ok(v.every(Number.isFinite)&&i.every(idx=>idx*12<v.length));
   assert.ok(v.some((n,j)=>j%12===9&&n<-.9));
   assert.ok(v.some((n,j)=>j%12===9&&n>.9));
-  assert.deepEqual(textures,[null,null,null]);
+  assert.deepEqual(textures,[null,null,null,null]);
   assert.throws(()=>decodeIron(new ArrayBuffer(11)),/fit data/);
 });
 test('the untextured 8111 has a curved asymmetric outsole, a raised toe and a separate heel',()=>{
@@ -699,7 +699,7 @@ test('detail photos request no storage or credentials and closing a viewer cance
   });
   await finishIron(m,()=>controller.abort(),controller.signal);
   assert.deepEqual(seen,[[gallery[0],'no-store','omit',controller.signal]]);
-  assert.deepEqual(m.textures,[null,null,null]);
+  assert.deepEqual(m.textures,[null,null,null,null]);
   seen.length=0;
   await finishIron(m,()=>{},new AbortController().signal);
   assert.deepEqual(seen.map(x=>x[0]),[gallery[0],rearView,gallery[4]]);
@@ -707,7 +707,7 @@ test('detail photos request no storage or credentials and closing a viewer cance
   await finishIron(m,()=>{},new AbortController().signal,true);
   assert.deepEqual(seen.map(x=>x[0]),[rearView,gallery[0],gallery[4]]);
   assert.ok(seen.every(([,cache,credentials])=>cache==='no-store'&&credentials==='omit'));
-  assert.deepEqual(m.textures,[null,null,null]);
+  assert.deepEqual(m.textures,[null,null,null,null]);
 });
 test('portable 8111 builder reproduces the shipping mesh from numeric measurements alone',()=>{
   const fit=JSON.parse(readFileSync(new URL('./tools/iron-fit.json',import.meta.url)));
@@ -776,4 +776,103 @@ test('the fitted rear has a continuous leather center with a slightly wider lowe
     const center=Array.from({length:11},(_,i)=>out[4*(y*w+160+i)]);
     assert.ok(Math.max(...center)-Math.min(...center)<32);
   }
+});
+
+test('both leather facings rise clear of the vamp and roll back under the bottom lace',()=>{
+  const {mesh:{v}}=fittedExample();
+  for(const sign of [-1,1]){
+    const section=[];
+    for(let a=0;a<v.length;a+=12){
+      const x=642-550*v[a],y=703+550*v[a+1],z=550*v[a+2]*sign;
+      if(x>741&&x<751&&z>46&&z<58&&y>711&&y<770)section.push([y,v[a+6]]);
+    }
+    assert.ok(section.some(([y,r])=>y<725&&r>105),'raised lip');
+    assert.ok(section.some(([y,r])=>y>726&&y<735&&r<80),'turned edge');
+    assert.ok(section.some(([y])=>y>738),'lower leather');
+  }
+});
+
+test('four-sample strips match a full 2x raster, including RGB at partially covered edges',()=>{
+  const m=fittedExample(),w=311,h=229,pose=[.83,.23,155];
+  const out=new Uint8ClampedArray(w*h*4).fill(191),raw=new Uint8ClampedArray(w*h*16);
+  const job=refineIron(m,w,h,...pose,out);
+  let strips=1;
+  for(const _ of job)strips++;
+  assert.ok(strips>1);
+  assert.ok(m.depth.byteLength+m.samples.byteLength<=1280*1024);
+  const samples=m.samples,depth=m.depth;
+  renderIron(fittedExample(),2*w,2*h,pose[0],pose[1],pose[2]*2,raw,'raw');
+  let edges=0,visible=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const p=4*(y*w+x),a=8*(y*2*w+x),b=a+8*w;
+    const n=(raw[a+3]+raw[a+7]+raw[b+3]+raw[b+7])/255;
+    assert.equal(out[p+3],Math.round(n*255/4));
+    if(n)visible++;
+    if(n&&n<4)edges++;
+    for(let ch=0;ch<3;ch++){
+      const sum=raw[a+ch]+raw[a+4+ch]+raw[b+ch]+raw[b+4+ch];
+      assert.ok(Math.abs(out[p+ch]-(n?sum/n:0))<=.5);
+    }
+  }
+  assert.ok(visible>10000&&edges>250);
+  renderIron(m,w,h,...pose,out,'motion');
+  assert.ok(out.some((value,j)=>j%4===3&&value>0&&value<255));
+  const rows=m.edgeRows;
+  renderIron(m,w,h,-.45,.14,142,out,'motion');
+  renderIron(m,w,h,...pose,out);
+  assert.equal(m.samples,samples);assert.equal(m.depth,depth);assert.equal(m.edgeRows,rows);
+});
+
+test('the open-boot reference contributes toe and tongue leather, with no stray laces from that view',()=>{
+  const m=fittedExample(),v=m.mesh.v;
+  let tip=0,tongue=0;
+  for(let i=0;i<m.frontUV.length;i+=3){
+    const w=m.frontUV[i];if(!w)continue;
+    const x=642-v[4*i]*550,px=m.frontUV[i+1]+304,py=m.frontUV[i+2]+340;
+    assert.ok(px>304&&px<671&&py>340&&py<895);
+    assert.equal(m.rear[i],0);
+    if(x>890){assert.ok(py>730);tip++;}
+    else{assert.ok(py<482&&x>448&&x<780);tongue++;}
+  }
+  assert.ok(tip>100&&tongue>100);
+  const w=320,h=226,out=new Uint8ClampedArray(w*h*4);
+  const blue=m.textures[3]=new Uint8ClampedArray(368*556*4);
+  for(let p=0;p<blue.length;p+=4){blue[p+2]=255;blue[p+3]=255;}
+  renderIron(m,w,h,Math.PI/2,.205,162,out);
+  const count=(top,bottom)=>{
+    let n=0;
+    for(let p=w*top*4;p<w*bottom*4;p+=4)if(out[p+2]>out[p]+50)n++;
+    return n;
+  };
+  assert.ok(count(0,112)>100&&count(145,h)>100);
+});
+
+test('a live fit crops native detail, requests only the four material photos and releases every decode',async t=>{
+  const seen=[],crops=[],m=fittedExample(),controller=new AbortController();
+  const previous=[globalThis.Image,globalThis.document];
+  t.after(()=>{
+    for(const [index,name] of ['Image','document'].entries()){
+      if(previous[index]===undefined)delete globalThis[name];
+      else globalThis[name]=previous[index];
+    }
+  });
+  let active=0;
+  globalThis.Image=class{
+    naturalWidth=1200;naturalHeight=1200;
+    async decode(){active++;}
+    removeAttribute(){active--;}
+  };
+  globalThis.document={createElement:()=>({getContext:()=>({
+    drawImage:(_, ...coords)=>crops.push(coords),
+    getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})
+  })})};
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(active,0);seen.push([url,options.cache,options.credentials,options.referrerPolicy]);
+    return {ok:true,blob:async()=>new Blob(['test'])};
+  });
+  await finishIron(m,()=>{},controller.signal);
+  assert.deepEqual(seen,[gallery[0],gallery[6],rearView,gallery[4]].map(url=>[url,'no-store','omit','no-referrer']));
+  assert.deepEqual(crops.slice(0,2),[[168,392,912,608,0,0,912,608],[304,340,368,556,0,0,368,556]]);
+  assert.deepEqual(m.textures.map(a=>a.length/4),[912*608,640*640,320*640,368*556]);
+  assert.equal(active,0);
 });
