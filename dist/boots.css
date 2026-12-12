@@ -398,3 +398,4 @@ body.boots{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-directio
 .photoNav small{display:block;color:#736c63;font-size:.83rem;font-weight:400}
 @media(max-width:760px){.iron .switchBoot{left:12px;width:auto}.ironInfo{margin:-6px 0 12px}}
 @media(max-height:450px){#ironPhotos{width:90dvh}.photoNav,.photoBar{position:absolute;inset:auto 0 0;z-index:1;background:#ffffffe8;padding:4px 9px;min-height:0}.photoBar{top:0;bottom:auto}#ironPhotos .magnify{bottom:60px}}
+#renderMeter{pointer-events:none;position:absolute;bottom:10px;left:12px;border-radius:8px;padding:6px 10px;background:#201a16d9;color:#fff;font-size:.78rem;line-height:1.36;font-variant-numeric:tabular-nums;z-index:4}

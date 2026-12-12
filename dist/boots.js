@@ -7,8 +7,9 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=11';
-import {loadIron,finishIron,refineIron} from './iron.js?v=11';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=12';
+import {aim,closeups} from './iron-views.js';
+import {loadIron,finishIron,refineIron,seamDetail,releaseIron} from './iron.js?v=12';
 import {openPhotos} from './iron-photos.js?v=9';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
@@ -834,8 +835,7 @@ function stopViewer(){
   cancelAnimationFrame(viewer.raf);cancelAnimationFrame(viewer.refining);
   viewer.abort?.abort();viewer.resize?.disconnect();
   if(viewer.model.fitted){
-    viewer.model.textures.fill(null);
-    viewer.model.depth=viewer.model.screen=viewer.model.samples=viewer.model.edgeRows=null;
+    releaseIron(viewer.model);
   }
   viewer=null;
   const canvas=$('modelCanvas');
@@ -900,17 +900,39 @@ function startViewer(r,model){
   function cancelRefinement(){
     cancelAnimationFrame(v.refining);v.refining=0;settled=false;
   }
+  // Opt-in timing on the device doing the drawing. No telemetry or
+  // persistent state. Exclude idle gaps and report refinement separately.
+  const meter=full&&options.get('perf')==='1'?document.createElement('span'):null;
+  const costs=[];
+  let lastCost=0,lastStill=0;
+  function updateMeter(){
+    const frame=costs.length?Math.round(costs.slice().sort((a,b)=>a-b)[costs.length>>1])+' ms/frame':'Drag to measure';
+    meter.textContent=frame+(lastStill?' · Sharp in '+lastStill+' ms':'');
+  }
+  if(meter){meter.id='renderMeter';port.append(meter);updateMeter();}
+  let baseReady=false,requestedSeam=false;
+  function extraDetail(){
+    if(!baseReady||requestedSeam||view.zoom<1.4||v!==viewer||snapMode)return;
+    requestedSeam=true;
+    seamDetail(model,v.abort.signal).then(loaded=>{
+      if(loaded&&v===viewer){
+        cancelRefinement();tick();
+      }
+    });
+  }
   function refine(){
     const scale=Math.min(Math.max(2,devicePixelRatio,view.zoom),Math.sqrt((compact?640000:880000)/(cw*ch)));
     const w=Math.floor(cw*scale),h=Math.floor(ch*scale);
     if(!high||high.width!==w||high.height!==h)high=ctx.createImageData(w,h);
+    const started=meter?performance.now():0;
     const job=refineIron(model,w,h,angle,pitch,projection.size*scale,high.data,projection.x*scale,projection.y*scale);
     function step(){
       v.refining=0;
       if(viewer!==v||dirty||document.hidden)return;
       if(!job.next().done){v.refining=requestAnimationFrame(step);return;}
       canvas.width=w;canvas.height=h;ctx.putImageData(high,0,0);
-      settled=true;
+      if(meter){lastStill=Math.round(performance.now()-started);updateMeter();}
+      settled=true;extraDetail();
     }
     v.refining=requestAnimationFrame(step);
   }
@@ -921,6 +943,8 @@ function startViewer(r,model){
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
   const firstView=full&&options.get('view');
   const heelFirst=firstView==='heel';
+  const focus=closeups.find(p=>p[0]===firstView);
+  if(focus){angle=focus[1];pitch=focus[2];}
   if(firstView==='laces'){angle=snapMode?Math.PI-.76:.8;pitch=.22;}
   if(heelFirst)[angle,pitch]=heel;
   const front=full?[Math.PI/2-.055,.245]:[Math.PI/2,.045];
@@ -950,12 +974,19 @@ function startViewer(r,model){
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
     const turning=spin||transition||Math.abs(velocity)>.025||fingers.size;
     if(dirty){
+      const startDraw=meter?performance.now():0;
       cancelRefinement();fitCanvas();
       if(full){
         frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
         limitPan(view,frame,W,H);
         projection={size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
         drawBoot(ctx,model,angle,pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
+        if(meter&&turning){
+          if(startDraw-lastCost>450)costs.length=0;
+          lastCost=performance.now();costs.push(lastCost-startDraw);
+          if(costs.length>31)costs.shift();
+          if(costs.length===1||Math.round(t/120)!==Math.round((t-dt*1000)/120))updateMeter();
+        }
       }else{
         const fit=1+.34*Math.abs(Math.sin(angle)*pitch);
         frame={w:s/fit,h:size/fit};limitPan(view,frame,W,H);
@@ -1169,21 +1200,30 @@ function startViewer(r,model){
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();}
   if(options.get('expand')==='1'&&full)focusView(true);
+  if(focus&&!snapMode){
+    const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+    const zoom=clamp(W*focus[6]/box.scale,1,maxZoom);
+    const center=aim(focus,box.scale);
+    view={zoom,x:(center.x-box.x)*zoom,y:(center.y-box.y)*zoom};
+    panning=zoom>1;
+  }
   syncControls();snap(true);
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=11').then(({timingPanel})=>{
+      import('./iron-timing.js?v=12').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
+          model.finish=rebuilt.finish;requestedSeam=false;
           model.screen=null;dirty=true;tick();
         });
       }).catch(()=>{if(v===viewer)$('ironBench').hidden=true;});
     }
     finishIron(model,()=>{dirty=true;tick();},v.abort.signal,heelFirst).then(()=>{
       if(v!==viewer)return;
+      baseReady=true;if(settled)extraDetail();
       $('fitCaption').textContent=model.textures.every(Boolean)?'Photo-textured 3D':'Approximate finish';
     });
   }
@@ -1248,7 +1288,7 @@ function detail(r){
     <div class="specGroup"></div>
     <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
     <div class="source"></div>
-    ${r.id==='iron'?'<a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
+    ${r.id==='iron'?'<a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;

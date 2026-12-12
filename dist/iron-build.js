@@ -1,6 +1,7 @@
 // Calibrated loft for a single Iron Ranger 8111. All distances are in pixels
 // of the manufacturer's 1200px side view. x runs from heel to toe, y down.
 // The last and shaft interpolate constraints. They are not a metric scan.
+import {fabric,CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js';
 import {fitForefoot,roundOutline} from './forefoot.js';
 import {heelAt,taper} from './iron-heel.js';
 
@@ -15,7 +16,7 @@ export function buildIron({plan,instep,colors}){
     }
     return rows.at(-1)[k];
   }
-  const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+  const sub=(a,b,t=1)=>a.map((x,i)=>x-t*b[i]);
   const plus=(a,b,t=1)=>a.map((x,i)=>x+b[i]*t);
   const norm=a=>a.map(x=>x/(hypot(...a)||1));
   const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d];
@@ -23,7 +24,7 @@ export function buildIron({plan,instep,colors}){
   // Pool the five full-upper views, with extra weight on the single profile.
   // The close-ups supply the seam and tongue tones.
   const leather=colors[0].map((c,j)=>(c*3+colors[1][j]+colors[2][j]+colors[3][j]+colors[6][j])/7);
-  const dark=colors[7],brass=[198,186,156],rubber=[66,43,37],welt=[175,96,56];
+  const dark=colors[7],rubber=[66,43,37],welt=[175,96,56];
   function grid(n,m,point,paint,closed=false,wrap=false){
     const idx=V.length,N=closed?n:n+1,M=wrap?m:m+1;
     const at=(i,j)=>idx+(wrap?(j+M)%M:clamp(j,0,m))*N+(closed?(i+N)%N:clamp(i,0,n));
@@ -166,7 +167,11 @@ export function buildIron({plan,instep,colors}){
   }
   for(let j=0;j<130;j++){
     const path=u=>{const [t,z]=loop((j+.72*u)/130);return base(t,z,x=>ySole(x)-4,.019);};
-    if(path(.5)[0]>433)tube(path,1.65,color([210,173,130]),1,4);
+    if(path(.5)[0]>433){
+      const length=hypot(...sub(path(1),path(0)));
+      tube(t=>plus(path(t),[0,-1.08*sin(PI*t)+.18,0]),1.48,
+        (p,u,t)=>fabric(WELT,t*length,t),3,5);
+    }
   }
   // The perimeter of each upper ring follows the side outline from its
   // padded collar through the instep, toe bump and sole line.
@@ -216,7 +221,8 @@ export function buildIron({plan,instep,colors}){
     // far along the shoe each ring reaches.
     const front=taper(762,853,x)*(1-taper(843,910,y));
     const roll=front*(16*pow(abs(sin(theta)),2)-4);
-    const throat=[shaft-dip*5-rise*(1-q),y+recess+roll,z+sign*rise*arc];
+    const pad=dip*taper(.1,.7,level)*(1-taper(6.6,8.1,level));
+    const throat=[shaft-dip*5-rise*(1-q)+pad*9,y+recess+roll-pad*(5+6*toeRoll),z+sign*rise*arc];
     const weight=taper(690,848,x)*taper(8.6,11,level);
     if(!weight)return throat;
     // The last rings turn underneath the widest part into the welt.
@@ -305,10 +311,8 @@ export function buildIron({plan,instep,colors}){
       return facing(level,a,s,fold);
     };
     grid(arc.length-1,20,(u,t,i,j)=>strip(i,j),([x,y,z],u,t)=>{
-      const hem=taper(.92,.983,t),welt=taper(.64,.9,u),lip=1-taper(0,.1,u);
-      const finish=.98*welt*(1-hem)*taper(0,.11,t);
-      const piping=1-.36*(1-taper(.005,.07,abs(u-.769)))-.26*(1-taper(.002,.05,abs(u-.154)));
-      return color(leather,(1.19+lip*.28-.19*welt)*(1-.69*hem)*piping,finish);
+      const a=arc[Math.round(u*(arc.length-1))];
+      return fabric(FACING,(y-390)*.81+(x-390)*.58,(a-.3)/.78);
     });
     grid(20,2,(_,v,j)=>{const [x,y,z]=strip(0,j);return [x-6*v,y+4*v,z-s*5*v];},
       (_,u,t)=>color(dark,.98-.65*t));
@@ -322,46 +326,102 @@ export function buildIron({plan,instep,colors}){
     const dy=[35,-5,-26,-49,-53,-54,-52,-22,-1,35][j];
     return [x+dx-9*w*w,y+dy+drop*sin(PI*v),z];
   },(_,u,t)=>color(leather,t<.48?1.04+.28*sin(PI*u):t<.65?1.46:.53,0,t<.48?.91:0));
+  // Construct each fitting in the coordinate system of its own piece
+  // of leather. A is outward across the facing, D down toward the toe.
   const laceLevels=[.87,2.23,3.48,4.63,5.64,6.73,7.88];
   const mount=(level,side)=>facing(level,.61,side);
-  for(const [index,level] of laceLevels.entries()){
-    for(const side of [1,-1]){
-      const pt=mount(level,side);
-      const tangent=norm(sub(facing(level,.63,side),facing(level,.59,side)));
-      const down=norm(sub(mount(level+.04,side),mount(level-.04,side)));
-      let normal=norm(cross(tangent,down));if(normal[0]<0)normal=normal.map(x=>-x);
-      const up=cross(normal,tangent);
-      const center=plus(pt,normal,2.3);
-      const circle=(u,r,d)=>plus(plus(plus(center,normal,d),tangent,cos(TAU*u)*r),up,sin(TAU*u)*r);
-      grid(14,6,(u,v)=>circle(u,10+2.35*cos(TAU*v),2.6*sin(TAU*v)),color(brass,1.15),true,true);
-      if(index<3){
-        // A post under a shallow cap, leaving room for the cord behind it.
-        grid(14,5,(u,v,i,j)=>circle(u,[6,6,12,12,10.8,0][j],[0,8,8,11,12.4,12.65][j]),
-          (_,u,v)=>color(brass,v<.35?.62:1.14),true);
-      }else grid(14,1,(u,v)=>circle(u,10*v,1),color([26,15,12]),true);
-      if(index===laceLevels.length-1&&side===-1)continue;
-      const other=laceLevels[index+1]??level;
-      // Anchor both ends in their hardware. Cross over/under with a
-      // shallow bow across the tongue, then run the bottom lace straight.
-      const start=mount(level,side),finish=mount(other,-side);
-      const cord=t=>{
-        const p=plus(start,sub(finish,start),t),toe=taper(3.2,7,level);
-        const bend=Math.sin(t*PI);
-        const crossing=side>0?5:15;
-        const height=4+Math.min(1,bend*3)*4+bend*crossing;
-        // The pivot is behind the speed hook. Ease the cord over its
-        // shoulder and bow it slightly across the padded tongue.
-        const hook=(index<3?1-t:0)+(index<2?t:0);
-        const tension=hook*(1-bend)*8;
-        const curve=bend*(4+2.7*side*Math.cos(PI*t))*(1-toe*.7);
-        return [p[0]+height*(1-.30*toe)+tension,p[1]-height*(.19+.73*toe)-curve,p[2]+side*tension];
-      };
-      tube(cord,4.45,(_,u,t)=>color([47,36,33],1+.26*cos(u*TAU*2+t*TAU*7)),14,7);
+  const hardware=laceLevels.map((level,index)=>[1,-1].map(side=>{
+    const P=mount(level,side);
+    const A=norm(sub(facing(level,.63,side),facing(level,.59,side)));
+    const slope=norm(sub(mount(level+.04,side),mount(level-.04,side)));
+    let N=norm(cross(A,slope));if(N[0]<0)N=N.map(x=>-x);
+    const D=norm(sub(slope,A,A.reduce((s,x,i)=>s+x*slope[i],0)));
+    const world=(x,y,h)=>plus(plus(plus(P,A,x),D,y),N,h);
+    const hook=index<3;
+    function spin(rows,n,kind=NICKEL,lip=false){
+      grid(n,rows.length-1,(u,v,i,j)=>{
+        const [rad,h]=rows[j],x=cos(TAU*u),y=sin(TAU*u);
+        // The folded tongue extends inwards over the cord. Flatten the
+        // end of the lip and saddle it gently between its two corners.
+        const bend=lip?taper(.36,.78,-x)*taper(3,11,rad):0;
+        return world(rad*x-bend*(.5+12.4*y*y),rad*y,h-bend*(1.26+2.6*y*y));
+      },(p,u,v)=>fabric(kind,u,rows[Math.round(v*(rows.length-1))][2]),true);
+    }
+    // A dark leather impression extends just beyond the rolled metal rim.
+    spin([[15,-2,.85],[13.4,.38,.55],[11,.55,.28]],16,INSET);
+    if(hook){
+      spin([[13,-.7,.25],[13.2,1,.65],[12.6,2.45,.95],[10.5,2.6,.63],
+        [6,2,.25],[5.2,3,.34],[5,11,.32],[6,12,.45]],18);
+      spin([[.1,11,.24],[9.8,11.1,.34],[11.6,11.5,.65],[12,12.9,.98],
+        [11.6,14,1],[9.1,16.5,1],[5.6,18,1],[2.4,18.55,1],[.05,18.65,1]],30,NICKEL,true);
+    }else{
+      spin([[13.45,-1,.25],[13.5,1,.68],[12.9,2.25,.98],[11.5,3.17,1],
+        [9.7,3.2,1],[8.2,2.55,.95],[7.65,1.35,.52],[7.5,-1,.15]],21);
+      spin([[7.8,1.27,.1],[6.55,1.3,.38],[.05,1.46,.16]],14,THROAT);
+    }
+    return {world,A,D,N,hook};
+  }));
+
+  // Unwrap each strand by *distance*, so herringbone pitch is unchanged
+  // at the tight bends. Duplicate the seam only, sharing its normal.
+  let sequence=0;
+  function cord(path,steps,turns=0,phase=0){
+    const slices=9,first=V.length;
+    const samples=[],id=sequence++;
+    let length=0;
+    for(let j=0;j<=steps;j++){
+      const f=j/steps,t=f-.106*sin(TAU*f);
+      const p=path(t),dir=norm(sub(path(min(1,t+.0003)),path(max(0,t-.0003))));
+      if(j)length+=hypot(...sub(p,samples[j-1].p));
+      const prev=j?samples[j-1].a:[.82,-.56,0];
+      const b=norm(cross(dir,prev)),a=cross(b,dir);
+      samples.push({p,a,b,length});
+    }
+    const axis=(u,j)=>{
+      const {a,b}=samples[j],theta=TAU*u;
+      return plus(a.map(x=>x*cos(theta)),b,sin(theta));
+    };
+    grid(slices,steps,(u,t,i,j)=>plus(samples[j].p,axis(u,j),4.06),
+      (p,u,t)=>fabric(CORD,samples[Math.round(t*steps)].length+id*7.4,u));
+    for(let j=0;j<=steps;j++)for(let i=0;i<=slices;i++){
+      const vertex=V[first+j*(slices+1)+i],t=j/steps;
+      vertex.n=axis(i/slices,j);
+      // The weave makes a slight twist as it crosses the tongue.
+      vertex.c.v=(i/slices+1+phase+turns*t)/3;
     }
   }
+  for(let j=0;j<3;j++)for(const {world} of hardware[j]){
+    // Half turn behind each hook, connecting the two diagonals.
+    cord(t=>world(8.9*sin(t*PI),-8.9*cos(t*PI),7.35),7);
+  }
+  function link(a,b,index,sign,bar=false){
+    const start=a.world(0,a.hook?(bar?-8.9:8.9):0,a.hook?7.35:1);
+    const end=b.world(0,b.hook?-8.9:0,b.hook?7.35:1);
+    const lift=taper(2,6,index);
+    const offset=bar?8:sign>0?6.5:16;
+    const mid=plus(start,sub(end,start),.5);
+    const h=offset+2.9+1.1*cos(index*2.1+sign);
+    const crest=plus(mid,[1-.39*lift,-.30-.71*lift,0],h);
+    // Two cubic curves meet with the same tangent. For an eyelet the
+    // cord initially exits the hole almost perpendicular to the leather.
+    const steer=(o,p)=>plus(plus(p,o.N,o.hook?.45:13.5),o.A,o.hook?-18:-.8);
+    const crossStep=sub(end,start).map((x,i)=>x*(i===1?.235:.176));
+    const cubic=(a,b,c,d,t)=>{
+      const q=1-t;
+      return a.map((x,k)=>q*q*q*x+3*q*q*t*b[k]+3*q*t*t*c[k]+t*t*t*d[k]);
+    };
+    const left=steer(a,start),right=steer(b,end);
+    cord(t=>t<.5?cubic(start,left,sub(crest,crossStep),crest,t*2):
+      cubic(crest,plus(crest,crossStep),right,end,t*2-1),20,
+      .124*sin(2*index+sign)+.08,bar?.28:sign>0?.06:.24);
+  }
+  link(...hardware[0],0,1,true);
+  for(let i=0;i<6;i++)for(let j=0;j<2;j++)link(hardware[i][j],hardware[i+1][1-j],i,j?-1:1);
+  link(...hardware[6],6,1,true);
   // 14 bytes per vertex. Coordinates use quarter pixels, normals use signed
   // normalized bytes and a signed material weight selects profile or outsole.
-  // The last byte blends the backstay or the tongue based on position.
+  // A reserved weight of -128 marks trim. Its color bytes store two
+  // texture coordinates instead. The final byte then identifies the finish.
   const count=V.length;
   if(count>=65535)throw Error('Too many vertices');
   const bin=new DataView(new ArrayBuffer(8+count*14+I.length*2));
@@ -371,7 +431,14 @@ export function buildIron({plan,instep,colors}){
     for(let k=0;k<3;k++){
       bin.setInt16(at+k*2,Math.round(p[k]*4),true);
       bin.setInt8(at+6+k,Math.round(n[k]*127));
-      bin.setUint8(at+9+k,Math.round(c[k]));
+      if(!c.id)bin.setUint8(at+9+k,Math.round(c[k]));
+    }
+    if(c.id){
+      if(!(c.u>=0&&c.u<2048&&c.v>=0&&c.v<=1))throw Error('Trim coordinates out of range');
+      bin.setUint16(at+9,Math.round(c.u*32),true);
+      bin.setUint8(at+11,Math.round(c.v*255));
+      bin.setInt8(at+12,-128);bin.setUint8(at+13,c.id);
+      continue;
     }
     bin.setInt8(at+12,Math.round(127*c[3]));
     bin.setUint8(at+13,Math.round(255*c[4]));

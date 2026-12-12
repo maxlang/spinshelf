@@ -593,7 +593,7 @@ test('mobile walk reuses its canvas pool, skips image encodes and releases buffe
 
 import {stopAt,beginSwipe,trackSwipe,destination} from './dist/wayfinding.js';
 import {readFileSync} from 'node:fs';
-import {decodeIron,renderIron,refineIron,finishIron} from './dist/iron.js';
+import {decodeIron,renderIron,refineIron,finishIron,releaseIron,seamDetail} from './dist/iron.js';
 import {gallery,rearView} from './dist/iron-sources.js';
 import {buildIron} from './dist/iron-build.js';
 import {newFit,measureIron} from './dist/iron-measure.js';
@@ -713,7 +713,9 @@ test('portable 8111 builder reproduces the shipping mesh from numeric measuremen
   const fit=JSON.parse(readFileSync(new URL('./tools/iron-fit.json',import.meta.url)));
   const binary=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
   assert.ok(binary.equals(new Uint8Array(buildIron(fit))));
-  assert.ok(binary.length<502000);
+  // The 14-byte format now includes the curved hooks, cords and welt.
+  assert.ok(binary.length<640000);
+  assert.ok(binary.readUInt32LE(0)<27000&&binary.readUInt32LE(4)/3<45000);
 });
 test('the browser and server measure the same silhouette, sole and leather color for RGBA and RGB',()=>{
   const datasets=[];
@@ -847,7 +849,7 @@ test('the open-boot reference contributes toe and tongue leather, with no stray 
   assert.ok(count(0,112)>100&&count(145,h)>100);
 });
 
-test('a live fit crops native detail, requests only the four material photos and releases every decode',async t=>{
+test('a live fit crops native detail, fetches a grain swatch and releases each decode before the next',async t=>{
   const seen=[],crops=[],m=fittedExample(),controller=new AbortController();
   const previous=[globalThis.Image,globalThis.document];
   t.after(()=>{
@@ -871,9 +873,24 @@ test('a live fit crops native detail, requests only the four material photos and
     return {ok:true,blob:async()=>new Blob(['test'])};
   });
   await finishIron(m,()=>{},controller.signal);
-  assert.deepEqual(seen,[gallery[0],gallery[6],rearView,gallery[4]].map(url=>[url,'no-store','omit','no-referrer']));
+  assert.deepEqual(seen,[gallery[0],gallery[6],rearView,gallery[4],gallery[7]].map(url=>[url,'no-store','omit','no-referrer']));
   assert.deepEqual(crops.slice(0,2),[[168,392,912,608,0,0,912,608],[304,340,368,556,0,0,368,556]]);
   assert.deepEqual(m.textures.map(a=>a.length/4),[912*608,640*640,320*640,368*556]);
+  assert.equal(m.finish.photoGrain,true);
+  assert.equal(m.finish.grain.byteLength,65536);
+  assert.deepEqual(crops.at(-1),[818,886,256,256,0,0,256,256]);
+  assert.ok(!m.finish.seams);
+  const Img=globalThis.Image;
+  globalThis.Image=class extends Img{naturalWidth=2400;naturalHeight=2400;};
+  assert.ok(await seamDetail(m,controller.signal));
+  assert.equal(m.finish.seams.length,1104*620*4);
+  assert.deepEqual(crops.at(-1),[456,1204,1104,620,0,0,1104,620]);
+  assert.equal(await seamDetail(m,controller.signal),false);
+  assert.equal(seen.length,6);
+  assert.deepEqual(seen.at(-1),[gallery[0].replace('1200x1200','2400x2400'),'no-store','omit','no-referrer']);
+  releaseIron(m);
+  assert.ok(!m.finish.photoGrain&&!m.finish.seams&&m.textures.every(t=>!t));
+  assert.equal(m.finish.grain,m.finish.fallback);
   assert.equal(active,0);
 });
 
@@ -975,11 +992,15 @@ import {roundOutline,fitForefoot} from './dist/forefoot.js';
 import {auditIron} from './tools/check-toe.mjs';
 import {fitRecord,fitPair,trace} from './tools/fit-toes.mjs';
 
-test('the shipped toe loses the ribbing without increasing the mesh budget',()=>{
+test('the round-toe revision keeps the prior mesh budget and the detailed boot preserves its smoothness',()=>{
   const before=readFileSync(new URL('./dist/assets/iron-v10.bin',import.meta.url));
   const after=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
   const old=auditIron(before),current=auditIron(after);
-  assert.equal(after.length,before.length);
+  const round=readFileSync(new URL('./dist/assets/iron-v11.bin',import.meta.url));
+  assert.equal(round.length,before.length);
+  const original=auditIron(round);
+  assert.equal(original.worstDent,current.worstDent);
+  assert.equal(original.worstTurn,current.worstTurn);
   assert.equal(current.sections.length,25);
   assert.ok(old.worstDent>1&&old.worstTurn>20);
   assert.ok(current.worstDent<.15&&current.worstTurn<15);
@@ -1040,4 +1061,64 @@ test('reject a cropped close-up and skip unsupported families before decoding',a
   for(let j=3;j<pixels.length;j+=4)pixels[j]=255;
   assert.throws(()=>trace({pixels,size},'sole'),/cropped/);
   await assert.rejects(fitRecord({family:'moc'},()=>assert.fail('unexpected decode')),/template/);
+});
+
+import {CORD,FACING,NICKEL,WELT,THROAT,INSET} from './dist/iron-trim.js';
+import {aim,closeups} from './dist/iron-views.js';
+import {trimPixel,capThread} from './dist/iron-finish.js';
+
+test('each finish is confined to its own triangles and the old boot stays available',()=>{
+  const m=fittedExample(),{v,i}=m.mesh,ids=new Set();
+  const tag=k=>v[k*12+9]>1?v[k*12+9]:0;
+  for(let j=0;j<i.length;j+=3){
+    const kind=tag(i[j]);ids.add(kind);
+    assert.equal(tag(i[j+1]),kind);
+    assert.equal(tag(i[j+2]),kind);
+  }
+  assert.deepEqual(ids,new Set([0,CORD,FACING,NICKEL,WELT,THROAT,INSET]));
+  const old=readFileSync(new URL('./dist/assets/iron-v11.bin',import.meta.url));
+  assert.equal(decodeIron(Uint8Array.from(old).buffer).finish,null);
+  assert.ok(m.finish.occlusion.some(x=>x>70));
+});
+
+test('the close-up materials resolve two yarns, curved reflections and four separate stitch channels',()=>{
+  const m=fittedExample().finish;
+  const a=new Uint8ClampedArray(4);
+  const pixel=(kind,u,v,nx,ny)=>{
+    trimPixel(m,a,0,kind,u,v,nx,ny,Math.sqrt(1-nx*nx-ny*ny),1,true);
+    return a[0];
+  };
+  const weave=Array.from({length:70},(_,i)=>pixel(CORD,7,i/70,0,0));
+  assert.ok(Math.max(...weave)-Math.min(...weave)>85);
+  assert.ok(pixel(NICKEL,.5,1,-.23,-.47)>pixel(NICKEL,.5,1,0,.17)+75);
+  function line(d){
+    a.fill(180);capThread(m,a,0,d,87);return a[0];
+  }
+  for(const d of [9,16.3,28.5,36])assert.ok(line(d)<110);
+  for(const d of [5,13,22,32,42])assert.ok(line(d)>=178);
+});
+
+test('the four close-up frames cover their targets and release the strip buffers',()=>{
+  const m=fittedExample(),w=206,h=158,out=new Uint8ClampedArray(w*h*4);
+  for(const pose of closeups){
+    const size=w*pose[6],{x,y}=aim(pose,size);
+    renderIron(m,w,h,pose[1],pose[2],size,out,'still',x,y);
+    assert.equal(out[4*((h>>1)*w+(w>>1))+3],255);
+    assert.ok(out.filter((c,j)=>j%4===3&&c===255).length>w*h*.65);
+    assert.ok(m.depth.byteLength+m.samples.byteLength<=1280*1024);
+  }
+  assert.ok(m.groups&&m.order);
+  releaseIron(m);
+  for(const field of ['depth','screen','samples','groups','order','edgeRows'])assert.equal(m[field],null);
+});
+
+test('a late high resolution response cannot attach a crop to a closed boot',async t=>{
+  const m=fittedExample(),controller=new AbortController();
+  m.textures[0]=new Uint8ClampedArray(4);
+  t.mock.method(globalThis,'fetch',async()=>{
+    controller.abort();releaseIron(m);
+    return {ok:false};
+  });
+  assert.equal(await seamDetail(m,controller.signal),false);
+  assert.equal(m.finish.seams,null);
 });

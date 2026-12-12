@@ -26,3 +26,13 @@ nav{flex-wrap:wrap}
   #status{margin:8px 0}
 }
 @media(max-width:365px){nav button,nav div[role=group] button{padding:0 7px;font-size:.84rem}}
+
+.detail nav [role=group]{width:100%}
+.detail nav button{flex:1;white-space:nowrap}
+.detail .finding{margin-top:18px;padding-top:20px}
+.detail .intro{margin:20px 0 16px}
+@media(max-width:600px){
+  .detail nav div[role=group] button{padding:0 4px;font-size:.82rem}
+  .detail .intro{margin-top:16px}
+  .detail .finding h2{font-size:1.35rem}
+}

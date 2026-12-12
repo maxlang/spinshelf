@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f8f7f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+  <title>Iron Ranger · Leather and hardware · Spinshelf</title>
+  <link rel="icon" href="assets/spin.svg">
+  <link rel="stylesheet" href="reconstruction.css">
+  <link rel="stylesheet" href="toe.css?v=12">
+  <script type="module" src="toe.js?v=12"></script>
+</head>
+<body class="detail">
+<header>
+  <a href="./#aisle"><img src="assets/spin.svg" width="32" height="32" alt="">Spinshelf</a>
+  <a class="action" id="inspect" href="./?boot=iron&amp;expand=1&amp;view=hardware#aisle">Inspect in 3D</a>
+</header>
+<main>
+  <section class="intro">
+    <div class="product">Red Wing · 8111 · Amber Harness</div>
+    <h1>Up close</h1>
+    <p>Drag across the boot to compare finishes, or tap Before and After.</p>
+  </section>
+  <section aria-label="Before and after">
+    <div id="stage">
+      <canvas id="after" width="900" height="690" aria-label="Revised finish"></canvas>
+      <canvas id="before" width="900" height="690" aria-label="Earlier finish"></canvas>
+      <div id="divider"><span><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5m8-10 5 5-5 5"/></svg></span></div>
+      <input id="split" type="range" min="0" max="100" value="50" aria-label="Amount of earlier model visible">
+      <button id="old" type="button">Before</button>
+      <button id="new" type="button">After</button>
+    </div>
+    <nav aria-label="Comparison controls">
+      <div role="group" aria-label="Detail">
+        <button aria-pressed="true">Hooks</button>
+        <button aria-pressed="false">Laces</button>
+        <button aria-pressed="false">Toe cap</button>
+        <button aria-pressed="false">Side seam</button>
+      </div>
+    </nav>
+    <p id="status" role="status">Loading the two meshes…</p>
+  </section>
+  <section class="finding">
+    <h2 id="feature">The turn around each hook</h2>
+    <p id="note">The lace curls under a folded metal lip. Rotate the boot in 3D to see the highlights travel across the curved surface.</p>
+    <details>
+      <summary>What comes from the photos?</summary>
+      <p>Both sides show 3D models of the same 8111. Red Wing’s photos supply the leather color, surface grain and side stitching. The woven cord, hooks, eyelets and toe threads are modeled estimates. Some details vary with the lighting and how the boot was laced.</p>
+      <p>For the actual finish, see <a href="https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html" rel="noreferrer">Red Wing’s product photos</a>. You can also <a href="toe.html">compare the two toe shapes</a>.</p>
+    </details>
+  </section>
+</main>
+</body>
+</html>

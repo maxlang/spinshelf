@@ -1,15 +1,19 @@
 // The prototype's one pre-fitted model. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
+import {FACING} from './iron-trim.js';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto} from './iron-finish.js';
 import {gallery,rearView} from './iron-sources.js?v=8';
 import {heelAt,taper} from './iron-heel.js';
 const W=640,HEELS=W/2;
 // Keep the full resolution of the upper without keeping its white margins.
+const seam={x:228,y:602,w:552,h:310};
 const side={x:168,y:392,w:912,h:608};
 const frontCrop={x:304,y:340,w:368,h:556};
 const crop={x:380,y:84,w:330,h:660};
 export function decodeIron(buffer,baseline=false){
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
   if(8+14*n+2*len!==buffer.byteLength||n>65535)throw Error('Unexpected fit data');
+  let trimmed=false;
   const v=new Float32Array(n*12),rear=new Float32Array(n*3),frontUV=new Float32Array(n*3);
   for(let j=0;j<n;j++){
     const a=j*12,b=8+14*j;
@@ -18,6 +22,16 @@ export function decodeIron(buffer,baseline=false){
     for(let k=0;k<3;k++){
       v[a+3+k]=d.getInt8(b+6+k)/127*(k===0?-1:1);
       v[a+6+k]=d.getUint8(b+9+k);
+    }
+    if(d.getInt8(b+12)===-128){
+      trimmed=true;
+      v[a+9]=d.getUint8(b+13);
+      v[a+10]=d.getUint16(b+9,true)/32;
+      v[a+11]=d.getUint8(b+11)/255;
+      v[a+6]=v[a+9]===FACING?131:47;
+      v[a+7]=v[a+9]===FACING?66:36;
+      v[a+8]=v[a+9]===FACING?48:33;
+      continue;
     }
     const t=v[a+9]=d.getInt8(b+12)/127;
     if(t<0){
@@ -69,7 +83,7 @@ export function decodeIron(buffer,baseline=false){
       frontUV[j*3+2]=start+(end-start)*f-frontCrop.y;
     }
   }
-  return {kind:'boot',fitted:true,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
+  return {kind:'boot',fitted:true,finish:trimmed?makeFinish(v):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
 async function material(urlIn,slot,signal){
   const res=await fetch(urlIn,{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal});
@@ -79,12 +93,19 @@ async function material(urlIn,slot,signal){
   try{
     img.src=url;await img.decode();
     if(signal.aborted||img.naturalWidth!==img.naturalHeight)return null;
-    c.width=[side.w,W,HEELS,frontCrop.w][slot];c.height=[side.h,W,W,frontCrop.h][slot];
+    c.width=[side.w,W,HEELS,frontCrop.w,256,seam.w*2][slot];c.height=[side.h,W,W,frontCrop.h,256,seam.h*2][slot];
     const ctx=c.getContext('2d',{willReadFrequently:true});
     if(slot===0||slot===3){
       const area=slot===0?side:frontCrop;
       const a=img.naturalWidth/1200;
       ctx.drawImage(img,area.x*a,area.y*a,area.w*a,area.h*a,0,0,c.width,c.height);
+    }else if(slot===5){
+      if(img.naturalWidth<2400)return null;
+      const a=img.naturalWidth/1200;
+      ctx.drawImage(img,seam.x*a,seam.y*a,seam.w*a,seam.h*a,0,0,c.width,c.height);
+    }else if(slot===4){
+      const a=img.naturalWidth/1200;
+      ctx.drawImage(img,818*a,886*a,256*a,256*a,0,0,256,256);
     }else if(slot===2){
       const a=img.naturalWidth/760;
       ctx.drawImage(img,crop.x*a,crop.y*a,crop.w*a,crop.h*a,0,0,HEELS,W);
@@ -92,23 +113,48 @@ async function material(urlIn,slot,signal){
     return ctx.getImageData(0,0,c.width,c.height).data;
   }finally{URL.revokeObjectURL(url);c.width=0;img.removeAttribute('src');}
 }
-export async function loadIron(baseline=false){
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':'assets/iron.bin?v=11',import.meta.url));
+export async function loadIron(baseline=false,previous=false){
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=12',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   return decodeIron(await res.arrayBuffer(),baseline);
 }
 export async function finishIron(model,update,signal,heelFirst=false,slots=null){
   const views=[[0,gallery[0]],[3,gallery[6]],[2,rearView],[1,gallery[4]]];
+  if(model.finish)views.push([4,gallery[7]]);
   if(heelFirst)views.unshift(...views.splice(2,1));
   for(const [slot,urlIn] of views){
     if(signal.aborted)return;
+    if(slot===4&&(!model.textures[0]||model.finish.photoGrain))continue;
     if((slots&&!slots.includes(slot))||model.textures[slot]||(slot===3&&!model.textures[0]))continue;
     try{
       const rgba=await material(urlIn,slot,signal);
       if(signal.aborted)return;
-      model.textures[slot]=rgba;
+      if(slot===4){
+        if(rgba){model.finish.grain=grainFromPhoto(rgba);model.finish.photoGrain=true;}
+      }else model.textures[slot]=rgba;
     }catch{}
     if(!signal.aborted)update();
+  }
+}
+// One additional crop only for magnified inspection. Keep its two native
+// samples per profile pixel, without retaining the full 2400px decode.
+export async function seamDetail(model,signal){
+  const finish=model.finish;
+  if(!finish||!model.textures[0]||finish.seams||signal.aborted)return false;
+  try{
+    const rgba=await material(gallery[0].replace('1200x1200','2400x2400'),5,signal);
+    if(!rgba||signal.aborted||model.finish!==finish)return false;
+    finish.seams=rgba;
+    return true;
+  }catch{return false;}
+}
+export function releaseIron(model){
+  model.textures.fill(null);
+  model.depth=model.screen=model.samples=model.edgeRows=null;
+  model.groups=model.order=null;
+  if(model.finish){
+    model.finish.grain=model.finish.fallback;
+    model.finish.seams=null;model.finish.photoGrain=false;
   }
 }
 // The interaction pass uses one sample per pixel. A resting boot gets a
@@ -117,14 +163,17 @@ export async function finishIron(model,update,signal,heelFirst=false,slots=null)
 const stripPixels=160*1024;
 export function* refineIron(model,width,height,angle,tilt,size,out,dx=0,dy=0){
   const w=width*2,h=height*2;
-  const rows=Math.min(height,Math.max(1,Math.floor(stripPixels/(w*2))));
+  // When the boot fills the screen more samples need the full shader.
+  // Yield sooner at close range without dropping any of the four samples.
+  const budget=model.finish&&size>width*1.4?stripPixels/2:stripPixels;
+  const rows=Math.min(height,Math.max(1,Math.floor(budget/(w*2))));
   const count=rows*w*2;
   prepare(model,w,h,angle,tilt,size*2,count,dx*2,dy*2);
   if(!model.samples||model.samples.length<count*4)model.samples=new Uint8ClampedArray(count*4);
-  const src=model.samples;
+  const src=model.samples,groups=groupFaces(model,w,h,2*rows);
   for(let row=0;row<height;row+=rows){
     const end=Math.min(row+rows,height);
-    shade(model,w,2*row,2*end,src);
+    shade(model,w,2*row,2*end,src,true,groups,16*(row/rows));
     // Empty samples are transparent black. Sum premultiplied colors,
     // then divide by coverage to return straight-alpha ImageData.
     for(let y=row;y<end;y++){
@@ -148,7 +197,7 @@ export function renderIron(model,w,h,angle,tilt,size,out,quality='still',dx=0,dy
     return;
   }
   prepare(model,w,h,angle,tilt,size,w*h,dx,dy);
-  shade(model,w,0,h,out);
+  shade(model,w,0,h,out,quality!=='motion',quality==='motion'?null:groupFaces(model,w,h,h),0);
   if(quality==='motion')softenEdges(model,out,w,h);
 }
 // Limit the small motion filter to curved silhouettes and high-contrast
@@ -193,6 +242,7 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
     a[j]=w/2+dx+k*(ca*v[j]+sa*v[j+2]);a[j+1]=h/2+dy+k*(ct*v[j+1]+st*z0);a[j+2]=z;
     const nx=ca*v[j+3]+sa*v[j+5],nz0=ca*v[j+5]-sa*v[j+3];
     const ny=ct*v[j+4]+st*nz0,nz=ct*nz0-st*v[j+4],sign=nz<0?-1:1;
+    if(v[j+9]>1){a[j+5]=nx;a[j+6]=ny;a[j+7]=nz;continue;}
     const lum=sign*(-.37*nx-.56*ny+.74*nz);
     const metal=v[j+6]>218&&v[j+8]>168;
     const sp=Math.max(0,sign*(-.24*nx-.38*ny+.892*nz));
@@ -204,10 +254,49 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
     a[j+4]=metal?152*sp**19+92*band:17*sp**16+10*bounce**12;
   }
 }
-function shade(model,w,start,end,out){
-  const {mesh:{v,i},textures,rear,screen:a,depth}=model;
+// Put each visible triangle in just the strips it touches, near to far.
+// Reject hidden samples by depth before evaluating any of the materials.
+// 16-bit face IDs cover this mesh. Larger meshes use the original scan.
+function groupFaces(model,w,h,rows){
+  const {mesh:{i,v},screen:a}=model,n=i.length/3;
+  if(!model.finish||n>65535)return null;
+  const strips=Math.ceil(h/rows),len=16*strips;
+  const ends=new Uint32Array(len+1);
+  if(!model.groups||model.groups.length<n*2)model.groups=new Int32Array(n*2);
+  const groups=model.groups;
+  for(let j=0;j<n;j++){
+    const p=i[3*j]*12,b=i[3*j+1]*12,c=i[3*j+2]*12;
+    const ax=a[p],bx=a[b],cx=a[c];
+    groups[j*2]=-1;
+    if(Math.max(ax,bx,cx)<.5||Math.min(ax,bx,cx)>w-.5)continue;
+    const ay=a[p+1],by=a[b+1],cy=a[c+1];
+    const top=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.5));
+    const bottom=Math.min(h-1,Math.floor(Math.max(ay,by,cy)-.5));
+    if(top>bottom)continue;
+    // The raised facings blend back into the leather. Lay them down
+    // after the upper so both use identical grain and lighting at the join.
+    const bucket=v[p+9]===FACING?15:Math.max(0,Math.min(14,Math.floor(8-3*(a[p+2]+a[b+2]+a[c+2]))));
+    const lo=16*Math.floor(top/rows)+bucket,hi=16*Math.floor(bottom/rows)+bucket;
+    groups[j*2]=lo;groups[j*2+1]=hi;
+    for(let k=lo;k<=hi;k+=16)ends[k]++;
+  }
+  let sum=0;
+  for(let k=0;k<=len;k++){const size=ends[k];ends[k]=sum;sum+=size;}
+  if(!model.order||model.order.length<sum)model.order=new Uint16Array(Math.ceil(sum*1.15));
+  const cursor=ends.slice();
+  for(let j=0;j<n;j++){
+    const lo=groups[j*2];
+    if(lo<0)continue;
+    for(let k=lo;k<=groups[j*2+1];k+=16)model.order[cursor[k]++]=j;
+  }
+  return ends;
+}
+function shade(model,w,start,end,out,fine,groups,strip){
+  const {mesh:{v,i},textures,rear,screen:a,depth,finish}=model;
   depth.fill(-99,0,w*(end-start));out.fill(0,0,4*w*(end-start));
-  for(let k=0;k<i.length;k+=3){
+  const first=groups?groups[strip]:0,last=groups?groups[strip+16]:i.length/3;
+  for(let jFace=first;jFace<last;jFace++){
+    const k=3*(groups?model.order[jFace]:jFace);
     const p=i[k]*12,b=i[k+1]*12,c=i[k+2]*12;
     const ax=a[p],ay=a[p+1],bx=a[b],by=a[b+1],cx=a[c],cy=a[c+1];
     if(Math.max(ay,by,cy)<start+.5||Math.min(ay,by,cy)>end-.5)continue;
@@ -217,7 +306,13 @@ function shade(model,w,start,end,out){
     const top=Math.max(start,Math.ceil(Math.min(ay,by,cy)-.5)),bottom=Math.min(end-1,Math.floor(Math.max(ay,by,cy)-.5));
     if(l>r||top>bottom)continue;
     const dx=(cy-ay)/det,dy=(ax-cx)/det,ex=(ay-by)/det,ey=(bx-ax)/det;
+    const kind=v[p+9],trim=kind>1;
+    const cover=finish&&v[p]<.39&&v[p]>-.235&&v[p+1]<.155;
+    const hide=fine&&finish&&kind>=0&&!trim&&v[p+1]<.334&&v[p+1]>-.54;
+    const cap=finish&&kind>0&&!trim&&v[p]<-.318&&v[p]>-.506&&v[p+1]<.36;
+    const au=finish?.uv;
     const sole=v[p+9]<0,tex=textures[sole?1:0],stride=sole?W:side.w;
+    const hi=fine&&!sole&&tex&&finish?.seams;
     const rp=p/4,rb=b/4,rc=c/4;
     const front=v[p]<.36,auxWidth=front?frontCrop.w:HEELS,uv=front?model.frontUV:rear;
     const detail=(uv[rp]||uv[rb]||uv[rc])?(front?textures[3]:textures[2]):null;
@@ -227,11 +322,50 @@ function shade(model,w,start,end,out){
         const q=1-s-t;if(q<-.00001||s<-.00001||t<-.00001)continue;
         const pix=(y-start)*w+x,z=q*a[p+2]+s*a[b+2]+t*a[c+2];
         if(depth[pix]>z)continue;
+        let ao=1;
+        if(cover&&(!trim||kind===FACING)){
+          const l=q*au[p/3]+s*au[b/3]+t*au[c/3],h=q*au[p/3+1]+s*au[b/3+1]+t*au[c/3+1];
+          ao=shadow(finish,l,h);
+        }
+        if(trim){
+          const nx=q*a[p+5]+s*a[b+5]+t*a[c+5],ny=q*a[p+6]+s*a[b+6]+t*a[c+6],nz=q*a[p+7]+s*a[b+7]+t*a[c+7];
+          const u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
+          const blend=kind===FACING&&f>.665&&out[pix*4+3];
+          if(blend&&f>=.905)continue;
+          const red=out[pix*4],green=out[pix*4+1],blue=out[pix*4+2];
+          trimPixel(finish,out,pix*4,kind,u,f,nx,ny,nz,ao,fine);
+          if(blend){
+            const edge=taper(.665,.905,f);
+            out[4*pix]+=edge*(red-out[4*pix]);
+            out[4*pix+1]+=edge*(green-out[4*pix+1]);
+            out[4*pix+2]+=edge*(blue-out[4*pix+2]);
+          }
+          depth[pix]=z;out[4*pix+3]=255;
+          continue;
+        }
         const light=q*a[p+3]+s*a[b+3]+t*a[c+3],spec=q*a[p+4]+s*a[b+4]+t*a[c+4];
         let mix=tex?Math.abs(q*v[p+9]+s*v[b+9]+t*v[c+9]):0;
-        const u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
-        const j=4*((f|0)*stride+(u|0)),du=u-(u|0),dv=f-(f|0);
-        if(mix&&tex[j+1]>187)mix=0;
+        let u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
+        if(cap){
+          // Replace the side-on seam underneath the wrap with adjacent
+          // leather. Its original projection stretches across the crown.
+          const offset=u-679+.178*Math.max(0,f-403);
+          if(offset>-7&&offset<45)u+=offset<17?-7-offset-(offset+7)*.44:45-offset+(45-offset)*.42;
+        }
+        let source=tex,line=stride;
+        if(hi&&u>61&&u<610&&f>211&&f<518){
+          source=hi;line=seam.w*2;
+          u=(u-60)*2+.5;f=(f-210)*2+.5;
+        }
+        const j=4*((f|0)*line+(u|0)),du=u-(u|0),dv=f-(f|0);
+        let texture=0;
+        if(hide){
+          const lateral=550*(q*v[p+2]+s*v[b+2]+t*v[c+2]);
+          const px=474-550*(q*v[p]+s*v[b]+t*v[c]),py=311+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
+          const m=((px*3.4+2.7*lateral)|0)&255,n=((py*3.5-lateral*1.6)|0)&255;
+          texture=finish.grain[n*256+m]*(cover?.66:.38);
+        }
+        if(mix&&source[j+1]>187)mix=0;
         let hm=0,hj=0,hu=0,hv=0;
         if(detail){
           hm=q*uv[rp]+s*uv[rb]+t*uv[rc];
@@ -242,14 +376,18 @@ function shade(model,w,start,end,out){
         }
         for(let ch=0;ch<3;ch++){
           const o=6+ch,base=q*v[p+o]+s*v[b+o]+t*v[c+o],k=j+ch;
-          const sample=!mix?base:((1-du)*tex[k]+du*tex[k+4])*(1-dv)+((1-du)*tex[k+4*stride]+du*tex[k+4*stride+4])*dv;
+          const sample=!mix?base:((1-du)*source[k]+du*source[k+4])*(1-dv)+((1-du)*source[k+4*line]+du*source[k+4*line+4])*dv;
           let value=base+(sample-base)*mix;
           if(hm){
             const l=hj+ch;
             const leather=((1-hu)*detail[l]+hu*detail[l+4])*(1-hv)+((1-hu)*detail[l+4*auxWidth]+hu*detail[l+4*auxWidth+4])*hv;
             value+=(leather-value)*hm;
           }
-          out[4*pix+ch]=value*light+spec;
+          out[4*pix+ch]=(value*light+spec+texture)*ao;
+        }
+        if(cap){
+          const d=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];
+          if(d>-6&&d<41)capThread(finish,out,pix*4,d,q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);
         }
         depth[pix]=z;out[4*pix+3]=255;
       }

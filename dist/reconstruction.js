@@ -1,4 +1,4 @@
-import {loadIron,finishIron,renderIron} from './iron.js?v=11';
+import {loadIron,finishIron,renderIron} from './iron.js?v=12';
 
 const $=s=>document.querySelector(s);
 const cards=Array.from(document.querySelectorAll('article'),el=>({
