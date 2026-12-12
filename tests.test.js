@@ -1438,3 +1438,84 @@ test('the 3345 has an exposed brown edge at the end of its black facing in both 
     assert.ok(Math.abs(black[0]-black[1])<6);
   }
 });
+
+import {facingChecks} from './tools/check-facing.mjs';
+import {inspecting} from './dist/iron-views.js';
+test('portrait closeups below 1.4× still select the intended reference until a reset or turn',()=>{
+  const {views,inspectionPhoto}=fits.black,pose=views.find(([key])=>key==='facing');
+  const [view,yaw,pitch]=pose;
+  const photo=(angle,zoom)=>inspectionPhoto(view,inspecting(pose,zoom,angle,pitch),angle,pitch,zoom)[0];
+  assert.equal(photo(yaw,1.2),8);
+  assert.notEqual(photo(yaw,1),8);
+  assert.notEqual(photo(yaw+1,1.2),8);
+  assert.equal(inspecting(null,2,yaw,pitch),false);
+});
+test('3345 leather returns around the lowest eyelet across four registered projections',()=>{
+  const m=blackExample(),results=facingChecks(m);
+  const limits={'Berlin front':3,'Berlin side':8,'US side':2.5,'Heddels front':4.2};
+  assert.deepEqual(results.map(c=>c.view).sort(),Object.keys(limits).sort());
+  for(const {view,points,meanPx,worstPx,spacing} of results){
+    assert.ok(points>=8&&meanPx<limits[view]&&worstPx<limits[view]*3&&spacing<.1,view);
+  }
+  assert.throws(()=>facingChecks(m,{sku:'8111',checks:[]}),/SKU/);
+});
+test('3345 short nap is a fixed tile restricted to the inside of the tongue',()=>{
+  const m=blackExample(),{nap,uv}=m.finish,{v}=m.mesh;
+  assert.equal(nap.length,256*256);
+  assert.equal(nap,blackExample().finish.nap);
+  assert.ok(nap.some(k=>k<80)&&nap.some(k=>k>192));
+  let count=0;
+  for(let i=0;i<v.length/12;i++){
+    if(!uv[i*4+2])continue;
+    assert.equal(uv[i*4+2],1);
+    assert.equal(v[i*12+9],0);
+    const x=642-v[i*12]*550,y=703+v[i*12+1]*550,z=v[i*12+2]*550;
+    assert.ok(x>455&&x<552&&y<655&&Math.abs(z+16)<68);
+    assert.equal(m.rear[i*3]+m.frontUV[i*3],0);
+    count++;
+  }
+  assert.ok(count>300&&count<380);
+  const cap=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
+  assert.equal(decodeIron(Uint8Array.from(cap).buffer).finish.nap,null);
+});
+test('tied reference pairs have explicit detail views and never enter photo snap',()=>{
+  const {details,poses,views,references,inspectionPhoto,gallery}=fits.black;
+  assert.equal(references.length,2);
+  for(const [key] of details)assert.ok(views.some(view=>view[0]===key));
+  for(const r of references){
+    const [,yaw,pitch]=views.find(v=>v[0]===r.view);
+    const [index,x,y,scale]=inspectionPhoto(r.view,true,yaw,pitch,3);
+    assert.ok(index>=gallery.length&&x>0&&x<1&&y>0&&y<1&&scale<=6);
+    assert.ok(r.credit&&r.pair&&!gallery.includes(r.source)&&poses.every(p=>p.crop.source!==r.source));
+    assert.ok(inspectionPhoto(r.view,false,yaw,pitch,3)[0]<gallery.length);
+  }
+  assert.equal(fits.iron.references,undefined);
+  const opts={size:1200};
+  for(const patch of [{facing:[[.4,0,1,2]]},{tongueBack:'guess'}])
+    assert.throws(()=>measureRound(opts,opts,{...plainInputs,...patch}),/Review/);
+});
+test('both lower facings sit above the vamp with continuous contact shading',()=>{
+  const {mesh:{v,i},finish:{uv}}=blackExample();
+  const flanks=[0,0];
+  let fade=0;
+  for(let j=0;j<v.length;j+=12){
+    if(v[j+9]!==FACING)continue;
+    const ao=uv[j/3+3],x=v[j],y=v[j+1],z=v[j+2];
+    if(ao>0&&ao<1)fade++;
+    if(v[j+10]!==700||v[j+11]<.28||v[j+11]>.77)continue;
+    // Cast a lateral ray from the fold to catch the vamp breaking
+    // through a facing, even when its projected boundary looks correct.
+    for(let t=0;t<i.length;t+=3){
+      const a=12*i[t],b=12*i[t+1],c=12*i[t+2];
+      if(v[a+9]<0||v[a+9]>1)continue;
+      const u=v[b]-v[a],w=v[b+1]-v[a+1],s=v[c]-v[a],h=v[c+1]-v[a+1];
+      const d=u*h-w*s;if(Math.abs(d)<1e-10)continue;
+      const f=((x-v[a])*h-(y-v[a+1])*s)/d,g=((y-v[a+1])*u-(x-v[a])*w)/d;
+      if(f<0||g<0||f+g>1)continue;
+      const depth=(1-f-g)*v[a+2]+f*v[b+2]+g*v[c+2];
+      assert.ok((z-depth)*Math.sign(z)>0,'Vamp crosses the fold');
+    }
+    flanks[Number(z>0)]++;
+  }
+  assert.ok(fade>20&&flanks.every(n=>n>=5));
+});

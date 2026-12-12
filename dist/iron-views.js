@@ -14,3 +14,9 @@ export function aim(pose,size){
   const k=size/(1+.059*sa*sa)/(1-.177*(d*ct-y*st));
   return {x:-k*(ca*x+sa*z),y:-k*(ct*y+st*d)};
 }
+
+// A tall phone can frame a full-width detail at only 1.2×. The chosen
+// detail and orientation determine the photograph until the zoom resets.
+export function inspecting(pose,zoom,yaw,pitch){
+  return !!pose&&zoom>1&&Math.cos(yaw-pose[1])>.92&&Math.abs(pitch-pose[2])<.32;
+}

@@ -17,6 +17,12 @@ export function measureRound(side,sole,anchors){
   if(!ordered([...anchors.hooks,...anchors.eyes],1)||!ordered(anchors.heelBand,0)||
      anchors.heelBand.length<2||![anchors.tongue,anchors.top,anchors.cut,[anchors.heelEnd,anchors.tip]].every(inside))
     throw Error('Review landmark coordinates and ordering');
+  if(anchors.facing&&(!Array.isArray(anchors.facing)||anchors.facing.length<4||
+    anchors.facing[0][0]!==.3||anchors.facing.at(-1)[0]!==1.08||
+    !anchors.facing.every((p,i)=>p.length===4&&p.every(Number.isFinite)&&
+      (!i||p[0]>anchors.facing[i-1][0]&&p[2]>anchors.facing[i-1][2]))))
+    throw Error('Review facing controls');
+  if(anchors.tongueBack&&!['short-nap','smooth'].includes(anchors.tongueBack))throw Error('Review tongue material');
   const pattern=anchors.tread;
   if(!pattern||!inside(pattern.origin)||!pattern.lugs.length||
       !pattern.lugs.every(p=>p.length===8&&inside(p))||!pattern.centers.every(p=>p.length===2&&inside(p)))
@@ -103,6 +109,10 @@ export function measureRound(side,sole,anchors){
   const shape={seam,tread,stations:stations.map(r=>r.map(rounded)),heelEnd:rounded((heelEnd-left)/len),tip:rounded(nose),
     tongue:[X(tongue[0]),Y(tongue[1])].map(rounded),cut:[X(cut[0]),Y(cut[1])].map(rounded)};
   const registration={sku:anchors.sku,left,len,top,span,origin,heelBand:anchors.heelBand,mounts};
+  // Optional authored controls are offsets in the common boot frame.
+  // A new variant has to opt in to the exposed flesh side of the tongue.
+  if(anchors.facing)shape.facing=anchors.facing;
+  if(anchors.tongueBack)shape.tongueBack=anchors.tongueBack;
   return {registration,fit:{plan,instep,colors:Array.from({length:8},(_,i)=>i===7?leather.map(v=>v+7):leather),shape}};
 }
 

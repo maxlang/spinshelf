@@ -1,9 +1,9 @@
 import {LINING,liningSample,liningColors} from './iron-lining.js';
-import {fold} from './quarter.js';
+import {fold} from './quarter.js?v=16';
 // Shared loft for a round-toe service boot. The original 8111 frame is
 // in side-photo units. Later profiles register to the same length. x runs from heel to toe, y down.
 // The last and shaft interpolate constraints. They are not a metric scan.
-import {fabric,CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js';
+import {fabric,CORD,NICKEL,THROAT,FACING,WELT,INSET,NAP} from './iron-trim.js?v=16';
 import {fitForefoot,roundOutline} from './forefoot.js';
 import {heelAt,taper} from './iron-heel.js';
 
@@ -280,12 +280,24 @@ export function buildIron({plan,instep,colors,shape}){
   // The leather stops at the two facings. Continue the exposed tongue
   // up from the throat in their place. Its outer corners tuck inside
   // the two folded edges. A circular cuff would cross the top lace.
-  const lip=smooth(smooth(smooth(smooth(rim)))).map((p,i)=>{
+  const nap=shape?.tongueBack==='short-nap';
+  // Subdivide only the tongue. Both sides of the cut share each sample
+  // and the rest of the circumference retains its original spacing.
+  const extra=nap?28:0,segments=140+extra;
+  const station=k=>!extra||k<=63?k:k>=77+extra?k-extra:63+(k-63)/3;
+  const smoothed=smooth(smooth(smooth(smooth(rim))));
+  const lip=Array.from({length:segments},(_,k)=>{
+    const i=station(k),p=smoothed[Math.round(i)];
     const index=abs(i-70);
     if(index>9)return p;
     if(shape){
       const [tx,ty]=shape.tongue;
+      if(nap&&index===8)return [tx-11,ty+81,-16+72*Math.sign(i-70)];
       if(index>7)return [p[0]+2,p[1]+(index===8?3:0),p[2]];
+      if(nap){
+        const t=1.47*(i-70)/7,w=sin(t);
+        return [tx-36*w*w,ty+65*(1-cos(t))-1.55*w,-16+66*w];
+      }
       if(index===7)return [tx-13,ty+78,-16+Math.sign(i-70)*48];
       const u=(i-70)/6;
       return [tx-42*u*u,ty+24*u*u+8*u**6-1.5*u,-16+57*u];
@@ -296,19 +308,35 @@ export function buildIron({plan,instep,colors,shape}){
     const u=(i-70)/6;
     return [482-24*u*u,432.5+11*u*u+5*u**6-1.45*u,-16+52*u];
   });
-  function skin(u,v){
-    const i=Math.round(u*140)%140,level=v*end;
+  function skin(_,v,k){
+    const i=station(k),u=i/140,level=v*end;
     const p=ring(level,(2*u-1)*PI);
+    if(shape?.facing){
+      // The vamp tucks UNDER the folded edge. Only recess the leather
+      // underneath, keeping the hardware and silhouette on their last.
+      const angle=abs((2*u-1)*PI);
+      const seat=taper(7,10,level)*taper(.29,.59,angle)*
+        taper(707,776,p[0])*(1-taper(805,860,p[0]))*(1-taper(786,838,p[1]));
+      p[2]-=Math.sign(p[2])*seat*9.3;
+      p[1]+=seat*2.8;
+      // Support the lace crossings at the throat.
+      const pad=(1-taper(.06,.37,angle))*taper(2,4,level)*(1-taper(7,8.5,level));
+      p[0]+=4.5*pad;p[1]-=7.2*pad;
+      // Curve the throat where the vamp passes over the tongue.
+      const arch=(1-taper(.015,.34,angle))*taper(7,8.3,level)*(1-taper(8.8,10.3,level));
+      p[1]-=6*arch;
+    }
     if(abs(i-70)<=7&&level<1){
       const w=(i-70)/7;
       const down=ring(1,(2*u-1)*PI);
-      const q=lip[i].map((x,j)=>mix(x,down[j],level));
+      const q=lip[k].map((x,j)=>mix(x,down[j],level));
       q[0]+=sin(PI*level)*(2.5+5*w*w);
       return q;
     }
-    return plus(p,sub(lip[i],rim[i]),1-taper(0,1.25,level));
+    return plus(p,sub(lip[k],rim[Math.round(i)]),1-taper(0,1.25,level));
   }
-  grid(140,end*3,skin,([x,y,z],u,v)=>{
+  grid(segments,end*3,skin,([x,y,z],s,v)=>{
+    const u=station(Math.round(s*segments))/140;
     const theta=abs((2*u-1)*PI),tongue=theta<.43&&v*end<8.6;
     const d=x-backAt(v*end),h=heelAt(y);
     const distance=d<300?edgeDistance(y,z,d,h):100;
@@ -332,12 +360,14 @@ export function buildIron({plan,instep,colors,shape}){
   const stops=shape?[[0,0,0],[-.011,-4,-.012],[.011,-7,.019],[.05,-5,.065],[.067,2,.077],
     [.08,44,.101],[.105,75,.124],[.14,98,.16],[.28,178,.34]]:[[0,0,0],[.004,-1.85,.006],[.019,-2.6,.027],
     [.038,-1.88,.047],[.052,.8,.061],[.068,51,.089],[.092,81,.12],[.098,96,.134],[.275,192,.335]];
-  grid(140,stops.length-1,(u,t,i,j)=>{
-    const [x,y,z]=lip[i],[sx,dy,sz]=stops[j];
+  grid(segments,stops.length-1,(u,t,k,j)=>{
+    const i=station(k),[x,y,z]=lip[k],[sx,dy,sz]=stops[j];
+    if(nap&&abs(i-70)===8)return [x-4*sx,y+dy,mix(z,-16,sz*.28)];
     if(abs(i-70)<=7){
       if(shape){
         const bend=[0,-.28,-1.3,-2.8,-4,0,11,18,-23][j];
-        return [x+bend,y+(j<5?.23:1)*dy,mix(z,-16,sz)];
+        const roll=nap?[0,0,.002,.007,.014,.027,.059,.137,.34][j]:sz;
+        return [x+bend,y+(j<5?(nap?.36:.23):1)*dy,mix(z,-16,roll)];
       }
       const bend=[0,-.37,-1.6,-3.4,-4,15,35,38,0][j];
       return [x+bend,y+(j<5?.64:1)*dy,mix(z,-16,sz)];
@@ -346,14 +376,20 @@ export function buildIron({plan,instep,colors,shape}){
   },([x,y,z],u,t)=>{
     const row=Math.round(t*(stops.length-1));
     if(shape){
-      if(abs(u-.5)<.048&&row>=2)return color([148,77,45],row<6?.91:row===6?.53:.23);
+      const offset=abs(station(Math.round(u*segments))-70);
+      if(nap&&offset<=7&&row>=1){
+        // Open cut catches light. The flesh side falls into shadow.
+        const tint=color([121,64,35],[0,.97,1.46,1.19,.79,.75,.54,.27,.14][row]);
+        tint.id=NAP;return tint;
+      }
+      if(!shape.tongueBack&&offset<6.72&&row>=2)return color([148,77,45],row<6?.91:row===6?.53:.23);
       return color(blackRim[row]);
     }
     return liningSample(x,z,row)||color(liningColors[row],row&&abs(u-.5)<.061?.61:1);
   },true);
-  const center=V.length,baseRing=collar+(stops.length-1)*140;
+  const center=V.length,baseRing=collar+(stops.length-1)*segments;
   V.push({p:[386,680,-22],n:[0,-1,0],c:color([16,9,8])});
-  for(let k=0;k<140;k++)I.push(baseRing+k,baseRing+(k+1)%140,center);
+  for(let k=0;k<segments;k++)I.push(baseRing+k,baseRing+(k+1)%segments,center);
   // The two leather facings curl up off the vamp. The edge is furthest
   // forward beside the tongue and returns to the double seam on the side.
   // These rows give angle around the boot and the last ring under the edge.
@@ -372,7 +408,7 @@ export function buildIron({plan,instep,colors,shape}){
   for(const s of [-1,1]){
     // The last few rings roll under. The inner and forward cuts have
     // thickness even when looking into the opening from the toe.
-    const arc=[.30,.31,.34,.40,.48,.55,.61,.68,.75,.81,.88,.95,1.01,1.08];
+    const arc=shape?.facing?.map(p=>p[0])??[.30,.31,.34,.40,.48,.55,.61,.68,.75,.81,.88,.95,1.01,1.08];
     const strip=(i,j)=>{
       const a=arc[i],end=curve(lowerEdge,a);
       const level=j<13?j*.56:mix(6.72,end,[.24,.47,.67,.82,.94,1,1,.99][j-13]);
@@ -383,13 +419,14 @@ export function buildIron({plan,instep,colors,shape}){
         // Curl the free leather forward above the tongue. Rejoin the
         // photographed seam before the side of the quarter.
         const lip=1-taper(.38,.96,w);
+        const control=shape.facing?.[i];
         const corner=14*(1-taper(.278,.50,a))**2;
-        const target=shape.cut[0]+6+11*sin(PI*w)-31*w-corner;
+        const target=shape.cut[0]+(control?control[1]:6+11*sin(PI*w)-31*w-corner);
         pos[0]+=f*(target-facing(end,a,s,0)[0]);
-        const y=shape.cut[1]-62+63*w-lip*15;
+        const y=shape.cut[1]+(control?control[2]:-62+63*w-lip*15);
         pos[1]+=f*(y-facing(end,a,s,0)[1]);
         const edge=taper(.26,.69,w)*(1-taper(.79,1,w));
-        pos[2]+=s*(f*(5+9*sin(PI*w))+taper(6.96,7.86,level)*edge*11);
+        pos[2]+=s*(f*(5+9*sin(PI*w)+(control?.[3]??0))+taper(6.96,7.86,level)*edge*11);
         return pos;
       }
       // Round the free corner around the last eyelet, then carry the
@@ -415,7 +452,11 @@ export function buildIron({plan,instep,colors,shape}){
       const i=Math.round(u*(arc.length-1));
       return fabric(FACING,along[i][Math.round(t*20)],(arc[i]-.3)/.78);
     });
-    grid(20,2,(_,v,j)=>{const [x,y,z]=strip(0,j);return [x-6*v,y+4*v,z-s*5*v];},
+    grid(20,2,(_,v,j)=>{
+      const [x,y,z]=strip(0,j);
+      const curl=shape?.facing?1-.92*taper(14,18,j):1;
+      return [x-6*v,y+4*v*curl,z-s*5*v*curl];
+    },
       (_,u,t)=>shape?color([136,72,43],.95-.64*t):color(dark,.98-.65*t));
   }
   // Construct each fitting in the coordinate system of its own piece
@@ -448,8 +489,8 @@ export function buildIron({plan,instep,colors,shape}){
       spin([[.1,11,.24],[9.8,11.1,.34],[11.6,11.5,.65],[12,12.9,.98],
         [11.6,14,1],[9.1,16.5,1],[5.6,18,1],[2.4,18.55,1],[.05,18.65,1]],30,NICKEL,true);
     }else{
-      spin([[13.45,-1,.25],[13.5,1,.68],[12.9,2.25,.98],[11.5,3.17,1],
-        [9.7,3.2,1],[8.2,2.55,.95],[7.65,1.35,.52],[7.5,-1,.15]],21);
+      spin([[13.45,-1,.25],[13.5,1,shape?.47:.68],[12.9,2.25,shape?.82:.98],[11.5,3.17,1],
+        [9.7,3.2,1],[8.2,2.55,shape?.77:.95],[7.65,1.35,shape?.36:.52],[7.5,-1,.15]],shape?32:21);
       spin([[7.8,1.27,.1],[6.55,1.3,.38],[.05,1.46,.16]],14,THROAT);
     }
     return {world,A,D,N,hook};
@@ -504,7 +545,7 @@ export function buildIron({plan,instep,colors,shape}){
     const start=a.world(0,a.hook?(bar?-8.9:8.9):0,a.hook?7.35:1);
     const end=b.world(0,b.hook?-8.9:0,b.hook?7.35:1);
     const lift=taper(2,6,index);
-    const offset=shape?(bar?9:sign>0?7:14):bar?8:sign>0?6.5:16;
+    const offset=shape?(bar&&index===6?16:bar?9:sign>0?7:14):bar?8:sign>0?6.5:16;
     const mid=plus(start,sub(end,start),.5);
     const h=offset+2.9+1.1*cos(index*2.1+sign);
     const crest=plus(mid,[1-.39*lift,-.30-.71*lift,0],h);
@@ -537,7 +578,10 @@ export function buildIron({plan,instep,colors,shape}){
     for(let k=0;k<3;k++){
       bin.setInt16(at+k*2,Math.round(p[k]*4),true);
       bin.setInt8(at+6+k,Math.round(n[k]*127));
-      if(!c.id)bin.setUint8(at+9+k,Math.round(c[k]));
+      if(!c.id||c.id===NAP)bin.setUint8(at+9+k,Math.round(c[k]));
+    }
+    if(c.id===NAP){
+      bin.setInt8(at+12,-128);bin.setUint8(at+13,NAP);continue;
     }
     if(c.id===LINING){
       bin.setUint8(at+9,c.u);bin.setUint8(at+10,c.v);bin.setUint8(at+11,Math.round(255*c.alpha));

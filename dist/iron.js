@@ -4,9 +4,9 @@ import {contour} from './silhouette.js';
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
 import {loadOutsole,soleLevel} from './outsole.js';
 import {studioLight,removeMatte} from './studio-light.js';
-import {FACING} from './iron-trim.js';
-import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=15';
-import {fits,hasFit} from './boot-fits.js';
+import {FACING,NAP} from './iron-trim.js?v=16';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=16';
+import {fits,hasFit} from './boot-fits.js?v=16';
 import {projectRound} from './round-charts.js';
 import {heelAt,taper} from './iron-heel.js';
 const W=640,HEELS=W/2;
@@ -21,6 +21,7 @@ export function decodeIron(buffer,baseline=false,id='iron'){
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
   if(8+14*n+2*len!==buffer.byteLength||n>65535)throw Error('Unexpected fit data');
   let trimmed=false;
+  let nap=null;
   const v=new Float32Array(n*12),rear=new Float32Array(n*3),frontUV=new Float32Array(n*3);
   for(let j=0;j<n;j++){
     const a=j*12,b=8+14*j;
@@ -29,6 +30,11 @@ export function decodeIron(buffer,baseline=false,id='iron'){
     for(let k=0;k<3;k++){
       v[a+3+k]=d.getInt8(b+6+k)/127*(k===0?-1:1);
       v[a+6+k]=d.getUint8(b+9+k);
+    }
+    if(d.getInt8(b+12)===-128&&d.getUint8(b+13)===NAP){
+      if(!plain)throw Error('Unexpected material in cap-toe fit');
+      nap??=new Uint8Array(n);
+      nap[j]=1;continue;
     }
     const innerRow=d.getUint8(b+13)-LINING+3;
     if(d.getInt8(b+12)===-128&&innerRow>=3&&innerRow<=7){
@@ -108,7 +114,7 @@ export function decodeIron(buffer,baseline=false,id='iron'){
       frontUV[j*3+2]=start+(end-start)*f-frontCrop.y;
     }
   }
-  return {kind:'boot',fitted:true,spec,plain,finish:trimmed?makeFinish(v,plain):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
+  return {kind:'boot',fitted:true,spec,plain,finish:trimmed?makeFinish(v,plain,nap):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
 async function material(urlIn,slot,signal,plain=false){
   if(slot===1)return loadOutsole(urlIn,signal);
@@ -150,12 +156,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=15',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=16',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=15',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=16',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.
@@ -382,10 +388,12 @@ function shade(model,w,start,end,out,fine,groups,strip){
     if(l>r||top>bottom)continue;
     const dx=(cy-ay)/det,dy=(ax-cx)/det,ex=(ay-by)/det,ey=(bx-ax)/det;
     const kind=v[p+9],trim=kind>1;
-    const cover=finish&&v[p]<.39&&v[p]>-.235&&v[p+1]<.155;
+    const au=finish?.uv;
+    const cover=finish&&(model.plain?(au[p/3+3]||au[b/3+3]||au[c/3+3]):
+      v[p]<.39&&v[p]>-.235&&v[p+1]<.155);
     const hide=fine&&finish&&kind>=0&&!trim&&v[p+1]<.334&&v[p+1]>-.54;
     const cap=finish&&!model.plain&&kind>0&&!trim&&v[p]<-.318&&v[p]>-.506&&v[p+1]<.36;
-    const au=finish?.uv;
+    const fiber=finish?.nap&&(au[p/3+2]||au[b/3+2]||au[c/3+2]);
     const sole=v[p+9]<0,tex=textures[sole?1:0],stride=sole?W:side.w;
     // With the actual outsole present, its stitches supersede the
     // fallback thread geometry. Do not draw a second offset seam.
@@ -411,6 +419,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
         if(cover&&(!trim||kind===FACING)){
           const l=q*au[p/3]+s*au[b/3]+t*au[c/3],h=q*au[p/3+1]+s*au[b/3+1]+t*au[c/3+1];
           ao=shadow(finish,l,h);
+          if(model.plain)ao=1-(1-ao)*(q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);
         }
         const visibility=q*a[p+8]+s*a[b+8]+t*a[c+8];
         const ambient=1-(1-visibility)*(sole?.27:trim?.68:.81);
@@ -452,8 +461,13 @@ function shade(model,w,start,end,out,fine,groups,strip){
           u=(u-60)*2+.5;f=(f-210)*2+.5;
         }
         const j=4*((f|0)*line+(u|0)),du=u-(u|0),dv=f-(f|0);
-        let texture=0;
-        if(hide){
+        let texture=0,napMix=0,tuft=0,sheen=0;
+        if(fiber){
+          napMix=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];
+          const nz=Math.abs(q*a[p+7]+s*a[b+7]+t*a[c+7]);
+          sheen=(1-Math.min(1,nz))**2;
+        }
+        if(hide||fiber){
           const lateral=550*(q*v[p+2]+s*v[b+2]+t*v[c+2]);
           const px=474-550*(q*v[p]+s*v[b]+t*v[c]),py=311+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
           // Near the opening, the side and depth gradients can cancel.
@@ -461,7 +475,8 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const across=py<165&&Math.abs(lateral+17)<70&&(px<151||px>250);
           const m=((across?3.7*lateral:px*3.4+2.7*lateral)|0)&255;
           const n=((across?py*3.6:py*3.5-lateral*1.6)|0)&255;
-          texture=finish.grain[n*256+m]*(model.plain?.39:cover?.66:.38);
+          if(hide)texture=finish.grain[n*256+m]*(model.plain?.39:cover?.66:.38);
+          if(fiber)tuft=surface.nap[(((py*2.46)|0)&255)*256+(((lateral*2.12+px*.41)|0)&255)]-128;
         }
         const coverage=!mix||sole?1:(((1-du)*source[j+3]+du*source[j+7])*(1-dv)+
           ((1-du)*source[j+4*line+3]+du*source[j+4*line+7])*dv)/255;
@@ -484,7 +499,12 @@ function shade(model,w,start,end,out,fine,groups,strip){
               ((1-hu)*detail[hj+4*auxWidth+3]+hu*detail[hj+4*auxWidth+7])*hv)/255;
             value+=(leather-value*opacity)*hm;
           }
-          out[4*pix+ch]=(value*light+spec*(1-ch*.042)+texture)*ao*ambient;
+          let lit=value*light+spec*(1-ch*.042)+texture;
+          if(napMix>0){
+            const soft=value*(light*(1+tuft*.0064)+sheen*.32)+(1-ch*.25)*(sheen*8+tuft*.15)+spec*.13;
+            lit+=napMix*(soft-lit);
+          }
+          out[4*pix+ch]=lit*ao*ambient;
         }
         if(cap){
           const d=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];

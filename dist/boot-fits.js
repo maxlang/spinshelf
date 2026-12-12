@@ -25,18 +25,34 @@ const poses=[
   {label:'Sole',pitch:-Math.PI/2,crop:sole}
 ];
 const views=[
+  ['facing',Math.PI/2,.32,767,743,-11,1.68,1.94],
+  ['tongue',-1.584,.145,482,476,-16,2.27,2.76],
   ['hardware',2.22,.31,578,582,-61,2.24],
   ['braid',1.89,.49,677,695,-27,2.51],
-  ['eyelet',2.57,.32,750,762,-81,2.15],
+  ['eyelet',2.57,.32,747,773,-87,2.15,2.45],
   ['quarter-seam',2.88,.079,625,815,-111,1.58],
   ['collar',1.5,.36,392,504,-20,1.55],
   ['toe',1.89,.29,947,825,-15,1.55]
 ];
+// A second pair has different lace tension. Keep it outside of the
+// gallery used for fitting and automatic photo snap. These references
+// are only requested when the visitor opens the matching photograph.
+const berlin='https://redwingberlin.com/en/products/blacksmith-3345?variant=58555422572926';
+const references=[
+  ['facing','Lower laces','Front',722,615,3.95],
+  ['tongue','Back of tongue','Back',741,195,5.1]
+].map(([view,title,angle,x,y,zoom],i)=>({
+  view,title,credit:'Red Wing Berlin',link:berlin,pair:'Tied pair',
+  source:'https://redwingberlin.com/cdn/shop/files/Red_Wing_3345_'+angle+'.jpg?v=1795520503',
+  // The 2000 × 1125 original is contained in a square image port.
+  focus:[smith.length+i,x/2000,.5+(y-562.5)/2000,zoom]
+}));
+const details=[['facing','Lower laces'],['tongue','Back of tongue'],['eyelet','Stitching'],['hardware','Hooks'],['toe','Toe leather']];
 export const fits={
   iron:{id:'iron',sku:'8111',name:'Iron Ranger',gallery,rear:rearView,front:gallery[6],grain:gallery[7],
     photos:[[7,'Laces and hardware'],[2,'Toe and instep'],[5,'Leather and stitching'],[0,'Side profile'],
       [6,'Tongue and lining'],[3,'Back quarter'],[4,'Outsole'],[1,'On foot']]},
-  black:{id:'black',sku:'3345',name:'Blacksmith',gallery:smith,poses,views,frame,inspectionPhoto,rear:smith[3],front:smith[7],grain:smith[5],
+  black:{id:'black',sku:'3345',name:'Blacksmith',gallery:smith,poses,views,details,references,frame,inspectionPhoto,rear:smith[3],front:smith[7],grain:smith[5],
     photos:[[2,'Front quarter'],[0,'Side profile'],[3,'Back quarter'],[7,'Tongue and toe'],
       [6,'Hooks and laces'],[5,'Leather and stitching'],[4,'Outsole'],[1,'On foot']]}
 };
@@ -47,6 +63,8 @@ export const hasFit=id=>Object.hasOwn(fits,id);
 export function inspectionPhoto(view,close,yaw,pitch,zoom){
   if(pitch<-.78)return [4,.5,.61,zoom>1.5?4.6:1.12];
   if(close){
+    const study=references.find(r=>r.view===view);
+    if(study)return study.focus;
     if(view==='hardware'||view==='braid')return [6,.52,.53,1.16];
     if(view==='eyelet')return [2,.402,.63,4.5];
     if(view==='collar')return [7,.27,.295,3.1];

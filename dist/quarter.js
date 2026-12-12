@@ -27,10 +27,10 @@ export function stitchPath(points){
 
 // Bake a small strip in material space, once. Advancing the thread by
 // arc length keeps individual stitches spaced around the turn.
-export function quarterMap(thread){
+export function quarterMap(thread,controls=rows){
   const out=new Uint8ClampedArray(416*512*2);
   const distances=new Float32Array(416*512).fill(5);
-  for(const control of rows){
+  for(const control of controls){
     const path=stitchPath(control);
     for(let k=1;k<path.length;k++){
       const [x,y,arc]=path[k-1],[a,b]=path[k],dx=a-x,dy=b-y;

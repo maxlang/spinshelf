@@ -16,11 +16,13 @@ Tap any boot and drag on two axes to rotate it. Hold before dragging to lift ins
 
 ### Inspect the Blacksmith
 
-Open the [3345 in 3D](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter#aisle). **Photo snap** alternates between the front-quarter model and a crop of the near boot from the [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html). Three more angles have matching originals, covering the side, rear quarter and outsole. If there is no photo within 0.48 radians of a view, the viewer stays in 3D. The full gallery has eight photographs. Use **3D estimate · Photos** to see the relevant original, including its surroundings.
+Open the [3345 in 3D](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter#aisle). **Photo snap** alternates between the front-quarter model and a crop of the near boot from the [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html). Three more angles have matching originals, covering the side, rear quarter and outsole. If there is no photo within 0.48 radians of a view, the viewer stays in 3D. The eight US photos are joined by two separately credited [Red Wing Berlin](https://redwingberlin.com/en/products/blacksmith-3345?variant=58555422572926) references. They show a tied pair. The viewer requests these two only when their gallery entries open. Use **3D estimate · Photos** to see the relevant original, including its surroundings.
 
 The [lower eyelets](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=eyelet#aisle), [hooks](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=hardware#aisle), [side seam](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter-seam#aisle) and [outsole](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tread#aisle) have direct inspection links. **Auto** adapts during motion on both fitted boots. The switcher uses separate model requests, material caches and gallery selections for each product.
 
-The 3345 has 28,094 vertices and 49,344 triangles. It uses two measured outlines, a smoothed welt profile, three hooks and four eyelets per side, a plain forefoot, a curved facing and a flat cross-section for the laces. The side, oblique upper, rear-quarter, grain and sole textures belong to its own gallery. Heel width and the occluded side are estimated from the shared boot template. Hardware depth, thread paths, individual tread heights and the tongue shape are approximations.
+The 3345 has 31,262 vertices and 55,420 triangles. It uses two measured outlines, a smoothed welt profile, three hooks and four eyelets per side, a plain forefoot, a curved facing and a flat cross-section for the laces. The side, oblique upper, rear-quarter, grain and sole textures belong to its own gallery. Heel width and the occluded side are estimated from the shared boot template. Hardware depth, thread paths, individual tread heights and the tongue shape are approximations.
+
+Choose **Inspect detail** for the [lower laces](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=facing#aisle) and [back of the tongue](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tongue#aisle). The facing follows a fitted cut with a recess underneath. Both dark seams approach a common point. The upper edge of the tongue has 42 intervals, with matching vertices on both sides. Its exposed back uses a seeded 256 × 256 tile of short fibers anchored in model space. The GPU filters the tile with mipmaps. Software motion uses a prefiltered copy. The logo patch visible in the Berlin photo is absent from the model. Its position is uncertain on the looser pair.
 
 ### Replay the 3345 fit
 
@@ -36,14 +38,19 @@ do
 done
 node tools/measure-round.mjs "$WORK/0.webp" "$WORK/4.webp"
 node tools/make-black.mjs
+node tools/check-facing.mjs
 node tools/check-plain.mjs "$WORK/2.webp"
 node tools/check-collar.mjs --boot=black
 node --test
 ```
 
-The photo checks reject changed input bytes. The fitting code measures the outlines, side height, welt curve and leather tone. `tools/plain-anchors.json` records human observations, including hook positions, the cut beside the laces, the heel strip and tread blocks in a rotated crop. The camera registration and crop coordinates in `dist/round-charts.js` and `dist/boot-fits.js` also need review for each new product. The automated checks cannot certify a new model without that work.
+The side, sole and front-quarter replays reject changed input bytes. The fitting code measures the outlines, side height, welt curve and leather tone. `tools/plain-anchors.json` records human observations, including hook positions, the cut beside the laces, the heel strip and tread blocks in a rotated crop. The camera registration and crop coordinates in `dist/round-charts.js` and `dist/boot-fits.js` also need review for each new product. The automated checks cannot certify a new model without that work.
 
 The benchmark renders an 800-pixel square silhouette with no photos attached. The reference is a hand-isolated foreground boot in a front-quarter view excluded from mesh and texture inputs. Each mask is centered and uniformly scaled to its longest dimension. The measured intersection over union is 93.6%. Add `--search` to repeat the 77-pose yaw and pitch search used for camera alignment. This is a single camera-aligned outline score. The 3345 result and the older four-method comparison use different image sets and alignment rules.
+
+The optional `facing` entries in `tools/plain-anchors.json` hold four authored values per station. The first is an angle on the last in radians. Next come the longitudinal and vertical offsets from the registered cut. The last adjusts the lateral lift. These offsets use the shared 872-unit frame. `tongueBack` selects the observed material independently of those controls. A new fit requires fresh evidence for both.
+
+Run `node tools/check-facing.mjs [path-to-mesh]` for a local comparison that does not download images. The script reads the annotated native-resolution crops in `tools/facing-checks.json`. The two marked eyelets determine scale, origin and roll for each fixed projection. The mean distance is from each hand-placed mark to the nearest point of the projected folded edge. Set `DETAIL=1` to print that polyline. One left-facing profile is reflected for coordinate comparison only. Inspect the [results and scope](HANDOFF.md) before interpreting these numbers. The test for penetration casts rays from both facings into the upper.
 
 ### Inspect the Iron Ranger
 
@@ -312,6 +319,8 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | boot-fits.js, iron-sources.js | Keep gallery, camera and detail choices separate by product |
 | iron.js, iron-heel.js, round-charts.js | Decode geometry and register the material views |
 | tools/measure-round.mjs, tools/make-black.mjs, tools/check-plain.mjs | Remeasure, build and check the 3345 |
+| tools/check-facing.mjs, tools/facing-checks.json | Compare the lower cut against four registered photo crops |
+| nap.js, quarter.js | Build short fibers and curved thread paths in material coordinates |
 | inspection.js, iron-snap.js | Frame the model, zoom, pan and match an available product photo |
 | reconstruction.html, reconstruction.js, tools/comparison/ | Compare fitted and single-image reconstructions |
 | iron-photos.js | Inspect one full-resolution Red Wing photograph at a time |

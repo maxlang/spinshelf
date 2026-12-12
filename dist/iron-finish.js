@@ -1,5 +1,6 @@
-import {fold,quarterMap} from './quarter.js';
-import {CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js';
+import {fold,quarterMap} from './quarter.js?v=16';
+import {shortNap} from './nap.js';
+import {CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js?v=16';
 const {abs,min,max,sqrt,sin,cos,PI}=Math;
 const tau=2*PI;
 const sat=x=>max(0,min(x,1));
@@ -102,16 +103,25 @@ function prairie(){
     const twist=wave(u*9+(lane%2?1:-1)*yarn*.59);
     const fiber=sin(tau*(u*18+v*36))*.5+noise();
     const light=(sin(PI*yarn)*sin(PI*twist))**.37;
-    const value=54+40*light+fiber*26+35*noise();
-    braid[k]=value+9;braid[k+1]=value;braid[k+2]=value-3;braid[k+3]=42+50*light;
+    const strand=sin(tau*(u*9+v*24+.19*sin(tau*(3*v+2*u))));
+    const value=48+37*light+fiber*34+49*noise()+strand*10+5*sin(tau*(v*5-u*3));
+    braid[k]=value+11;braid[k+1]=value;braid[k+2]=value-7;braid[k+3]=29+43*light+strand*11;
   }
-  return blackAtlas={...base,nickel,braid,plain:true};
+  // On the Blacksmith the dark rows narrow to a point immediately
+  // above the first pale stitch. Follow the fold through the turn.
+  const quarter=quarterMap(base.thread,[
+    [[9.7,128],[9.7,95],[9.7,70],[9.7,41],
+     [9.7,18],[18,10],[37,10],[54,10],[68,10.2],[82,10.6]],
+    [[65.5,128],[65.5,101],[65.5,81],[65.5,63],
+     [65.5,46],[69,34],[73,26],[77,18],[80,13],[82,10.6]]
+  ]);
+  return blackAtlas={...base,nickel,braid,quarter,plain:true};
 }
 
 // A shallow projection onto the two facings and tongue. Paint the contact
 // shadows once per mesh, beneath the cords and the rolled eyelet backs.
 const width=320,height=544;
-export function makeFinish(v,plain=false){
+export function makeFinish(v,plain=false,nap=null){
   const occlusion=new Uint8Array(width*height);
   const uv=new Float32Array(v.length/3);
   function dab(x,y,r,value){
@@ -138,11 +148,20 @@ export function makeFinish(v,plain=false){
     // Store independent charts through the blend. A triangle can span
     // both zones and must never interpolate between unrelated maps.
     uv[p/3]=l;uv[p/3+1]=h;
-    uv[p/3+2]=x-846-20*max(0,1-((z-14)/148)**2)+.18*max(0,y-800);
-    uv[p/3+3]=Math.atan2(z-14,max(1,920-y))*143+320;
+    // The plain toe leaves two cap-seam coordinates available.
+    if(plain){
+      uv[p/3+2]=nap?.[p/12]??0;
+      // Feather the shadow on the far side of the bottom eyelet.
+      // A per-face cutoff leaves a triangle when only one corner passes.
+      uv[p/3+3]=smooth((x-420)/40)*smooth((818-x)/35)*smooth((804-y)/33);
+    }
+    else{
+      uv[p/3+2]=x-846-20*max(0,1-((z-14)/148)**2)+.18*max(0,y-800);
+      uv[p/3+3]=Math.atan2(z-14,max(1,920-y))*143+320;
+    }
   }
   const variant=plain?prairie():materials();
-  return {...variant,fallback:variant.grain,uv,occlusion};
+  return {...variant,fallback:variant.grain,uv,occlusion,nap:nap?shortNap():null};
 }
 
 // Read high frequency leather grain from an unstitched corner of the
@@ -188,7 +207,7 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     const gloss=(.016+.196*key*key*key*key)*t[off+3];
     red=t[off]*shade+gloss;green=t[off+1]*shade+gloss;blue=t[off+2]*shade+gloss*1.06;
   }else if(kind===NICKEL){
-    const wear=fine?m.grain[((nx*221|0)&255)+256*((ny*221|0)&255)]*(m.plain?1.6:.54):0;
+    const wear=fine?m.grain[((nx*221|0)&255)+256*((ny*221|0)&255)]*(m.plain?.76:.54):0;
     const a=3*(byte(127.5+127*ny+.275*wear)*256+byte(127.5+127*nx-.215*wear));
     red=m.nickel[a]*v+wear;green=m.nickel[a+1]*v+wear;blue=m.nickel[a+2]*v+wear;
   }else if(kind===FACING){
@@ -204,7 +223,7 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     green=(70+drift+grain)*tone+shine*.91;
     blue=(54+drift+grain)*tone+shine*.85;
     if(m.plain){
-      const level=(40+.68*drift+grain*.54)*tone+shine*.73;
+      const level=(40+.54*drift+grain*.37)*tone+shine*.73;
       // Continue the exposed brown edge around the folded end of
       // the facing. Depth is measured along the actual cut surface.
       const depth=u-fold;
@@ -217,7 +236,7 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
       const map=d<128?m.quarter:m.thread;
       const k=d<128?2*((d*4|0)*416+(w*4|0)):2*((64+(w<36?w-9.7:w-65.5)*16|0)*128+(u*17.75&127));
       const indent=1-map[k]/320;
-      const thread=map[k+1]*(m.plain?.125:.38);
+      const thread=map[k+1]*(m.plain?.205:.38);
       red=red*indent+thread;green=green*indent+thread;blue=blue*indent+thread;
     }
     red*=ao;green*=ao;blue*=ao;
@@ -278,7 +297,7 @@ function filterMap(data,w,h,n,r){
   }
   return out;
 }
-const movingMaps=new WeakMap();
+const movingMaps=new WeakMap(),movingNap=new WeakMap();
 export function movingFinish(m){
   let filtered=movingMaps.get(m.braid);
   if(!filtered)movingMaps.set(m.braid,filtered={
@@ -288,5 +307,6 @@ export function movingFinish(m){
     thread:filterMap(m.thread,128,128,2,11),
     quarter:filterMap(m.quarter,416,512,2,2)
   });
-  return {...filtered,grain:m.grain};
+  if(m.nap&&!movingNap.has(m.nap))movingNap.set(m.nap,filterMap(m.nap,256,256,1,2));
+  return {...filtered,grain:m.grain,nap:m.nap?movingNap.get(m.nap):null};
 }

@@ -1,19 +1,19 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
-import {turntable} from './turntable.js?v=15';
-import {nearestPhoto,photoLayer} from './iron-snap.js?v=15';
+import {turntable} from './turntable.js?v=16';
+import {nearestPhoto,photoLayer} from './iron-snap.js?v=16';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
 import {createAisle,displaySequence} from './aisle.js?v=7';
-import {compactAisle} from './aisle-canvas.js?v=15';
+import {compactAisle} from './aisle-canvas.js?v=16';
 import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=7';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=15';
-import {aim,closeups} from './iron-views.js';
-import {fits,hasFit} from './boot-fits.js';
-import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=15';
-import {openPhotos} from './iron-photos.js?v=15';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=16';
+import {aim,closeups,inspecting} from './iron-views.js?v=16';
+import {fits,hasFit} from './boot-fits.js?v=16';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=16';
+import {openPhotos} from './iron-photos.js?v=16';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -1011,11 +1011,12 @@ function startViewer(r,model){
     ['eyelet',2.56,.31,699,756,-86,2.58],
     ['collar',Math.PI/2-.055,.37,320,490,-22,1.69]
   ];
-  const focus=[...(model.spec?.views??closeups),...extraViews].find(p=>p[0]===firstView);
+  const poses=[...(model.spec?.views??closeups),...extraViews];
+  let focus=poses.find(p=>p[0]===firstView);
   if(full)$('checkPhoto').onclick=()=>{
     if(spin){spin=false;updatePlay();}velocity=0;
-    const close=focus&&view.zoom>1.4&&Math.cos(angle-focus[1])>.92&&Math.abs(pitch-focus[2])<.32;
-    const matched=model.spec.inspectionPhoto?model.spec.inspectionPhoto(firstView,close,angle,pitch,view.zoom):
+    const close=inspecting(focus,view.zoom,angle,pitch);
+    const matched=model.spec.inspectionPhoto?model.spec.inspectionPhoto(focus?.[0],close,angle,pitch,view.zoom):
       pitch<-.78?[4,.48,.585,view.zoom>1.5?4.8:1.14]:
       firstView==='eyelet'&&close?[2,.452,.615,5.4]:
       firstView==='collar'&&close?[6,.29,.312,3.52]:
@@ -1174,7 +1175,7 @@ function startViewer(r,model){
     syncControls();dirty=true;tick();
   }
   const setAngle=(a,p=.045)=>{
-    free();spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
+    free();focus=null;spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
   };
   spinButton.onclick=()=>{
     if(!spin){free();autoFocus();if(view.zoom>1)changeZoom(1);}
@@ -1299,19 +1300,32 @@ function startViewer(r,model){
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
   if(options.get('expand')==='1'&&full)focusView(true);
   if(firstView==='sole'){angle=H>W?Math.PI/2:0;pitch=-Math.PI/2;}
-  if(focus&&!snapMode){
+  function centerDetail(){
     const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
-    const zoom=clamp(W*focus[6]/box.scale,1,maxZoom);
+    const zoom=clamp(Math.min(W*focus[6],H*(focus[7]??Infinity))/box.scale,1,maxZoom);
     const center=aim(focus,box.scale);
     view={zoom,x:(center.x-box.x)*zoom,y:(center.y-box.y)*zoom};
     panning=zoom>1;
   }
+  if(focus&&!snapMode)centerDetail();
+  const inspect=$('inspectPart');
+  if(inspect&&full){
+    inspect.disabled=false;
+    inspect.onchange=()=>{
+      const target=poses.find(p=>p[0]===inspect.value);
+      inspect.value='';
+      if(!target)return;
+      free();spin=false;updatePlay();snapMode=false;photo?.dispose();
+      focus=target;angle=focus[1];pitch=focus[2];
+      focusView(true);centerDetail();syncControls();dirty=true;tick();
+    };
+  }else inspect?.remove();
   syncControls();snap(true);
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=15').then(({timingPanel})=>{
+      import('./iron-timing.js?v=16').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1368,6 +1382,7 @@ function detail(r){
     </div>
     <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${fit?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
     <div class="viewerLine">
+      ${fit?.details?`<select id="inspectPart" aria-label="Inspect a detail" disabled><option value="" disabled selected>Inspect detail</option>${fit.details.map(([key,text])=>'<option value="'+key+'">'+text+'</option>').join('')}</select>`:''}
       <p id="gestureHint">Drag to turn · Hold to lift · Pinch to zoom</p>
       ${fit?'<select id="motionMode" aria-label="Motion quality" title="Motion quality. Auto adapts while you turn. All settings sharpen at rest." disabled><option value="auto">Quality · Auto</option><option value="high">Quality · High</option><option value="smooth">Quality · Smooth</option></select>':''}
     </div>
@@ -1393,7 +1408,7 @@ function detail(r){
     ${r.id==='iron'?'<a class="compareFits" href="soles.html#8111">Compare the outsoles '+sym('ChevronRight')+'</a><a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     ${r.id==='black'?`<a class="compareFits" href="?boot=black&amp;view=quarter&amp;expand=1&amp;snap=1#aisle">Compare the front quarter with the photo ${sym('ChevronRight')}</a>
       <a class="compareFits" href="soles.html#3345">Compare the outsoles ${sym('ChevronRight')}</a>
-      <p class="disclaimer">The inner side, tongue and lace crossings are estimates. Check the original photos for construction details.</p>`:''}
+      <p class="disclaimer">The leather texture and lace tension are estimates. Choose Inspect detail, then Photos to check the original. The extra front and rear photos show a tied pair from Red Wing Berlin.</p>`:''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;

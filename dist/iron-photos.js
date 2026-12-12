@@ -1,8 +1,9 @@
 // Load just the requested original. The photo layer is independent of
 // model/camera state and owns at most one in-memory blob URL.
-import {fits} from './boot-fits.js';
+import {fits} from './boot-fits.js?v=16';
 export function openPhotos(sym,link,focus=null,id='iron'){
-  const {gallery,photos,name:boot,sku}=fits[id];
+  const {gallery,photos:originals,references=[],name:boot,sku}=fits[id];
+  const photos=[...originals,...references.map(r=>[r.focus[0],r.title,r])];
   const d=document.createElement('dialog');
   d.id='ironPhotos';d.setAttribute('aria-label','Red Wing '+boot+' '+sku+' photos');
   d.innerHTML=`
@@ -32,23 +33,31 @@ export function openPhotos(sym,link,focus=null,id='iron'){
   }
   async function show(i,target=null){
     reset();current=(i+photos.length)%photos.length;
-    const [index,name]=photos[current];
-    label.textContent=name;
+    const [index,name,reference]=photos[current];
+    const source=reference?.source??gallery[index];
+    label.textContent=name+(reference?' · '+reference.pair:'');
+    if(reference&&!target)target=reference.focus;
     const count=document.createElement('small');
     count.textContent=(current+1)+' of '+photos.length;
+    if(reference){
+      const attribution=document.createElement('a');
+      attribution.href=reference.link;attribution.target='_blank';attribution.rel='noreferrer noopener';
+      attribution.textContent=reference.credit+' ↗';count.append(' · ',attribution);
+    }
     label.append(count);img.alt=boot+' '+sku+' · '+name;
     status.textContent='Loading photo…';
     request=new AbortController();
     const {signal}=request;
     try{
       const get=url=>fetch(url,{mode:'cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
-      let res=target?await get(gallery[index].replace('1200x1200','2400x2400')).catch(()=>null):null;
+      let res=target&&!reference?await get(source.replace('1200x1200','2400x2400')).catch(()=>null):null;
       if(signal.aborted)return;
-      if(!res?.ok)res=await get(gallery[index]);
+      if(!res?.ok)res=await get(source);
       if(!res.ok)throw Error('Photo unavailable');
       const blob=await res.blob();if(signal.aborted)return;
       img.src=url=URL.createObjectURL(blob);
       await img.decode();if(signal.aborted)return;
+      if(reference&&Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.01)target=null;
       status.textContent='';img.hidden=false;zoom.disabled=false;
       if(target){
         scale=target[3];x=(.5-target[1])*port.clientWidth*scale;y=(.5-target[2])*port.clientHeight*scale;
@@ -57,7 +66,7 @@ export function openPhotos(sym,link,focus=null,id='iron'){
     }catch{
       if(!signal.aborted){
         status.textContent='Photo unavailable. ';
-        const a=document.createElement('a');a.href=link;a.textContent='View on Red Wing';a.target='_blank';a.rel='noreferrer noopener';status.append(a);
+        const a=document.createElement('a');a.href=reference?.link??link;a.textContent='View on '+(reference?.credit??'Red Wing');a.target='_blank';a.rel='noreferrer noopener';status.append(a);
       }
     }
   }

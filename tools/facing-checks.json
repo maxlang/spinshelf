@@ -1,0 +1,33 @@
+{
+  "sku":"3345",
+  "checks":[
+    {
+      "view":"Berlin front",
+      "source":"https://redwingberlin.com/cdn/shop/files/Red_Wing_3345_Front.jpg?v=1795520503",
+      "crop":[468,354,480,446],"yaw":1.57079633,"pitch":0.32,
+      "anchors":["near","far"],"eyes":[[147,279],[361,278]],
+      "edge":[[193,270],[183,285],[172,296],[162,305],[149,318],[128,333],[110,345],[100,352],[87,369]]
+    },
+    {
+      "view":"Heddels front",
+      "source":"https://www.heddels.com/wp-content/uploads/2018/08/red-wing-heritage-3345-02.jpg",
+      "crop":[286,256,265,135],"yaw":1.57079633,"pitch":0.32,
+      "anchors":["near","far"],"eyes":[[82,68],[194,65]],
+      "edge":[[102,62],[98,71],[92,79],[87,86],[80,94],[72,101],[66,106],[59,112],[54,116]]
+    },
+    {
+      "view":"Berlin side",
+      "source":"https://redwingberlin.com/cdn/shop/files/Red_Wing_3345_Left.jpg?v=1795520503",
+      "crop":[780,510,350,250],"yaw":3.14159265,"pitch":0.022,"flip":true,
+      "anchors":["near","upper"],"eyes":[[132,115],[207,77]],
+      "edge":[[76,115],[77,130],[80,142],[84,151],[92,166],[98,175],[104,185],[110,195],[117,207]]
+    },
+    {
+      "view":"US side",
+      "source":"https://embed.widencdn.net/img/redwing/scgnvtowyi/1200x1200px/RW03345C_MUL_N1_0618.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "crop":[0,0,1200,1200],"yaw":3.14159265,"pitch":0.022,
+      "anchors":["near","upper"],"eyes":[[735,764],[688,739]],
+      "edge":[[768,766],[770,775],[769,784],[767,792],[765,801],[762,809],[758,819],[753,828]]
+    }
+  ]
+}
