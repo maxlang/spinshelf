@@ -1,0 +1,139 @@
+/* The store and the original spinning carousel share the same products. */
+#market{--top:0px;--bottom:107px;min-height:495px;--tool-gap:14px;user-select:none;-webkit-user-select:none}
+#market.inspecting{--bottom:178px;--top:48px}
+#market:not(.ready)>:is(#viewport,#storeConsole,#cameraTools){opacity:0;pointer-events:none}
+#storeLoading{color:var(--muted);font-weight:700;margin:auto}
+#viewport{position:absolute;inset:var(--top) 0 var(--bottom);touch-action:none;cursor:grab;outline:none;-webkit-touch-callout:none;transition:opacity .25s}
+#camera{position:absolute;inset:0;transform-origin:center;will-change:transform}
+#shelves,#shelfItems,#parts,#markers{position:absolute;inset:0;pointer-events:none}
+#shelves .shelf{transition:none}
+#shelves .fascia{border-radius:2px 2px 6px 6px}
+#shelves .plank canvas,#shelves .fascia canvas{opacity:.98}
+#shelves .plank:after{background:linear-gradient(180deg,#a5692d27,#fffae33e 63%,#fff9e981)}
+#shelfItems{z-index:2}
+#parts{z-index:5}
+#markers{z-index:6}
+.stand{position:absolute;display:block;pointer-events:auto;cursor:grab;touch-action:none;border-radius:20%;will-change:transform;transition:none;line-height:1;padding:0;outline-offset:2px;-webkit-touch-callout:none}
+.stand:active{cursor:grabbing}
+#market:not(.inspecting) .stand[data-product=buds]::before{content:"";position:absolute;inset:-42% 4% auto;height:56%}
+.stand canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+.stand .elevation{display:block;position:absolute;inset:0;transform-origin:50% 50%;transition:transform .18s}
+#market .stand:active{transform:unset}
+#market .shade{position:absolute;left:0;top:0;pointer-events:none;width:20px;height:18px;z-index:1;transform-origin:center}
+.shade:after,.shade:before{content:'';position:absolute;inset:0 -14%;border-radius:50%;background:radial-gradient(closest-side,#472614b8,#59351a63 56%,#7b4e2500);filter:blur(2px)}
+.shade:before{transform:translate(17%,-21%) skewX(-33deg) scale(1.16,1.47);opacity:.65;filter:blur(5px)}
+.location{display:flex;gap:7px;align-items:center;justify-content:center;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;border-radius:4px;background:linear-gradient(#fffef8,#f5f2eb);padding:3px 13px;line-height:1.15;box-shadow:0 1px 1px #8e532e48,0 2px 3px #51402222,inset 0 1px #fff;color:#36332e;font-size:.875rem;letter-spacing:-.016em;font-weight:700;transition:background .12s;z-index:2;max-width:95%;cursor:pointer;pointer-events:auto;touch-action:none}
+.location span{overflow:hidden;text-overflow:ellipsis}
+.location.active{background:var(--accent);color:#fff;box-shadow:0 1px 4px #8b420c4d}
+.location.special:before{content:'';width:6px;height:6px;flex:none;background:var(--accent);border-radius:50%}
+.location.active:before{background:#fff}
+#market .landing{position:absolute;transform:translate(-50%,-50%);border:2px dashed #d9541e;border-radius:28px;background:#fff8f044;transition:opacity .14s;pointer-events:none}
+#market .carried{z-index:10!important;cursor:grabbing;filter:drop-shadow(6px 10px 9px #28344333)}
+.targetDot{position:absolute;height:21px;width:21px;border:3px solid #fff;box-shadow:0 1px 6px #2225,0 0 0 5px #ffffff6e;background:#ff591d;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
+#storeConsole,#inspectConsole{position:absolute;bottom:0;left:0;right:0;height:var(--bottom);display:flex;align-items:center;z-index:9;pointer-events:none}
+#storeConsole{justify-content:center;gap:23px;padding-bottom:14px}
+#floorHint{font-weight:700;letter-spacing:-.016em;color:#47535c;display:flex;gap:9px;font-size:.96rem;align-items:center}
+#floorHint svg{width:19px}
+.controlbar,.mini{display:flex;align-items:center;justify-content:center;padding:7px 10px;gap:6px;background:#fffffffa;border:1px solid #ffffffd4;box-shadow:0 6px 24px #243b5414,0 1px 4px #253b5414;border-radius:21px;pointer-events:auto}
+.controlbar button{min-width:40px;height:40px;border-radius:14px;gap:8px;letter-spacing:-.018em;font-size:.9375rem;padding:0 10px}
+.controlbar button svg,.mini i svg{width:19px;height:19px}
+.controlbar button:not(.accent):not(:disabled):hover,.mini:hover{background:#e9eff3}
+.controlbar button[aria-pressed=true]:not(.accent){background:#fff0e7;color:#bc430b}
+.controlbar .rule{height:23px;margin:0 5px}
+#cameraTools,#browse{position:absolute;z-index:10;top:22px}
+#cameraTools{right:max(22px,3.3vw);padding:4px;gap:1px;border-radius:18px}
+#cameraTools button{padding:0 7px;min-width:35px;height:35px;font-size:.89rem}
+#cameraTools #fitView{min-width:51px;font-variant-numeric:tabular-nums}
+#cameraTools .rule{margin:0 4px;height:19px}
+#cameraTools svg{width:17px;height:17px}
+#browse{left:max(22px,3.3vw);height:45px;padding:0 17px;border-radius:17px;gap:9px}
+#inspectConsole{flex-direction:column;gap:12px;justify-content:flex-start;padding-top:3px}
+#inspectConsole h1{font-size:clamp(23px,1.95vw,30px)}
+#actionHint{color:#495963;font-size:.9375rem;max-width:95vw;text-align:center}
+#act.accent{background:var(--accent);color:#fff;border-radius:15px;min-height:43px;padding:0 17px}
+#act.accent:hover{background:#e94b12}
+#interact{padding:9px 12px;gap:7px}
+#market .shopGrain{position:absolute;inset:0;opacity:.022}
+#market .wall{background:radial-gradient(ellipse at 48% 72%,#f2f6f8ae,transparent 68%),linear-gradient(175deg,#cfdfec,#dbe9f2 46%,#e8eff3 86%,#e2ecf4)}
+#dropOverlay{position:fixed;pointer-events:none}
+#toast{position:fixed;top:calc(var(--header) + 12px);z-index:14;pointer-events:none}
+#market.dragging #viewport{cursor:grabbing}
+#market .stand:focus-visible{outline:3px solid #1671b9}
+@media(min-width:701px) and (max-width:960px){
+  header{grid-template-columns:auto 1fr auto;column-gap:8px;padding:0 2vw}
+  .modes{margin:auto}
+  .modes button{padding:0 .65rem}
+  #market{--top:33px}
+  #cameraTools{top:13px}
+}
+@media(max-width:700px){
+  .modes{top:calc(100% + 13px);gap:1px}
+  .modes button{padding:0 12px;gap:6px}
+  #market{--bottom:106px;--top:76px;min-height:545px}
+  #market.inspecting{--bottom:161px;--top:122px}
+  #market:not(.inspecting) #cameraTools{bottom:23px;top:auto;right:calc(50% + 5px)}
+  #cameraTools,#browse{top:69px}
+  #browse{left:4vw;height:42px;padding:0 13px;font-size:.875rem}
+  #cameraTools{right:4vw;gap:0;padding:3px;border-radius:16px}
+  #cameraTools button{min-width:34px;padding:0 5px;height:34px}
+  #cameraTools #fitView{min-width:42px}
+  #cameraTools .rule{margin:0 2px}
+  #storeConsole{align-items:end;justify-content:start;padding-left:calc(50% + 5px);padding-bottom:23px;gap:0}
+  #floorHint{position:absolute;top:6px;left:0;width:100%;justify-content:center;font-size:.89rem;gap:7px}
+  #floorHint svg{width:17px}
+  #arrange{gap:0;padding:3px;border-radius:16px}
+  #arrange button{min-width:33px;height:34px;gap:5px;font-size:.86rem;padding:0 6px}
+  #arrange .rule{margin:0 1px}
+  #arrange svg{width:16px}
+  #market .location{font-size:.8rem;padding:3px 7px;gap:4px}
+  #market .location.special:before{width:5px;height:5px}
+  #inspectConsole{gap:9px;padding-top:0}
+  #inspectConsole h1{font-size:1.31rem}
+  #interact{gap:1px;padding:7px;max-width:96vw}
+  #interact button{font-size:.875rem;min-width:35px;padding:0 8px;gap:5px}
+  #interact button svg{width:17px}
+  #interact .rule{margin:0 2px}
+  #interact #act{padding:0 13px}
+  #actionHint{font-size:.875rem;max-width:93vw}
+  #toast{top:calc(var(--header) + 64px)}
+}
+@media(max-width:375px){
+  .modes button{padding:0 8px;font-size:.84rem}
+  .modes i svg{width:16px!important}
+  #market .location{padding:3px 6px}
+  #market:not(.inspecting) #cameraTools{right:calc(50% + 3px)}
+  #cameraTools #fullView,#cameraTools .rule{display:none}
+  #storeConsole{padding-left:calc(50% + 3px)}
+  #arrange{margin-left:0}
+  #arrange button{min-width:31px;padding:0 4px}
+  #arrange button svg{width:15px}
+  #interact #secondary,#interact #rightBud{font-size:.81rem}
+  #actionHint{font-size:.82rem;line-height:1.12}
+  #interact button{padding:0 6px}
+  #interact #act{padding:0 10px}
+  #interact #act i,#interact #secondary i{display:none}
+  #inspectConsole h1{font-size:1.16rem}
+}
+@media(max-height:720px){
+  #market{--bottom:82px}
+  #market.inspecting{--bottom:148px}
+  #storeConsole{padding-bottom:10px}
+  #inspectConsole{gap:7px}
+  #actionHint{font-size:.82rem;line-height:1.13}
+  #interact{padding:6px}
+  #market:not(.inspecting) #cameraTools{bottom:10px}
+}
+@media(max-height:720px) and (max-width:700px){
+  #market{--top:67px}
+  #market.inspecting{--top:110px}
+  #cameraTools,#browse{top:61px}
+  .modes{top:calc(100% + 9px)}
+  #floorHint{top:1px}
+}
+
+a.brand{color:inherit;text-decoration:none}
+.bootLink{display:inline-flex;font-size:.91rem;letter-spacing:-.015em;min-height:36px;align-items:center;justify-content:center;text-decoration:none;font-weight:700;color:#60656b;padding:0 1rem;border-radius:24px}
+.bootLink:hover{background:#fff}
+@media(max-width:1100px){.bootLink{padding:0 9px}.modes button{padding:0 10px}}
+@media(min-width:701px) and (max-width:1010px){.modes button i{display:none}header #how span{display:none}header nav{gap:12px}}
+@media(max-width:450px){.modes button{font-size:.85rem;padding:0 9px;gap:4px}.bootLink{padding:0 8px}.modes button i{display:none}}

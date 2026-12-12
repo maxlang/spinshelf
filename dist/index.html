@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e5eff5">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <title>Leather boots — Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="preload" href="assets/dmb.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/boot-profile.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="boots.css">
+  <link rel="stylesheet" href="aisle.css">
+  <script type="module" src="boots.js"></script>
+</head>
+<body class="boots">
+<header>
+  <a href="./" class="brand" aria-label="Spinshelf home"><img src="assets/spin.svg" width="43" height="43" alt="">Spinshelf</a>
+  <div class="modes" aria-label="View">
+    <a id="shelfLink" href="#boots" aria-current="page"><i data-icon="Boot"></i>Boots</a>
+    <a id="aisleLink" href="#aisle"><i data-icon="Aisle"></i>Aisle</a>
+    <a href="studio.html"><i data-icon="Store"></i>Store</a>
+    <a href="studio.html#spin"><i data-icon="Box"></i>3D shelf</a>
+    <a href="studio.html#photos"><i data-icon="Image"></i>Originals</a>
+  </div>
+  <nav>
+    <button id="explain" aria-label="How it works"><i data-icon="CircleHelp"></i><span>How it works</span></button>
+    <button id="compare" class="primary"><i data-icon="Columns"></i>Compare<span id="countCompare" hidden></span></button>
+  </nav>
+</header>
+<main id="bootShop" aria-labelledby="bootTitle">
+  <div class="shopGrain" aria-hidden="true"></div>
+  <div class="collectionHead">
+    <div class="collectionTitle">
+      <h1 id="bootTitle">Leather boots</h1>
+      <select hidden id="aisleCount" aria-label="Aisle size">
+        <option value="0">Actual models</option><option value="100" selected>100 display pairs</option><option value="1000">1,000 display pairs</option>
+      </select><span hidden id="demoStatus"></span>
+      <button id="sourceInfo" aria-label="About the resale data"><span id="totals">12 pairs · 66 sales</span><i data-icon="Info"></i></button>
+    </div>
+    <div id="toolbar">
+      <div class="pick">
+        <i data-icon="Layers"></i><span>Group by</span><b id="groupText">Style</b><i data-icon="ChevronDown"></i>
+        <select aria-label="Group by" id="group"></select>
+      </div>
+      <div class="pick order">
+        <i data-icon="Sort"></i><span>Sort by</span><b id="metricText">Resale %</b><i data-icon="ChevronDown"></i>
+        <select aria-label="Sort by" id="metric"></select>
+      </div>
+      <select id="sortFile" aria-label="Imported product order" hidden><option value="original">File order</option><option value="name">Name A–Z</option></select>
+      <button id="exitUpload" class="tool" hidden>Close catalog</button>
+      <button id="importButton" class="tool" hidden title="Load a catalog" aria-label="Load a catalog"><i data-icon="PlusList"></i></button>
+      <button id="filter" class="tool" aria-label="Filters" title="Filter the collection"><i data-icon="Sliders"></i><span class="signal" hidden></span></button>
+      <button id="perspective" class="tool" aria-label="Change viewing angle" title="Change viewing angle"><i data-icon="Orbit"></i></button>
+    </div>
+  </div>
+  <div id="activeFilters" hidden></div>
+  <div id="rack" aria-label="Boot shelves">
+    <div id="rackRows"></div><div id="pairs"></div>
+    <div id="empty" hidden><h2>No boots match these filters</h2><button id="showAll" class="primary">Show all boots</button></div>
+    <div id="bootLoad" role="status">Setting out the boots…</div>
+  </div>
+  <section id="walk" hidden aria-label="Walk down the boot aisle">
+    <div id="hall" tabindex="0" aria-label="Drag up to walk and sideways to turn. Arrow keys move and turn. Hold a boot to pick it up.">
+      <div id="world"></div>
+      <div id="emptyWalk" hidden><button class="primary" id="clearWalk">No matching pairs · Reset filters</button></div>
+    </div>
+    <div id="walkNav">
+      <div class="walkMove">
+        <button id="walkPrev" title="Previous bay">Back</button>
+        <button id="walkNext" title="Next bay">Forward</button>
+      </div>
+      <div class="walkControls"><output id="bayName" for="distance">Bay 1</output>
+        <input type="range" id="distance" aria-label="Go to bay" min="1" max="4" step="1" value="1">
+      </div>
+      <div class="look" role="group" aria-label="Look toward">
+        <button data-face="-90" title="Face left shelf">Left</button>
+        <button data-face="0" title="Look down aisle" aria-pressed="true">Ahead</button>
+        <button data-face="90" title="Face right shelf">Right</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer id="picks">
+  <div class="dragTip"><i data-icon="Hand"></i><div><b>Drag boots into a list</b><span>Tap a boot to see prices</span></div></div>
+  <div class="trays" id="trays" aria-label="Your lists"></div>
+  <div class="edits">
+    <button id="undoPick" title="Undo" aria-label="Undo last change" disabled><i data-icon="Undo2"></i></button>
+    <button id="enlarge" title="Larger boots" aria-pressed="false" aria-label="Larger boots"><i data-icon="ZoomIn"></i></button>
+  </div>
+</footer>
+<div id="floatBoot" hidden></div>
+<div id="notice" role="status" hidden></div>
+<div aria-hidden="true" hidden><canvas id="wood"></canvas><canvas id="edge"></canvas><div id="studio"><div class="wallTexture"></div></div></div>
+<dialog id="methods" aria-labelledby="methodHeading">
+  <div class="modalHead"><h2 id="methodHeading">How this shelf works</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <p>Group the boots by a feature. Each shelf sorts independently. Choose <b>All together</b> to rank every pair, or <b>My lists</b> to move boots between your own shelves.</p>
+  <p>On long shelves, swipe to scroll or hold a boot to pick it up. Drag a boot to a list or tap it to see prices and choose a list. Tap a list to see just those pairs. Compare shows your picks when you have two or more. On a keyboard, focus a boot and press M for Maybe or W for Wishlist.</p>
+  <h3>Walk the aisle</h3>
+  <p>Swipe up or down to walk and sideways to look around. You can also scroll, use the arrow keys, or select Left and Right to face a shelf. The slider jumps to a bay. Hold a boot to pick it up, then drag to a list.</p>
+  <p>The 100 and 1,000 pair demos repeat the visible models to test a full store. Saving a pair marks every copy. Choose Actual models to show each just once.</p>
+  <p>Use the catalog button next to Filters to load up to 1,000 product photos or a UCP file. These use one still per listing. The browser requests remote images directly from their hosts. Names, photos and picks from this catalog last only while it is open.</p>
+  <h3>What does the percentage mean?</h3>
+  <p><b>Resale %</b> divides a model’s median sold price by its listed new price. For example, a $90 sale against a $199 new price is 45%. <b>Price gap</b> subtracts the median from the new price.</p>
+  <p>These are 66 selected Grailed sales of men’s boots labeled gently used, checked December 11, 2026. Sales come from different years, sizes and sometimes finishes. Each boot links to its listings and a US retail price. Prices are in USD. Listings marked as including shipping were excluded.</p>
+  <p>Small samples can swing widely. The calculation uses current reference prices, excludes selling fees and taxes, and makes no forecast of what your pair will fetch. Use Filters to hide models with few sales.</p>
+  <h3>3D and privacy</h3>
+  <p>The browser fits each boot from three generated illustrations of the side, front and heel. The other side mirrors the first. The depth, tread and interior are approximate. Check the retailer’s photos for the exact finish. Only list names and selections are saved in this browser.</p>
+  <a class="downloadBoot" href="spinshelf-source.zip" download>Download prototype source</a>
+</dialog>
+<dialog id="filters" aria-labelledby="filtersTitle">
+  <div class="modalHead"><h2 id="filtersTitle">Filter boots</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <form id="filterForm">
+    <label for="budget">Maximum new price <b id="maxLabel"></b></label>
+    <input type="range" id="budget" min="150" max="750" step="10">
+    <label for="minCount">Minimum sales per model</label>
+    <div class="choice"><select id="minCount"><option value="1">Any sample size</option><option value="3">3 or more sales</option><option value="5">5 or more sales</option><option value="7">7 or more sales</option></select><i data-icon="ChevronDown"></i></div>
+    <label for="filterColor">Color</label>
+    <div class="choice"><select id="filterColor"></select><i data-icon="ChevronDown"></i></div>
+    <label for="filterStyle">Style</label>
+    <div class="choice"><select id="filterStyle"></select><i data-icon="ChevronDown"></i></div>
+    <div class="actions"><button type="button" id="clearFilter">Reset</button><button type="submit" id="applyFilter" class="primary">Show boots</button></div>
+  </form>
+</dialog>
+<dialog id="details" aria-labelledby="detailTitle"><div id="detailContents"></div></dialog>
+<dialog id="compareSheet" aria-labelledby="compareTitle">
+  <div class="modalHead"><h2 id="compareTitle">Compare boots</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div id="compareTabs"></div>
+  <div class="tableScroll"><table id="comparison"></table></div>
+  <p class="tableHint">Tap a model for its sales. Tap a heading to sort. Scroll across for more features.</p>
+</dialog>
+<dialog id="editList" aria-labelledby="editHeading">
+  <div class="modalHead"><h2 id="editHeading">New list</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <form id="listForm">
+    <label for="listName">List name</label>
+    <input type="text" id="listName" required maxlength="24" placeholder="For rainy days" autocomplete="off">
+    <p id="listError" role="alert"></p>
+    <div class="actions"><button type="button" id="deleteList">Delete list</button><button class="primary" id="saveList" type="submit">Create list</button></div>
+  </form>
+</dialog>
+<dialog id="loadAisle" aria-labelledby="loadAisleTitle">
+  <div class="modalHead"><h2 id="loadAisleTitle">Load a catalog</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <p>Choose up to 1,000 photos, one UCP JSON file or paste a catalog. The aisle uses the first image in each gallery. Remote photos need cross-origin access and load from their original hosts as you walk.</p>
+  <form id="aisleForm">
+    <label for="fileItems">Photos or JSON file</label>
+    <input id="fileItems" type="file" accept=".json,application/json,image/jpeg,image/webp,image/png,image/avif" multiple>
+    <label for="walkJson">Or paste UCP JSON</label>
+    <textarea id="walkJson" rows="4" spellcheck="false" placeholder='{"products":[{"title":"Boot","media":[{"type":"image","url":"https://…"}]}]}'></textarea>
+    <p>Imported picks stay in memory until you close the catalog or leave the aisle.</p>
+    <p id="importProblem" role="alert"></p>
+    <button class="primary" type="submit">Open catalog</button>
+  </form>
+</dialog>
+<dialog id="incomingItem" aria-labelledby="incomingName">
+  <div class="modalHead"><h2 id="incomingName"></h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <img id="incomingImg" alt="Selected product">
+  <div id="incomingLists"></div><p id="incomingNote"></p><p id="incomingLink"></p>
+</dialog>
+<noscript>Turn on JavaScript to use Spinshelf.</noscript>
+</body>
+</html>

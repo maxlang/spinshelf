@@ -1,0 +1,508 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {analyze} from './dist/photo.js';
+import {makeMesh,thickness} from './dist/mesh.js';
+import {raster} from './dist/cpu.js';
+import {readCatalog,fetchPhoto,safeURL} from './dist/catalog.js';
+
+const cdn='https://example.org/';
+function photo(w=120,h=176,transparent=false) {
+  const rgba=new Uint8ClampedArray(w*h*4).fill(transparent?0:255);
+  for(let y=10;y<h-10;y++)for(let x=20;x<w-20;x++)
+    rgba.set(x>50&&x<65&&y>80&&y<110?[255,255,255,transparent?0:255]:[164,61,41,255],(y*w+x)*4);
+  return analyze(rgba,w,h);
+}
+test('edge-connected white removal keeps white print',()=>{
+  const p=photo();
+  assert.deepEqual([p.W,p.H,p.guess],[80,156,'box']);
+  assert.equal(p.crop[(75*80+32)*4+3],255);
+});
+test('alpha holes survive preprocessing and extrusion',()=>{
+  const p=photo(120,176,true),mesh=makeMesh(p,'cutout');
+  assert.equal(p.crop[(75*80+32)*4+3],0);
+  assert.ok(mesh.i.length>60);
+  const frame=new Uint8ClampedArray(200*200*4);
+  raster({photo:p,mesh,kind:'cutout'},200,200,0,0,156,frame);
+  assert.equal(frame[(100*200+93)*4+3],0);
+  assert.equal(frame[(100*200+75)*4+3],255);
+});
+test('all profiles yield bounded indexed meshes and visible frames at 0, 90 and 180 degrees',()=>{
+  const p=photo();
+  for(const kind of Object.keys(thickness)) {
+    const mesh=makeMesh(p,kind);
+    assert.ok(mesh.v.every(Number.isFinite));
+    assert.ok(mesh.i.every(n=>n*9<mesh.v.length));
+    for(const yaw of [0,Math.PI*.5,Math.PI]) {
+      const out=new Uint8ClampedArray(180*220*4);
+      raster({photo:p,mesh,kind},180,220,yaw,.11,165,out);
+      assert.ok(out.filter((v,i)=>i%4===3&&v>120).length>250,kind+' angle '+yaw);
+    }
+  }
+});
+test('UCP product and variant stills retain assignment and rendition selection',()=>{
+  const rec=readCatalog({result:{structuredContent:{products:[{
+    title:'Product',url:cdn+'product?ref=abc',
+    media:[{type:'future_format',url:cdn+'skip'},{type:'image',url:cdn+'full',height:3000,
+      sources:[{url:cdn+'tiny',height:64},{url:cdn+'shelf',height:800}]}],
+    variants:[{title:'Blue',media:[{type:'image',url:cdn+'blue'}]}]
+  },{title:'Model',media:[{type:'model_3d',url:cdn+'model.glb',preview:{url:cdn+'poster'}}]}]}}});
+  assert.deepEqual(rec.map(x=>x.url),[cdn+'shelf',cdn+'blue',cdn+'poster']);
+  assert.deepEqual(rec.map(x=>x.group),[0,0,1]);
+  assert.equal(rec[1].name,'Product · Blue');
+  assert.equal(rec[0].listing,cdn+'product?ref=abc');
+  assert.equal(rec[2].model,cdn+'model.glb');
+});
+test('UCP cart, single product and text-wrapped responses',()=>{
+  for(const payload of [
+    {cart:{line_items:[{item:{image_url:cdn+'image'}}]}},
+    {product:{media:[{type:'image',url:cdn+'image'}]}},
+    {result:{content:[{type:'text',text:JSON.stringify({variants:[{title:'Blue',image_url:cdn+'image'}]})}]}}
+  ]) assert.equal(readCatalog(payload)[0].url,cdn+'image');
+});
+test('reject non-image and unsafe addresses',()=>{
+  for (const url of ['http://example.org/a','javascript:void(0)','data:,x','https://x:x@host.org/'])assert.equal(safeURL(url),'');
+  assert.throws(()=>readCatalog({title:'model',media:[{type:'model_3d',url:cdn+'x'}]}),/No HTTPS image/);
+});
+test('direct CDN reads use no-store, omit cookies and referrer, and enforce byte limits',async t=>{
+  globalThis.location={origin:'https://shelf.example'};
+  const capture=t.mock.method(globalThis,'fetch',async()=>new Response('bytes',{headers:{'content-type':'image/webp'}}));
+  const data=await fetchPhoto(cdn+'image',new AbortController().signal);
+  assert.equal(data.size,5);
+  const opts=capture.mock.calls[0].arguments[1];
+  assert.equal(opts.cache,'no-store');assert.equal(opts.mode,'cors');assert.equal(opts.credentials,'omit');assert.equal(opts.referrerPolicy,'no-referrer');
+  capture.mock.mockImplementation(async()=>new Response('bytes',{headers:{'content-length':'40000000'}}));
+  await assert.rejects(fetchPhoto(cdn+'large',new AbortController().signal),/16 MB/);
+  delete globalThis.location;
+});
+import {frameStep,position} from './dist/motion.js';
+test('software and WebGL loops start, throttle, and complete a full revolution',()=>{
+  for(const gpu of [true,false])for(const all of [false,true]) {
+    let last=0,t=0,count=0;
+    for(let tick=1;tick<=492;tick++){
+      const now=tick*1000/60,dt=frameStep(now,last,gpu,all);
+      if(dt===null) continue;
+      t+=dt;last=now;count++;
+    }
+    assert.ok(Math.abs(position(t)-Math.PI*2)<.018);
+    assert.ok(count>150&&count<=492);
+  }
+});
+
+import {galleries} from './dist/catalog.js';
+import {assignViews,rankViews,orderedViews,roleAt,measuredDepth,viewNote,exampleCatalog} from './dist/views.js';
+import {carve,combine,scaleHull,atlas,silhouette} from './dist/hull.js';
+import {makeProduct,guessShape} from './dist/gallery.js';
+
+test('separate product, variant and color galleries without mistaking renditions or posters for views',()=>{
+  const image=(name,path)=>({name,type:'image',url:cdn+path});
+  const shared=image('Front view','common');
+  const all=galleries({products:[{title:'Backpack',
+    media:[shared,shared,{...image('Back view','rear'),sources:[{url:cdn+'small',width:800}]},
+      {type:'model_3d',url:cdn+'object.glb',preview:{url:cdn+'poster'}}],
+    variants:[{title:'Orange',media:[shared,image('Side','orange')]},
+      {title:'Black',media:[image('Front','black')]}]},
+    {title:'Headphones',media:[image('front','audio')]}]});
+  assert.deepEqual(all.map(g=>g[0].group),[0,0,0,1]);
+  assert.deepEqual(all.map(g=>rankViews(g).map(a=>a.url.slice(cdn.length))),
+    [['common','small'],['common','orange'],['black'],['audio']]);
+  assert.deepEqual(galleries(exampleCatalog(cdn)).map(rs=>rs.length),[4,4,1,1,1]);
+});
+test('assign shuffled labels and ignore inserts, duplicates and distracting images',()=>{
+  const p=photo(),names=['backpack-lifestyle','Left_profile','bag-rear','front','Front','zipper-detail','Right'];
+  const entries=names.map(name=>({url:cdn+name+'.jpg',photo:p}));
+  const roles=assignViews(entries);
+  assert.deepEqual(roles,['skip','left','back','front','skip','skip','right']);
+  assert.deepEqual(orderedViews(entries,roles).map(e=>names[entries.indexOf(e)]),['front','Left_profile','bag-rear','Right']);
+  assert.equal(rankViews(entries).length,5);
+  assert.deepEqual(assignViews([{hint:'Left view',photo:p},{hint:'Side',photo:p}]),['left','front']);
+  assert.equal(guessShape('Summer daypack',orderedViews(entries,roles)),'pack');
+  assert.equal(guessShape('Bluetooth headphones',orderedViews(entries,roles)),'audio');
+});
+function block(w,rgb,mask=()=>true) {
+  const W=w+16,H=116,data=new Uint8ClampedArray(W*H*4);
+  for(let y=0;y<100;y++)for(let x=0;x<w;x++)if(mask(x,y))data.set([...rgb,255],((y+8)*W+x+8)*4);
+  return analyze(data,W,H);
+}
+function renderView(item,angle) {
+  const frame=new Uint8ClampedArray(160*160*4);
+  raster(item,160,160,angle,0,128,frame);
+  return (x,y)=>Array.from(frame.slice((y*160+x)*4,(y*160+x+1)*4));
+}
+test('unlabeled profile pair can be separated from a front and rear by shape',()=>{
+  const entries=[80,37,79,36].map(w=>({photo:block(w,[88,99,111])}));
+  const roles=assignViews(entries),v=orderedViews(entries,roles);
+  assert.deepEqual(roles,['front','left','back','right']);
+  assert.ok(Math.abs(measuredDepth(v,'hull')-.45625)<.0001);
+  assert.equal(guessShape('Speaker',v),'hull');
+});
+test('each cardinal direction samples its own photo, including 32-bit-capable mesh indices',async()=>{
+  const colors=[[225,0,0],[0,200,0],[0,0,235],[210,210,0]];
+  const entries=colors.map((color,k)=>({photo:block(k%2?40:80,color),source:{w:100,h:100}}));
+  const roles=['front','left','back','right'];
+  const item=await makeProduct({entries,roles},'Speaker');
+  const {mesh}=item;
+  assert.equal(mesh.depth,.5);
+  assert.ok(mesh.v.every(Number.isFinite));
+  assert.ok(mesh.i.length>0 && mesh.i.every(j=>j*9<mesh.v.length));
+  assert.ok([2,4].includes(mesh.i.BYTES_PER_ELEMENT));
+  assert.deepEqual(item.views.map(v=>v.photo.crop),[undefined,undefined,undefined,undefined]);
+  for(let k=0;k<4;k++){
+    const yaw=k*Math.PI/2;
+    assert.equal(roleAt(yaw-2*Math.PI),roles[k]);
+    const sample=renderView(item,yaw)(80,80);
+    assert.equal(sample[3],255);
+    for(let c=0;c<3;c++)assert.ok(Math.abs(sample[c]-colors[k][c])<24);
+  }
+  const old=mesh.rz,src=item.views.map(e=>e.photo);
+  scaleHull(mesh,1);
+  assert.equal(mesh.rz,2*old);assert.ok(mesh.v.every(Number.isFinite));
+  assert.equal(carve(src,'hull',.5).v.length,mesh.v.length);
+});
+test('headphone headband and earcups stay separate across an open center',()=>{
+  const face=block(85,[45,78,240],(x,y)=>y<10||x<17||x>=68);
+  const profile=block(41,[20,65,199]);
+  const src=[face,profile,face,null],item={...combine(src,'audio',.47),kind:'audio'};
+  const front=renderView(item,0),back=renderView(item,Math.PI);
+  for(const frame of [front,back]){
+    assert.equal(frame(80,80)[3],0);
+    assert.equal(frame(80,125)[3],0);
+    assert.equal(frame(80,21)[3],255);
+    assert.equal(frame(35,105)[3],255);
+    assert.equal(frame(124,105)[3],255);
+  }
+  assert.deepEqual(carve(src.map(p=>p&&silhouette(p)),'audio',.47).v,item.mesh.v);
+});
+test('one side mirrors and a missing rear repeats the front without making up camera positions',()=>{
+  const face=block(80,[190,11,15]),profile=block(40,[33,44,50]);
+  for(let y=0;y<profile.H;y++)for(let x=0;x<20;x++)profile.crop[(y*40+x)*4]=210;
+  const src=[face,profile,null,null],v=src.map(p=>p?{photo:p}:null);
+  const a=atlas(src),red=(x,y)=>a.crop[(y*a.W+x)*4];
+  assert.equal(red(580,225),red(955,737));assert.notEqual(red(580,225),red(580,737));
+  assert.equal(red(256,225),red(256,737));
+  assert.match(viewNote(v),/front repeated on back.*side mirrored/);
+  v[1]=null;assert.match(viewNote(v),/depth estimated/);
+  assert.equal(measuredDepth(v,'pack'),.65);
+});
+test('four-view motion moves forward and passes each photo at quarter intervals',()=>{
+  for(let j=1;j<=300;j++)assert.ok(position(j/30,true)>position((j-1)/30,true));
+  for(let j=0;j<=4;j++)assert.ok(Math.abs(position(j*8.2/4,true)-j*Math.PI/2)<.0001);
+});
+test('backpack strap openings orient an unlabeled pair without overriding explicit instructions',()=>{
+  const face=block(82,[220,55,34]);
+  const left=block(64,[220,55,34],(x,y)=>!(y>20&&y<68&&x>4&&x<14));
+  const right=block(64,[220,55,34],(x,y)=>!(y>20&&y<68&&x>50&&x<60));
+  const entries=[face,right,face,left].map(photo=>({photo,name:'Trail backpack'}));
+  assert.deepEqual(assignViews(entries),['front','right','back','left']);
+  entries[1].hint='Left view';entries[3].hint='Right view';
+  assert.deepEqual(assignViews(entries),['front','left','back','right']);
+});
+test('single-photo pack side avoids center artwork and cancelled builds return no product',async()=>{
+  const p=block(75,[11,30,51],()=>true);
+  for(let x=22;x<52;x++)for(let y=20;y<80;y++)p.crop[4*(y*p.W+x)]=240;
+  const src=[p,null,null,null],a=atlas(src);
+  assert.equal(a.crop[4*(256*a.W+255)],240);
+  assert.ok(a.crop[4*(256*a.W+768)]<25);
+  const c=new AbortController();c.abort();
+  await assert.rejects(makeProduct({entries:[{photo:p}],roles:['front']},'Red Backpack',null,c.signal),{name:'AbortError'});
+});
+
+import {body,grabBody,release,stepBody,joint,advance,zoomAround,swapSlots} from './dist/dynamics.js';
+import {makeRig,posePocket,poseCups,sliderPoint} from './dist/rig.js';
+import {lidMatrix,renderCase,renderPiece} from './dist/earbuds.js';
+import {xyz} from './dist/solids.js';
+import {shelfPlan} from './dist/store.js';
+
+test('a free drop bounces at the shelf, loses sliding speed and sleeps at common frame rates',()=>{
+  for(const hz of [30,60,120])for(const kind of ['bud','buds','audio','pack','jar','box','can']){
+    const b=body(kind,120,40),bounds={size:160,floor:280,left:10,right:380};
+    b.vx=160;release(b);
+    let bounced=false;
+    for(let i=0;i<5*hz&&!b.rest;i++){
+      stepBody(b,1/hz,bounds);
+      assert.ok(b.x>=bounds.left&&b.x<=bounds.right&&b.y<=bounds.floor);
+      if(b.floorHits&&b.vy<0)bounced=true;
+    }
+    assert.ok(bounced,kind+' at '+hz+' Hz');
+    assert.deepEqual([b.rest,b.y,b.vx,b.vy,b.roll],[true,bounds.floor,0,0,0]);
+  }
+});
+test('an offset grip twists the body and independent cup joints settle after a swap',()=>{
+  for(const hz of [30,60]){
+    const b=body('audio',210,360),limits={size:244,floor:360,ceiling:116};
+    grabBody(b,250,50,42,-110);
+    for(let k=0;k<hz;k++)stepBody(b,1/hz,limits);
+    assert.ok(b.roll>.13&&b.y<220&&b.twist.p>.12);
+    assert.ok(Math.abs(b.cups[0].p-b.cups[1].p)>.24);
+    release(b);
+    for(let k=0;k<hz*5&&!b.rest;k++)stepBody(b,1/hz,{...limits,home:420});
+    assert.deepEqual([b.rest,b.x,b.y,b.cups[0].p,b.cups[1].p,b.twist.p],[true,420,360,0,0,0]);
+  }
+});
+test('moving the cups leaves the top of the in-memory headband and the source mesh unchanged',()=>{
+  const f=block(86,[33,66,154],(x,y)=>y<14||x<17||x>68);
+  const item={...combine([f,block(36,[26,65,141]),null,null],'audio',.5),kind:'audio'};
+  const rig=makeRig(item),b=body('audio'),copy=item.mesh.v.slice();
+  b.cups[0].p=-.17;b.cups[1].p=.22;b.twist.p=.34;
+  poseCups(rig,b,.8);
+  const v=rig.mesh.v;let moving=0,top=0;
+  for(let j=0;j<v.length;j+=9){
+    if(copy[j+1]<-.15){top++;assert.equal(v[j],copy[j]);assert.equal(v[j+2],copy[j+2]);}
+    if(copy[j+1]>.25&&Math.abs(v[j]-copy[j])>.03)moving++;
+  }
+  assert.ok(moving>100&&top>100);
+  assert.deepEqual(item.mesh.v,copy);
+});
+test('pulling an imported pocket slider separates the two lips and can be reversed',()=>{
+  const face=block(82,[183,86,34]);
+  for(let y=54;y<57;y++)for(let x=14;x<68;x++)face.crop.set([12,9,15,255],4*(x+y*face.W));
+  const item={...combine([face,block(43,[163,34,26]),null,null],'pack',.5),kind:'pack'};
+  const rig=makeRig(item);
+  assert.ok(rig.track>.02&&rig.track<.09&&!rig.estimate);
+  assert.ok(sliderPoint(rig,0,0,1)[0]>sliderPoint(rig,0,0,0)[0]+.38);
+  posePocket(rig,1);
+  assert.ok(rig.bend.some(({j})=>rig.mesh.v[j+1]-rig.rest[j+1]>.05&&rig.mesh.v[j+2]-rig.rest[j+2]>.04));
+  posePocket(rig,0);assert.deepEqual(rig.mesh.v,rig.rest);
+});
+test('lid rotates on its rear hinge and respects the stops, even at uneven frame intervals',()=>{
+  const q=joint(),anchor=[.231,-.074,-.343];q.goal=1;
+  for(let k=0;k<130;k++){
+    advance(q,k%2?.012:.062,138,16);
+    assert.ok(q.p>=0&&q.p<=1);
+    const m=xyz(lidMatrix(q.p),...anchor);
+    m.forEach((v,j)=>assert.ok(Math.abs(v-anchor[j])<1e-7));
+  }
+  assert.equal(q.p,1);
+  assert.ok(xyz(lidMatrix(q.p),0,-.084,.384)[1]<-.69);
+});
+test('lifting one bud exposes its socket, leaves the opposite socket untouched and yields a separate 3D part',()=>{
+  const w=320,h=350,size=154;
+  const frame=(open,out)=>{
+    const pixels=new Uint8ClampedArray(w*h*4);
+    renderCase(pixels,w,h,size,0,.32,open,out);
+    return pixels;
+  };
+  const both=frame(1,[false,false]),leftOut=frame(1,[true,false]),shut=frame(0,[false,false]);
+  let left=0,right=0,lid=0;
+  for(let i=0;i<w*h;i++){
+    if(both[i*4]!==leftOut[i*4]){if(i%w<w/2)left++;else right++;}
+    if(both[i*4+3]&&!shut[i*4+3]&&i/w<h*.25)lid++;
+  }
+  assert.ok(left>1200&&right===0&&lid>1500);
+  const piece=new Uint8ClampedArray(w*h*4);
+  renderPiece(piece,w,h,size,0,.97,.13,-1.14);
+  const bottom=Math.floor(Math.floor(piece.lastIndexOf(255)/4)/w);
+  assert.ok(Math.abs(bottom-h/2-size*.17)<2);
+});
+test('moving a shelf item is reversible, with room for imports on small and large screens',()=>{
+  const items=Array.from({length:16},(_,i)=>i);
+  const next=swapSlots(items,0,7);
+  assert.deepEqual([next[7],next[0],items[0]],[0,7,0]);
+  assert.deepEqual(swapSlots(next,0,7),items);
+  for(const [w,h,count] of [[320,408,3],[393,600,3],[1363,741,2]]){
+    const {rows,slots,overflow}=shelfPlan(8,w,h);
+    assert.equal(rows.length,count);assert.equal(slots.length,8);
+    assert.ok(overflow<.01&&slots.every(s=>s.room>42&&s.x<w&&s.x>0&&s.y<h));
+    const extra=shelfPlan(16,w,h);
+    assert.equal(extra.slots.length,16);assert.ok(extra.overflow>0);
+  }
+});
+test('pinch-to-zoom keeps the point between the fingers fixed and limits scale',()=>{
+  const initial={z:1.2,x:-57,y:104},pt={x:96,y:47};
+  for(const z of [.1,1,1.91,5]){
+    const next=zoomAround(initial,pt,z);
+    assert.ok(next.z>=.68&&next.z<=3.2);
+    for(const a of ['x','y'])assert.ok(Math.abs((pt[a]-next[a])/next.z-(pt[a]-initial[a])/initial.z)<1e-5);
+  }
+});
+
+import {records as boots,initial as emptyLists,defaults as bootDefaults,sorted as bootSort,grouped as byFeature,groups as featureKeys,readLists,moveTo,removeList,median,percent} from './dist/collections.js';
+import {buildBoot,cameraCrop} from './dist/boot-model.js';
+
+test('boot sale snapshot has 12 reference prices and 66 distinct Grailed listings',()=>{
+  const ids=new Set();
+  assert.equal(new Set(boots.map(b=>b.id)).size,12);
+  for(const b of boots){
+    assert.equal(new URL(b.link).protocol,'https:');
+    assert.ok(b.n>=2 && b.retail>0);
+    assert.ok(b.min<=b.sold && b.max>=b.sold);
+    for(const [price,size,slug] of b.sales){
+      assert.ok(Number.isFinite(price)&&price>0&&size>0);
+      assert.match(slug,/^\d+-/);
+      const id=slug.split('-')[0];
+      assert.ok(!ids.has(id));
+      ids.add(id);
+    }
+  }
+  assert.equal(ids.size,66);
+});
+test('boot median uses both middle sales, with distinct leaders for dollars and value kept',()=>{
+  assert.equal(median([19,135,100,33]),66.5);
+  assert.equal(median([160,90,30]),90);
+  assert.equal(median([]),null);
+  const top=bootSort(bootDefaults(),emptyLists())[0];
+  assert.equal(top.id,'danner');
+  assert.equal(top.sold,250);
+  assert.equal(top.retail,470);
+  assert.equal(percent(top.kept),'53%');
+  const dollars=bootSort({...bootDefaults(),metric:'sold'},emptyLists())[0];
+  assert.equal(dollars.id,'alden');
+  assert.equal(dollars.sold,300);
+  assert.equal(dollars.gap,430);
+});
+test('shelves keep every boot exactly once and respect the selected ranking',()=>{
+  const saved=moveTo(emptyLists(),'iron','wish');
+  const ranked=bootSort(bootDefaults(),saved);
+  for(const k of Object.keys(featureKeys)){
+    const rows=byFeature(ranked,k,saved);
+    const out=rows.flatMap(x=>x.items);
+    assert.equal(out.length,boots.length,k);
+    assert.deepEqual(new Set(out),new Set(boots),k);
+    for(const g of rows)assert.deepEqual(g.items,ranked.filter(b=>g.items.includes(b)),k);
+  }
+});
+test('value bands use the same rounding as the label',()=>{
+  const rows=byFeature(boots,'resale',emptyLists());
+  for(const [k,g] of rows.entries())for(const b of g.items){
+    const n=parseInt(percent(b.kept));
+    assert.equal(n>=45?0:n>=40?1:2,k);
+  }
+  assert.ok(rows[1].items.some(b=>b.id==='timber'));
+});
+test('budget and sample filters apply to both the shelf and its sales total',()=>{
+  const state={...bootDefaults(),minimum:5};
+  const out=bootSort(state,emptyLists());
+  assert.equal(out.length,8);
+  assert.equal(out.reduce((n,r)=>n+r.n,0),54);
+  const low=bootSort({...state,style:'Heritage',color:'Brown',budget:200},emptyLists());
+  assert.deepEqual(low.map(x=>x.id),['capt']);
+  assert.equal(low[0].sold,90);
+});
+test('changing lists preserves the undo snapshot and only saves known model IDs',()=>{
+  const s=emptyLists();
+  s.lists.push({id:'user-19',title:'Rainy days'});
+  const a=moveTo(s,'iron','maybe'),b=moveTo(a,'iron','user-19'),c=moveTo(b,'rm','wish');
+  assert.deepEqual(s.saved,{});
+  assert.deepEqual(a.saved,{iron:'maybe'});
+  assert.deepEqual(bootSort({...bootDefaults(),list:'user-19'},c).map(x=>x.id),['iron']);
+  const parsed=readLists(JSON.stringify({...c,saved:{...c.saved,unknown:'wish',moc:'fake'},irrelevant:99}));
+  assert.deepEqual(parsed,c);
+  assert.deepEqual(removeList(c,'user-19').saved,{rm:'wish'});
+  assert.equal(removeList(c,'maybe'),c);
+  assert.equal(moveTo(c,'iron','missing'),c);
+  assert.deepEqual(readLists('invalid'),emptyLists());
+});
+test('camera sheets partition each angle exactly into 12 boot illustrations',()=>{
+  const patches=boots.map(r=>cameraCrop(r.tile));
+  assert.equal(patches.reduce((area,[x,y,w,h])=>area+w*h,0),1536*1024);
+  for(const [i,[x,y,w,h]] of patches.entries()){
+    assert.ok(x>=0&&y>=0&&x+w<=1536&&y+h<=1024);
+    for(const [a,b,c,d] of patches.slice(i+1))assert.ok(x+w<=a||a+c<=x||y+h<=b||b+d<=y);
+  }
+});
+test('boot reconstruction has a narrow front, a continuous heel and visible opposing faces',()=>{
+  const side=block(145,[166,86,34],(x,y)=>x>=78||y>67);
+  const front=block(53,[131,92,55]);
+  const model=buildBoot(side,front);
+  const {rx,rz,v,i}=model.mesh;
+  assert.ok(rx>1.3&&rz>0&&rz<rx/2);
+  assert.ok(v.length>100&&v.every(Number.isFinite)&&i.length>100);
+  const widths=[0,Math.PI/2,Math.PI,-Math.PI/2].map(angle=>{
+    const frame=new Uint8ClampedArray(210*160*4);
+    raster(model,210,160,angle,0,120,frame);
+    let left=210,right=-1;
+    for(let n=3;n<frame.length;n+=4)if(frame[n]>75){
+      const x=((n-3)/4)%210;
+      left=Math.min(left,x);right=Math.max(right,x);
+    }
+    return right-left;
+  });
+  assert.ok(widths.every(n=>n>33),widths);
+  assert.ok(widths[0]>widths[1]*1.8&&widths[2]>widths[3]*1.8,widths);
+});
+
+import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './dist/gestures.js';
+import {BAY,slotOf,bayCount,windowBays,displaySequence} from './dist/aisle.js';
+import {aisleRecords} from './dist/walk-import.js';
+test('a stationary hold lifts before travel and never hands off to scrolling',()=>{
+  for(const mode of ['shelf','fixed','walk','lane','viewer']){
+    const g=gesture(true,24,12,40);
+    assert.equal(decide(g,25,16,44,mode),'pending');
+    assert.equal(decide(g,24,12,40+HOLD_MS,mode),'carry');
+    assert.equal(decide(g,24,512,2400,mode),'carry');
+  }
+});
+test('quick swipes and vertical rotation stay owned through a long gesture',()=>{
+  for(const [mode,dx,dy,expected] of [['shelf',0,24,'scroll'],['lane',28,0,'lane'],['walk',-30,0,'pan'],['viewer',0,22,'turn']]){
+    const g=gesture(true,0,0,0);
+    assert.equal(decide(g,dx,dy,55,mode),expected);
+    assert.equal(decide(g,0,500,680,mode),expected);
+  }
+  assert.equal(decide(gesture(false,0,0,0),0,44,35,'shelf'),'carry');
+  assert.deepEqual(viewAngle(0,0,0,800,200),{yaw:0,pitch:.65});
+  assert.equal(viewAngle(1,0,10,-500,90).pitch,-.5);
+});
+test('grouped mobile shelves fit every model in three rows even with many singletons',()=>{
+  for(const key of ['brand','material','soleType','color','toe','closure']){
+    const groups=byFeature(boots,key,emptyLists());
+    for(const n of [4,6]){
+      const rows=packRows(groups,n);
+      assert.equal(rows.length,12/n);
+      assert.deepEqual(rows.flatMap(row=>row.parts.flatMap(p=>p.items)),groups.flatMap(g=>g.items));
+      assert.ok(rows.every(r=>r.used<=n));
+    }
+  }
+});
+test('Wishlist never jumps and a transfer leaves other boots in the same slots',()=>{
+  const d=emptyLists(),lane=c=>byFeature(boots,'list',c);
+  const initial=updateLanes(null,lane(d));
+  const changed=updateLanes(initial,lane(moveTo(d,'iron','wish')));
+  assert.deepEqual([...changed.keys()],['maybe','wish','none']);
+  assert.equal(changed.get('none')[0],null);
+  assert.deepEqual(changed.get('none').slice(1),initial.get('none').slice(1));
+  assert.equal(changed.get('wish')[0].id,'iron');
+  assert.deepEqual(updateLanes(changed,lane(d)),initial);
+});
+test('aisle slots do not overlap and the live window is bounded for every angle',()=>{
+  for(const n of [1,9,12,100,1000]){
+    assert.equal(new Set(Array.from({length:n},(_,i)=>JSON.stringify(slotOf(i,n)))).size,n);
+    for(let bay=0;bay<bayCount(n);bay++)for(const yaw of [0,1.57,3.14,-1.57]){
+      const visible=windowBays(n,bay*BAY,yaw);
+      assert.ok(visible.length<=5&&visible.includes(bay));
+      assert.ok(visible.every(i=>i>=0&&i<bayCount(n)));
+    }
+  }
+  assert.equal(bayCount(1000),32);
+  const groups=byFeature(boots,'style',emptyLists());
+  assert.equal(displaySequence(groups).length,12);
+  const demo=displaySequence(groups,1000);
+  assert.equal(demo.length,1000);
+  assert.equal(new Set(demo.map(b=>b.r)).size,12);
+  assert.deepEqual(displaySequence([],100),[]);
+});
+test('importing a thousand products keeps one image per gallery and no temporary picks persist',()=>{
+  const products=Array.from({length:1030},(_,i)=>({title:'Shoe '+i,media:['side','front'].map(k=>({type:'image',url:'https://example.org/'+i+'-'+k+'.jpg'}))}));
+  const items=aisleRecords({products});
+  assert.equal(items.length,1000);
+  assert.equal(items[999].name,'Shoe 999');
+  assert.ok(items[999].url.endsWith('999-side.jpg'));
+  assert.equal(readCatalog({products}).length,100);
+  const first=moveTo(emptyLists(),'iron','wish');
+  const current=moveTo(first,items[990].id,'maybe',items);
+  assert.equal(current.saved[items[990].id],'maybe');
+  assert.deepEqual(readLists(JSON.stringify(current)),first);
+});
+test('color-coded toe, heel and quarter stay mapped to the same physical faces across rotation',()=>{
+  const side=block(125,[230,30,10]),front=block(45,[0,223,0]),heel=block(45,[0,0,238]);
+  const m=buildBoot(side,front,heel);
+  assert.ok(m.fixedSurface);
+  const color=(a)=>renderView(m,a)(80,80).slice(0,3);
+  const dominant=a=>{const rgb=color(a);return rgb.indexOf(Math.max(...rgb));};
+  assert.equal(dominant(0),0);
+  assert.equal(dominant(Math.PI),0);
+  assert.equal(dominant(Math.PI/2),1);
+  assert.equal(dominant(-Math.PI/2),2);
+  for(const a of [0,Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI]){
+    const x=color(a-.0001),y=color(a+.0001);
+    assert.ok(x.every((v,i)=>Math.abs(v-y[i])<5));
+  }
+});

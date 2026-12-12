@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e4edf3">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <title>Spinshelf — Interactive 3D product shelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="preload" href="assets/dmb.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="store.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./" aria-label="Spinshelf boots"><img src="assets/spin.svg" width="43" height="43" alt="">Spinshelf</a>
+  <div class="modes" role="group" aria-label="View">
+    <a class="bootLink" href="./">Boots</a>
+    <button id="showStore" aria-pressed="true"><i data-icon="Store"></i>Store</button>
+    <button id="show3d" aria-pressed="false"><i data-icon="Box"></i>3D shelf</button>
+    <button id="showSource" aria-pressed="false"><i data-icon="Image"></i>Originals</button>
+  </div>
+  <nav>
+    <button id="how" aria-label="How it works"><i data-icon="CircleHelp"></i><span>How it works</span></button>
+    <button id="add" disabled class="primary"><i data-icon="Plus"></i>Add product</button>
+  </nav>
+</header>
+<main id="market" aria-label="Interactive store">
+  <div class="wall" aria-hidden="true"><div class="sun"></div><div class="shopGrain"></div></div>
+  <div id="storeLoading" role="status">Setting up the shelves…</div>
+  <div id="viewport" aria-label="Drag to move products. Pinch or scroll to zoom.">
+    <div id="camera">
+      <div id="shelves" aria-hidden="true"></div>
+      <div id="shelfItems"></div>
+      <div id="parts"></div>
+      <div id="markers" aria-hidden="true"></div>
+    </div>
+  </div>
+  <button id="browse" class="mini" hidden><i data-icon="LayoutGrid"></i>All products</button>
+  <div id="cameraTools" class="controlbar" role="group" aria-label="Zoom">
+    <button id="minus" aria-label="Zoom out" title="Zoom out"><i data-icon="Minus"></i></button>
+    <button id="fitView" aria-label="Fit view" title="Fit view">100%</button>
+    <button id="plus" aria-label="Zoom in" title="Zoom in"><i data-icon="Plus"></i></button>
+    <div class="rule"></div>
+    <button id="fullView" aria-label="Center view" title="Center view"><i data-icon="Scan"></i></button>
+  </div>
+  <div id="storeConsole">
+    <div id="floorHint"><i data-icon="Hand"></i><span>Drag to rearrange · Tap to explore</span></div>
+    <div id="arrange" class="controlbar" role="group" aria-label="Shelf arrangement">
+      <button id="shuffle"><i data-icon="Shuffle"></i>Shuffle</button>
+      <div class="rule"></div>
+      <button id="undo" title="Undo last move" aria-label="Undo last move" disabled><i data-icon="Undo2"></i></button>
+      <button id="resetStore" title="Reset store" aria-label="Reset store"><i data-icon="RotateCcw"></i></button>
+    </div>
+  </div>
+  <div id="inspectConsole" hidden>
+    <div class="identity">
+      <button class="navbtn" id="backOne" aria-label="Previous item"><i data-icon="ChevronLeft"></i></button>
+      <div class="caption"><h1 id="productTitle"></h1></div>
+      <button class="navbtn" id="forwardOne" aria-label="Next item"><i data-icon="ChevronRight"></i></button>
+    </div>
+    <div class="controlbar" id="interact" role="group" aria-label="Product actions">
+      <button id="act" class="accent"></button>
+      <button id="secondary"></button>
+      <button id="rightBud"></button>
+      <div class="rule"></div>
+      <button id="turn" title="Spin product" aria-label="Spin product"><i data-icon="Orbit"></i></button>
+      <button id="resetObject" title="Reset product" aria-label="Reset product"><i data-icon="RotateCcw"></i></button>
+    </div>
+    <div id="actionHint" aria-live="polite"></div>
+  </div>
+  <div id="srStatus" class="sr" role="status"></div>
+</main>
+<main id="studio" hidden aria-label="Interactive product shelf">
+  <div class="wall" aria-hidden="true"><div class="sun"></div><div class="wallTexture"></div></div>
+  <div id="scene">
+    <div id="rail" aria-label="Product carousel" role="group">
+      <div class="shelf" aria-hidden="true">
+        <div class="plank"><canvas id="wood"></canvas></div>
+        <div class="fascia"><canvas id="edge"></canvas></div>
+      </div>
+      <div id="row"></div>
+      <div id="gesture" aria-hidden="true">
+        <span>Drag to spin</span>
+        <svg viewBox="0 0 58 51" fill="none"><path d="M46 4C52 22 40 37 11 39M20 29L8 39Q15 43 24 46" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div id="orbit" aria-hidden="true">
+        <svg viewBox="0 0 230 48" fill="none"><path d="M57 7C-26 17 -6 42 111 42C236 42 260 17 174 7" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/>
+          <path fill="currentColor" d="M58 7 43 2 46 15Z M172 7 186 2 184 15Z"/></svg>
+      </div>
+    </div>
+    <div id="loading" role="status">Building the shelf…</div>
+
+  </div>
+  <div class="console">
+    <div class="identity">
+      <button class="navbtn" id="prev" aria-label="Previous product" title="Previous product"><i data-icon="ChevronLeft"></i></button>
+      <div class="caption" aria-live="polite" aria-atomic="true">
+        <h1 id="name"></h1>
+        <div id="byline"></div>
+      </div>
+      <button class="navbtn" id="next" aria-label="Next product" title="Next product"><i data-icon="ChevronRight"></i></button>
+    </div>
+    <div id="views" role="group" aria-label="Photo angles" hidden></div>
+    <div id="dock" class="dock" role="group" aria-label="Rotation and shape">
+      <div class="motion cluster">
+        <button id="play" title="Pause rotation" aria-label="Pause rotation"><i data-icon="Pause"></i></button>
+        <button class="open" id="motion" aria-expanded="false" aria-controls="motionMenu"><span id="motionText">Full spin</span><i data-icon="ChevronDown"></i></button>
+      </div>
+      <div class="rule"></div>
+      <div class="speed cluster">
+        <label for="speed" title="Speed"><i data-icon="Gauge"></i><span class="sr">Speed</span></label>
+        <input type="range" id="speed" min=".25" max="2.5" step=".25" value="1" aria-label="Rotation speed">
+        <output id="speedText" for="speed">1×</output>
+      </div>
+      <div class="rule afterSpeed"></div>
+      <button id="shape" class="open" aria-expanded="false" aria-controls="shapeMenu">
+        <i id="kindIcon" data-icon="Cylinder"></i><span id="kindText">Can</span><i data-icon="ChevronDown"></i>
+      </button>
+      <div class="rule"></div>
+      <button class="icon" id="focus" aria-label="Enlarge product" title="Enlarge product"><i data-icon="Maximize"></i></button>
+      <div id="motionMenu" class="popover" hidden>
+        <h2>Rotation</h2>
+        <button data-motion="spin">Full spin</button>
+        <button data-motion="sway">Sway</button>
+        <button data-motion="all">Spin all</button>
+        <hr><button id="front"><i data-icon="RotateCcw"></i>Face front</button>
+      </div>
+      <div id="shapeMenu" class="popover" hidden>
+        <h2>Product shape</h2>
+        <div id="kinds"></div>
+        <hr>
+        <label for="depth">Depth <output id="depthOut"></output></label>
+        <input id="depth" type="range" min="5" max="135" step="5" value="100">
+        <button id="reset"><i data-icon="RotateCcw"></i>Reset shape</button>
+        <button class="danger" id="remove" hidden><i data-icon="Trash2"></i>Remove product</button>
+      </div>
+    </div>
+    <div id="photoDock" class="dock" hidden>
+      <span id="resolution"></span><div class="rule"></div><button id="convert"><i data-icon="Box"></i>View in 3D</button>
+      <button class="icon" id="photoFocus" title="Enlarge photo" aria-label="Enlarge photo"><i data-icon="Maximize"></i></button>
+    </div>
+  </div>
+
+</main>
+
+<div id="dropOverlay" hidden>Drop photos of one product</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <div class="modalHead"><h2 id="importTitle">Add product</h2><button class="icon close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <form id="form" autocomplete="off">
+    <div class="tabs" role="group" aria-label="Image source">
+      <button type="button" data-source="file" aria-pressed="true"><i data-icon="ImagePlus"></i>Photos</button>
+      <button type="button" data-source="url" aria-pressed="false"><i data-icon="Link"></i>Image URLs</button>
+      <button type="button" data-source="json" aria-pressed="false"><i data-icon="Braces"></i>UCP JSON</button>
+    </div>
+    <div id="filePane" class="pane">
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden multiple id="file">
+      <button type="button" id="choose" class="drop">
+        <i data-icon="ImageUp"></i><b>Choose photos or drop them here</b>
+        <span>1–6 photos of one item · 16 MB each<br>JPG, PNG, WebP or AVIF</span>
+      </button>
+    </div>
+    <div id="urlPane" class="pane" hidden>
+      <label for="url">Direct image URLs, one per line</label>
+      <textarea rows="3" id="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/front.webp&#10;https://example.com/left.webp"></textarea>
+      <p class="hint">Use an HTTPS image host that allows cross-origin requests.</p>
+    </div>
+    <div id="jsonPane" class="pane" hidden>
+      <div class="line"><label for="json">UCP product or response</label><button type="button" id="example" class="textlink">Try example</button></div>
+      <textarea id="json" rows="4" spellcheck="false" autocomplete="off" placeholder='{"title":"Soda","media":[{"type":"image","url":"https://…"}]}'></textarea>
+      <div id="pick" hidden><label for="catalogChoice">Product or variant</label><select id="catalogChoice"></select></div>
+      <p id="jsonInfo" class="hint">Paste a catalog result, product, variant or cart item. Photos are grouped by product and variant.</p>
+    </div>
+    <div id="preview" hidden>
+      <div class="review">
+        <div id="thumb"></div>
+        <div>
+          <label for="title">Product name</label>
+          <input type="text" id="title" maxlength="80" autocomplete="off" placeholder="My product">
+          <label for="choice">Shape</label>
+          <select id="choice"></select>
+        </div>
+      </div>
+      <div id="cameraEditor" hidden>
+        <h3>Check the angles</h3>
+        <div id="angles"></div>
+        <p class="hint">For Left, the front of the product points right. Skip close-ups and angled shots.</p>
+      </div>
+      <div id="bgControl">
+        <label for="cut">Background removal <output id="cutOut"></output></label>
+        <input type="range" id="cut" min="0" max="120" value="32">
+      </div>
+      <p class="hint" id="fit"></p>
+      <button type="button" class="textlink" id="change">Change photos</button>
+    </div>
+    <p class="hint tip" id="tip">Start with a straight-on photo. For backpacks and headphones, add the back and both sides on a plain background.</p>
+    <p class="error" role="alert" id="error" hidden></p>
+    <button class="primary submit" id="submit" type="submit" hidden>Preview product</button>
+    <button id="batch" type="button" class="submit secondary" hidden></button>
+    <div class="local"><i data-icon="ShieldCheck"></i>Processed in this tab. Your photos aren’t uploaded or saved by Spinshelf.</div>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="modalHead"><h2 id="guideTitle">How it works</h2><button class="icon close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <section>
+    <div class="demoRow" aria-hidden="true"><img src="assets/soma.webp" alt=""><i data-icon="MoveRight"></i><svg class="wire" viewBox="0 0 70 135" fill="none" stroke="currentColor" stroke-width="1.2">
+      <ellipse cx="35" cy="8" rx="21" ry="4"/><ellipse cx="35" cy="14" rx="21" ry="4"/><ellipse cx="35" cy="22" rx="25" ry="5"/>
+      <path d="M14 8v6l-4 8v96l5 8m41-118v6l4 8v96l-5 8M23 12l-2 13v97l2 7M47 12l2 13v97l-2 7M35 12v118"/>
+      <ellipse cx="35" cy="50" rx="25" ry="5"/><ellipse cx="35" cy="83" rx="25" ry="5"/><ellipse cx="35" cy="118" rx="25" ry="5"/><ellipse cx="35" cy="126" rx="20" ry="4"/>
+    </svg><i data-icon="MoveRight"></i><canvas id="demo3d" width="160" height="300"></canvas></div>
+    <h3>Explore the store</h3>
+    <p>Tap a product for a closer look. Drag it by the body to pick it up, then let go. Swipe the empty space to turn it. Pinch or scroll to zoom. When zoomed in, drag the wall to pan. Tap the percentage to recenter.</p>
+    <p>Try pulling the gold zipper across the daypack. Shake the headphones gently by the band. Lift the yellow lid and drag an earbud out. Drop it near its socket or tap the loose bud to put it back.</p>
+    <p>In the store, drag one product onto another to trade places. With the keyboard, focus an item and use Shift with an arrow key to move it. Press Enter to inspect and Escape to return.</p>
+    <p>The orange dots on the shelf labels mark products with moving parts. The bag and headphones use fitted joints. The earbuds use a custom model. Movement and weight are estimates.</p>
+    <h3>Bring your own products</h3>
+    <p>Choose photos of one product, paste direct links or use a Universal Commerce Protocol (UCP) response. For the best fit, keep the item upright against a plain background in every shot.</p>
+    <h3>Combine several views</h3>
+    <p>Spinshelf checks labels, filenames and outlines for a front, back and two profiles. You can correct the angles before adding a product. Select a thumbnail to turn to that view, then choose Originals to see the source.</p>
+    <p>The mesh follows the width and depth of each slice. Backpack and Headphones add shape details for straps or earcups. Between photos the surface is approximate. A missing back repeats the front. A missing side mirrors its partner. With no side photos, depth is estimated.</p>
+    <h3>Fit one photo</h3>
+    <p>Round packages follow the outline row by row. Boxes and pouches use folded shapes. Packages repeat the front on the back. Cutouts have a plain reverse. Try Sway to keep the front in view.</p>
+    <h3>Explore the shelf</h3>
+    <p>Tap a product to center it. Drag to spin, or use the left and right keys to browse. The shape menu adjusts depth and removes imported products. Reload to return to the samples.</p>
+    <h3>On this device</h3>
+    <p id="runtime"></p>
+    <p>The browser requests remote images directly from their host with caching disabled. Local files stay in this tab. Seven samples use generated images. The earbud case is a hand-built 3D model. Weights, springs, zippers and cup joints are estimates. Imported products can be picked up, and Backpack and Headphones also get approximate moving parts.</p>
+    <a class="sourceLink" href="spinshelf-source.zip" download><i data-icon="Braces"></i>Download prototype source</a>
+  </section>
+</dialog>
+<noscript>Turn on JavaScript to view the interactive shelf.</noscript>
+</body>
+</html>

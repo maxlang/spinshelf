@@ -1,2 +1,129 @@
-# spinshelf
-Interactive 3D product shelves and a walkable shoe aisle with in-browser UCP catalog previews.
+# Spinshelf
+
+A browser-only prototype that makes small, interactive 3D products from still images. It supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The samples are built in the browser on every visit.
+
+## Compare leather boots
+
+The **Boots** view opens with twelve men's models. It sorts each shelf by median resale price as a percentage of the listed US price for a new pair. Choose **All together** to see one ranking across styles. You can change the shelving feature independently of the ranking metric. Switch angles to compare the toe shape, or tap one pair to lift, rotate or spin it.
+
+Drag a boot into **Maybe**, **Wishlist** or a list you create with **+**. On a longer phone layout, swipe vertically to scroll or hold briefly before dragging. The detail panel also has buttons for moving or removing a pair. When a boot has keyboard focus, M and W toggle the two default lists. Delete clears its assignment. Choose **My lists** to sort by hand on the shelves, or **Compare** to sort a table of selected pairs. Undo restores up to 40 recent list edits for the current visit. Only list names, list identifiers and boot assignments go into localStorage, under `spinshelf.lists.v1`. If writes are blocked the collection stays in memory.
+
+### Pick up, save and inspect
+
+Hold for 225 ms to see the boot lift and swing, then drag to a shelf or a list in the bottom bar. The hold locks the gesture until release. A quick swipe scrolls a long shelf. In **My lists** each list keeps its own horizontal rail, and moving a boot leaves the others in their existing slots. Swipe along a rail or use **More** to reach pairs offscreen. A deliberate regroup or sort repacks the rails.
+
+Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Select a preset or double-click the model to reset. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
+
+### Walk down the aisle
+
+Choose **Aisle** or open `#aisle`. Swipe up or down to move. Drag sideways to turn. Use the position slider to jump between bays, or select Left, Ahead and Right for quick turns. Arrow keys and WASD also work. Each bay has two sides, four levels and four positions per level. A 1,000-pair layout uses 32 bays.
+
+The 100 and 1,000 pair options repeat the filtered twelve models for layout testing. A saved model is marked everywhere it appears. **Actual models** shows only one of each. The nearest bays have individual interactive product planes and shelves. Distant bays reuse a simplified decorative texture. Move close to see their actual contents. At most five bays need full detail at once.
+
+Use the catalog button next to Filters to select product photos, upload a UCP JSON file or paste a response. Up to 1,000 product and variant galleries are supported here. The first supported still represents each imported gallery. Prices and comparable sales are only supplied for the reference boots. The aisle shows an enlarged still for an imported product and a link when present. Its picks stay in memory until you leave this catalog. Remote hosts need to allow cross-origin reads. The queue fetches up to three images at a time and keeps up to 260 small previews in memory. Closing the import aborts outstanding requests.
+
+### Interpreting the numbers
+
+- This is a fixed sample of 66 sold Grailed listings reviewed on December 11, 2026. Tap a boot, then expand the sold listings to see the source, price and size for each observation. The retail link supplies the reference price for that model. This catalog is separate from the UCP importer in **Store**.
+- All listings were marked gently used by the seller. Prices are in USD. Listings marked as including shipping were excluded. Sizes, years, colors and wear vary. The detail panel flags exceptions and variants. Selection is manual, with two to eleven observations per model. Use **Filters** to set a minimum number of sales.
+- **Value kept** divides the median of the observed sale prices by the listed new price. A price paid years ago may differ from the reference price. This measure omits fees and taxes. **Price gap** is the new price less the median sale price. The shelf bands use the displayed, rounded percentages. Rankings use the unrounded ratios.
+- Each model has side, toe and heel illustrations generated for this demo. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
+
+## Pick up a product
+
+The **Store** opens with eight items. Drag one onto another to swap them. The orange markers on the labels indicate moving parts. Tap to inspect. Pinch, use the wheel or press the zoom buttons to change scale. Drag the background to pan when magnified. Tap the percentage to reset the view. When extra rows are present, wheel scrolling pans through them. At normal size, swipe empty space in a close-up to rotate the item.
+
+- Pull the gold zipper partway across the daypack and release it. The open portion of the pocket bends forward. Grab the bag above the pocket and move it to make the pull swing.
+- Lift the headphones by the headband, move sideways and release. Each cup pivots independently, with a shared twist and separate stops. **Pick up** suspends them for hands-free inspection.
+- Lift the yellow lid, then drag either bud by its white shell. Release over the shelf or near the matching socket. Tap a loose bud to return it. The other bud stays in place.
+- **Reset product** resets the close-up. **All products** returns to the current layout. **Shuffle** and **Undo** act on the store. **Reset store** restores the example order and keeps imported products. Changes last for this tab.
+- With the keyboard, Tab to a product and press Enter. Shift and an arrow key move a product on the shelf or rotate it in close-up. Left and right step between items. Escape returns to the store. Use +, − or 0 to zoom or reset.
+
+The physics runs in shelf coordinates. A spring attaches the grip to a point on the body. Mass, angular motion, gravity, floor impacts, friction and joint damping respond to movement and release. Weights, constraints and scale are artistic estimates. Shelf placement uses slots. This prototype does not simulate arbitrary collisions between products, derive joint specifications from UCP, or model the interior of an entire bag.
+
+Products imported as **Backpack** or **Headphones** receive the same class of movable parts. A horizontal contrast scan estimates the front seam and a category template positions the earcup pivots. If a photo has no matching seam or a different arrangement, the fit can look wrong or show a second photographed pull. The bundled pack has a calibrated track and a cleaned working texture. The yellow case and removable pieces are a separate procedural 3D example. Ordinary imported earbud photos receive generic pickup physics.
+
+## Try the multi-photo path
+
+Select **3D shelf** for the original spinning view.
+
+- Drag the orange backpack, then tap **Back** and **Originals**. The shoulder straps come from the rear photo. Return to **3D shelf** to see the same angle on the fitted surface.
+- Choose the blue headphones, tap **Left** and slowly drag toward the front. Notice the changing earcup silhouette and the open space under the headband.
+- Under **Add product → UCP JSON → Try example**, preview one item and change a side to **Skip** to see how the estimate changes. Alternatively choose **Add 5 products to shelf** to run the same fitting process automatically. The example is a small UCP-shaped fixture using the bundled images.
+- For your own product, choose up to six photos in one selection, drop them together, paste one direct HTTPS image address per line, or paste a catalog response. Use one upright product per gallery with a transparent or plain background, a consistent pose, little perspective, and a similar camera height. Include a straight-on front. Choose **Left** for a profile with the front pointing right. The angle review can swap assignments and exclude extra images. Select **General** for other objects with two or more photos.
+- Drag the model or choose a thumbnail to pause. The arrows browse items. Shift with an arrow key rotates 15 degrees. Space toggles playback when focus is outside controls. Full spin, Sway and Spin all are under the motion control. Use the shape menu for depth, reset or removal. Reload to clear imports.
+
+## Hosting
+
+The app is static and has no server dependencies. For GitHub Pages publish the repository root from the main branch. The root index forwards paths, query strings and fragments into `dist/`. All in-app references are relative for project sites. A static host can also serve `dist/` directly.
+
+## Run locally
+
+From the project root serve the dist directory with a static HTTP server.
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Open [the local shelf](http://127.0.0.1:8080/). ES modules and workers require an HTTP origin. There is no build, dependency install, API key, inference service or model download. To run the tests with Node 22 or newer, use `node --test`. To regenerate the in-app download, run `sh package-source.sh` with zip and unzip installed.
+
+## Integrate with a catalog client
+
+Pass a parsed [UCP catalog](https://ucp.dev/latest/specification/shopping/catalog/) product, specific variant, cart item, catalog result, or supported result wrapper to the adapter. This presentation layer accepts the media subset. It does not discover merchants, authenticate, fetch catalog data or load 3D model files.
+
+```js
+import { galleries } from './catalog.js'
+import { loadGallery, makeProduct } from './gallery.js'
+import { makeMesh } from './mesh.js'
+
+async function prepareProduct(selectedVariant, signal) {
+  const [records] = galleries(selectedVariant)
+  const shots = await loadGallery(records, signal)
+  // Inspect shots.errors and optionally show shots.roles for review here.
+  const item = await makeProduct(shots, records[0].name, null, signal)
+  item.mesh ??= makeMesh(item.photo, item.kind)
+  return item
+}
+
+const controller = new AbortController()
+// const item = await prepareProduct(selectedVariant, controller.signal)
+```
+
+Pick the shopper’s exact variant upstream. Each product and each nested variant has a separate gallery. In Store, the batch action takes the first gallery per product for up to five products. Eight imported products can be on the shelf at once. A media object's sources are candidate renditions of one image. The adapter prefers a supported rendition near 720 pixels on its longest side. It favors labeled angles over generic images and filters obvious detail or lifestyle shots. No more than six candidates per gallery are requested. A preview image can stand in for a missing still.
+
+## Geometry and tradeoffs
+
+The browser isolates the subject by alpha or edge-connected background removal and normalizes the crop by height. Explicit labels and filenames supply angles. When those are absent, silhouette similarity, width and sometimes a visible strap gap inform the assignment. Two unlabeled symmetric profiles are ambiguous. Check the side buttons, colors and pose before relying on an automatic fit.
+
+The multi-view fitter combines horizontal foreground spans from front, rear and profile images. It rounds the resulting sections and extracts a smoothed indexed mesh using surface nets. The Headphones fit keeps the gap between the earcups. Backpack fits can separate shoulder straps and a projecting pocket. A 1024 × 1024 texture atlas holds four views. The shader projects the visible front or back and the relevant side onto each surface. Its blend weights depend on orientation and the local surface normal.
+
+The result is a visual approximation for a shelf. Depth is relative to width. The algorithm cannot measure an unseen surface. Missing backs repeat the front, a missing profile mirrors its partner, and a missing pair of profiles uses estimated depth and sampled edge colors. Inner earcup shading and strap placement are approximations. Inconsistent photos, near-white objects, reflective materials, perspective, cast shadows, off-axis views and multiple objects can cause distorted surfaces or visible transitions. Try Sway if only one angle is reliable. For a verified full rotation use calibrated turntable frames or a merchant-supplied model.
+
+Single packages follow different geometry. Cylinders and bottles follow the outline. Pouches and boxes use rounded or folded profiles. Cutouts preserve transparent holes and have a plain back. Single images have a background adjustment when the original has no alpha. Select a shape manually if needed.
+
+## Runtime and data
+
+Imported photos are processed in the current tab. Remote hosts must permit browser pixel access through [CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image). Image requests use [no-store](https://developer.mozilla.org/en-US/docs/Web/API/Request/cache), no referrer and no cross-origin cookies. The image host receives its own requests. Local files stay on the device. The photo studio has no proxy, analytics, service worker, localStorage, IndexedDB or Cache API writes. Bundled examples and code are ordinary static assets.
+
+Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge. Full-size browser decoding happens before the resize. Prefer appropriately sized renditions for phones. Decode and contour extraction are sequential within a gallery, and batch imports proceed one product at a time. Workers fit shapes where available. After atlas construction the refit masks take one byte per pixel. The carousel and ordinary products share a WebGL 2 surface. The articulated parts use a depth-tested software renderer with capped buffers, cached resting poses and substeps for hand motion. A capped software rasterizer uses the same triangle mesh when WebGL is unavailable. The animation pauses behind dialogs and in hidden tabs, and honors reduced-motion preferences.
+
+| Module | Responsibility |
+| --- | --- |
+| boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
+| aisle.js, aisle.css, walk-import.js | Project the aisle and stream local or remote catalog previews |
+| gestures.js | Resolve pickup, pan, tilt, list slots and compact rows |
+| boots.js, boots.css | Lay out the boot shelves, comparison and lists |
+| boot-model.js, boot-worker.js | Fit boot surfaces from the generated contact sheets on demand |
+| catalog.js, views.js | Normalize media, isolate variants, infer poses and choose a rendition |
+| images.js, worker.js, photo.js | Decode and isolate each product |
+| gallery.js, hull-worker.js, hull.js | Assemble a gallery, fit geometry and build the texture atlas |
+| mesh.js | Construct one-photo package and cutout geometry |
+| gl.js, cpu.js, fusion.js | Render meshes with WebGL 2 or software |
+| app.js, motion.js, studio.js | Manage carousel layout, lighting cues, animation and controls |
+| store.js | Position shelves, translate pointer gestures and coordinate product inspection |
+| dynamics.js | Integrate grip forces, impacts, friction, damped joints, zoom and slot changes |
+| rig.js | Fit the zipper and earcup pivots to photo meshes |
+| earbuds.js, solids.js | Model and render the case, rotating lid, sockets and detachable earbuds |
+| import.js | Handle source selection, camera review, errors and batch loading |
+
+Icons are from Lucide. DM Sans and Caveat are included as font subsets. See the three license files in the assets folder.
