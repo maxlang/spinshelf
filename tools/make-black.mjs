@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {buildIron} from '../dist/iron-build.js';
+import {decodeIron} from '../dist/iron.js';
+import {bakeLight} from './bake-light.mjs';
+const fit=JSON.parse(readFileSync(new URL('./black-fit.json',import.meta.url)));
+const binary=buildIron(fit);
+const {mesh}=decodeIron(binary,false,'black');
+const light=bakeLight(mesh);
+const target=new URL('../dist/assets/',import.meta.url);
+writeFileSync(new URL('black.bin',target),new Uint8Array(binary));
+writeFileSync(new URL('black-light.bin',target),light);
+console.log({vertices:mesh.v.length/12,triangles:mesh.i.length/3,bytes:binary.byteLength,lighting:light.length});

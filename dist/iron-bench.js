@@ -2,7 +2,7 @@
 // WebP at a time and sends back geometry, never source images or pixel arrays.
 import {gallery} from './iron-sources.js?v=8';
 import {measureIron,newFit} from './iron-measure.js';
-import {buildIron} from './iron-build.js?v=14';
+import {buildIron} from './iron-build.js?v=15';
 const now=()=>performance.now();
 async function fetchPhoto(index){
   const res=await fetch(gallery[index],{

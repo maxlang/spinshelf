@@ -29,9 +29,9 @@ export const photoPoses=[
   {label:'Top',pitch:half,crop:top},
   {label:'Sole',pitch:-half,crop:sole}
 ];
-export function nearestPhoto(yaw,pitch){
+export function nearestPhoto(yaw,pitch,targets=photoPoses){
   let score=-Infinity,pose;
-  for(const target of photoPoses){
+  for(const target of targets){
     const delta=(target.yaw??yaw)-yaw;
     const dot=Math.cos(pitch)*Math.cos(target.pitch)*Math.cos(delta)+Math.sin(pitch)*Math.sin(target.pitch);
     if(dot>score){
@@ -39,7 +39,9 @@ export function nearestPhoto(yaw,pitch){
       score=dot;
     }
   }
-  return pose;
+  // Sparse galleries leave some views unsupported. A distant photo
+  // would turn the shoe away from the detail the shopper is inspecting.
+  return targets!==photoPoses&&score<Math.cos(.48)?null:pose;
 }
 
 // Preserve pale highlights inside the boot. Only remove near-neutral
@@ -142,7 +144,7 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     if(!crop.polar){
       // Keep the shadow in contact with the photographed heel or ball.
       const width=photo.width*scale,height=photo.height*scale;
-      const rise=crop===rearQuarter?.025:crop===quarter?-.02:0;
+      const rise=crop.roll??(crop===rearQuarter?.025:crop===quarter?-.02:0);
       return {x,y:y+height*.485,w:width*.92,roll:rise*(mirror?-1:1)};
     }
   }

@@ -1,18 +1,19 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
-import {turntable} from './turntable.js?v=14';
-import {nearestPhoto,photoLayer} from './iron-snap.js?v=11';
+import {turntable} from './turntable.js?v=15';
+import {nearestPhoto,photoLayer} from './iron-snap.js?v=15';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
 import {createAisle,displaySequence} from './aisle.js?v=7';
-import {compactAisle} from './aisle-canvas.js?v=7';
+import {compactAisle} from './aisle-canvas.js?v=15';
 import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=7';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=14';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=15';
 import {aim,closeups} from './iron-views.js';
-import {loadIron,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=14';
-import {openPhotos} from './iron-photos.js?v=14';
+import {fits,hasFit} from './boot-fits.js';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=15';
+import {openPhotos} from './iron-photos.js?v=15';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -209,15 +210,18 @@ function pump(){
 }
 // The pre-fitted boot is requested only on inspection or on a tilted shelf.
 // A missing fit falls through to the same local three-view path as its peers.
-let fitting=null,fitFailed=false;
+const fitting=new Set(),fitFailed=new Set();
 function requestModel(tile,priority=false){
   if(models.has(tile))return models.get(tile);
   if(building===tile||!ready)return;
-  if(records[tile].id==='iron'&&!fitFailed){
-    if(!fitting)fitting=loadIron().then(model=>{
-      fitting=null;displayModel(tile,model);
+  const id=records[tile].id;
+  if(hasFit(id)&&!fitFailed.has(id)){
+    if(fitting.has(id))return;
+    fitting.add(id);
+    loadFitted(id).then(model=>{
+      fitting.delete(id);displayModel(tile,model);
     },()=>{
-      fitting=null;fitFailed=true;requestModel(tile,priority);
+      fitting.delete(id);fitFailed.add(id);requestModel(tile,priority);
     });
     return;
   }
@@ -995,7 +999,11 @@ function startViewer(r,model){
   let pitch=full?.16:.054,held=0,pinch=null,tap=null;
   // Align the heel camera with the long axis of the asymmetric last.
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
-  const firstView=full&&options.get('view');
+  const firstView=full&&options.get('boot')===r.id&&options.get('view');
+  const quarter=model.spec?.poses?.find(p=>p.label==='Quarter');
+  const side=model.spec?.poses?.find(p=>p.label==='Side');
+  if(quarter){angle=quarter.yaw;pitch=quarter.pitch;}
+  else if(firstView==='quarter'){angle=Math.PI-.76;pitch=.052;}
   const heelFirst=firstView==='heel';
   const underfoot=firstView==='sole'||firstView==='tread';
   const extraViews=[
@@ -1003,23 +1011,25 @@ function startViewer(r,model){
     ['eyelet',2.56,.31,699,756,-86,2.58],
     ['collar',Math.PI/2-.055,.37,320,490,-22,1.69]
   ];
-  const focus=[...extraViews,...closeups].find(p=>p[0]===firstView);
+  const focus=[...(model.spec?.views??closeups),...extraViews].find(p=>p[0]===firstView);
   if(full)$('checkPhoto').onclick=()=>{
     if(spin){spin=false;updatePlay();}velocity=0;
     const close=focus&&view.zoom>1.4&&Math.cos(angle-focus[1])>.92&&Math.abs(pitch-focus[2])<.32;
-    const matched=pitch<-.78?[4,.48,.585,view.zoom>1.5?4.8:1.14]:
+    const matched=model.spec.inspectionPhoto?model.spec.inspectionPhoto(firstView,close,angle,pitch,view.zoom):
+      pitch<-.78?[4,.48,.585,view.zoom>1.5?4.8:1.14]:
       firstView==='eyelet'&&close?[2,.452,.615,5.4]:
       firstView==='collar'&&close?[6,.29,.312,3.52]:
       firstView==='quarter-seam'&&close?[0,.5,.678,3.8]:
       view.zoom>1.5?[7,.5,.5,1]:[2,.5,.5,1];
-    openPhotos(sym,r.link,matched);
+    openPhotos(sym,r.link,matched,r.id);
   };
   if(focus){angle=focus[1];pitch=focus[2];}
-  if(firstView==='laces'){angle=snapMode?Math.PI-.76:.8;pitch=.22;}
+  if(firstView==='laces'){angle=quarter?.yaw??(snapMode?Math.PI-.76:.8);pitch=.22;}
   if(heelFirst)[angle,pitch]=heel;
   const front=full?[Math.PI/2-.055,.245]:[Math.PI/2,.045];
   if(firstView==='front')[angle,pitch]=front;
-  const presets=[['sideBoot',0,.045],['frontBoot',...front],['backBoot',...heel]];
+  if(firstView==='side'){angle=side?.yaw??0;pitch=side?.pitch??.045;}
+  const presets=[['sideBoot',side?.yaw??0,side?.pitch??.045],['frontBoot',...front],['backBoot',...heel]];
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
@@ -1124,7 +1134,12 @@ function startViewer(r,model){
   }
   function snap(immediate=false){
     if(!photo||!snapMode||spin)return;
-    const to=nearestPhoto(angle,pitch);
+    const to=nearestPhoto(angle,pitch,model.spec.poses);
+    if(!to){
+      velocity=0;transition=null;photo.hide();
+      $('photoBadge').textContent='3D · No matching photo';
+      dirty=true;tick();return;
+    }
     velocity=0;photo.load(to);
     if(immediate||reduced.matches||Math.hypot(to.yaw-angle,to.pitch-pitch)<.006){
       transition=null;angle=to.yaw;pitch=to.pitch;
@@ -1143,6 +1158,10 @@ function startViewer(r,model){
       toggle(photoButton,snapMode);
       $('photoBadge').hidden=!snapMode;
       $('checkPhoto').hidden=snapMode;
+    }
+    if(snapMode&&quarter&&!zoomed){
+      hint.textContent='Photo snap · Side, quarter and sole views';
+      return;
     }
     hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Release for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
       snapMode&&photo?'Drag to turn · Release for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
@@ -1292,7 +1311,7 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=14').then(({timingPanel})=>{
+      import('./iron-timing.js?v=15').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1330,15 +1349,15 @@ function hop(dir){
 function detail(r){
   if(!$('details').open)detailOrder=$('compareSheet').open?compareOrder:shown();
   focusBoot=r;stopViewer();
-  const d=$('details'),panel=$('detailContents');
+  const d=$('details'),panel=$('detailContents'),fit=fits[r.id];
   panel.innerHTML=`
    <div class="stickyClose"><button class="close floating" aria-label="Close">${sym('X')}</button></div>
-   <div class="visual${r.id==='iron'?' iron':''}">
+   <div class="visual${fit?' iron':''}">
     <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate. Hold to lift.">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
     <div id="inspectTools">
-      ${r.id==='iron'?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo snap</button>':''}
+      ${fit?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo snap</button>':''}
       <button disabled id="panModel" aria-label="Pan when zoomed" aria-pressed="false">${sym('Move')}</button>
       <div class="zoomControls">
         <button disabled id="lessModel" aria-label="Zoom out">${sym('Minus')}</button>
@@ -1347,18 +1366,18 @@ function detail(r){
       </div>
       <button disabled id="expandModel" title="Expand viewer" aria-label="Expand viewer">${sym('Maximize')}</button>
     </div>
-    <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${r.id==='iron'?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
+    <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${fit?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
     <div class="viewerLine">
       <p id="gestureHint">Drag to turn · Hold to lift · Pinch to zoom</p>
-      ${r.id==='iron'?'<select id="motionMode" aria-label="Motion quality" title="Motion quality. Auto adapts while you turn. All settings sharpen at rest." disabled><option value="auto">Quality · Auto</option><option value="high">Quality · High</option><option value="smooth">Quality · Smooth</option></select>':''}
+      ${fit?'<select id="motionMode" aria-label="Motion quality" title="Motion quality. Auto adapts while you turn. All settings sharpen at rest." disabled><option value="auto">Quality · Auto</option><option value="high">Quality · High</option><option value="smooth">Quality · Smooth</option></select>':''}
     </div>
-    ${r.id==='iron'?'<button id="checkPhoto" title="Check against Red Wing’s original photography">3D estimate · Photos</button><span id="photoBadge" role="status" hidden>3D</span>':''}
+    ${fit?'<button id="checkPhoto" title="Check against Red Wing’s original photography">3D estimate · Photos</button><span id="photoBadge" role="status" hidden>3D</span>':''}
     <div class="switchBoot"><button class="prevModel" aria-label="Previous boot">${sym('ChevronLeft')}</button>
     <span>${detailOrder.indexOf(r)+1} of ${detailOrder.length}</span><button class="nextModel" aria-label="Next boot">${sym('ChevronRight')}</button></div>
    </div>
    <div class="facts">
     <div class="maker"></div><h2 id="detailTitle"></h2><p class="variant"></p>
-    ${r.id==='iron'?`<div class="ironInfo"><p id="fitCaption">8111 · Fitted from nine views</p><button id="seePhotos">${sym('Image')}Photos</button></div>`:''}
+    ${fit?`<div class="ironInfo"><p id="fitCaption">${fit.sku} · Fitted 3D estimate</p><button id="seePhotos">${sym('Image')}Photos</button></div>`:''}
     ${r.id==='iron'&&new URLSearchParams(location.search).has('bench')?`
       <section id="ironBench" aria-label="Device benchmark">
        <button type="button" class="primary" disabled>Time a rebuild</button>
@@ -1371,7 +1390,10 @@ function detail(r){
     <div class="specGroup"></div>
     <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
     <div class="source"></div>
-    ${r.id==='iron'?'<a class="compareFits" href="soles.html">Compare the outsoles '+sym('ChevronRight')+'</a><a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
+    ${r.id==='iron'?'<a class="compareFits" href="soles.html#8111">Compare the outsoles '+sym('ChevronRight')+'</a><a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
+    ${r.id==='black'?`<a class="compareFits" href="?boot=black&amp;view=quarter&amp;expand=1&amp;snap=1#aisle">Compare the front quarter with the photo ${sym('ChevronRight')}</a>
+      <a class="compareFits" href="soles.html#3345">Compare the outsoles ${sym('ChevronRight')}</a>
+      <p class="disclaimer">The inner side, tongue and lace crossings are estimates. Check the original photos for construction details.</p>`:''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;
@@ -1381,7 +1403,7 @@ function detail(r){
   $('modelPoster').append(thumbnail(r));
   if($('seePhotos'))$('seePhotos').onclick=()=>{
     if($('spinBoot').getAttribute('aria-pressed')==='true')$('spinBoot').click();
-    openPhotos(sym,r.link);
+    openPhotos(sym,r.link,null,r.id);
   };
   const specs=panel.querySelector('.specGroup');
   for(const [k,value] of [['Upper',r.material],['Toe',r.toe],['Sole',r.sole],['Fastening',r.closure]]){const line=node('div');line.append(node('span','',k),node('b','',value));specs.append(line);}
@@ -1398,7 +1420,7 @@ function detail(r){
 }
 $('details').onclose=()=>{
   const current=new URL(location.href);
-  if(current.searchParams.get('boot')==='iron'){
+  if(hasFit(current.searchParams.get('boot'))){
     for(const key of ['boot','view','bench','snap','expand'])current.searchParams.delete(key);
     window.history.replaceState(window.history.state,'',current);
   }
@@ -1462,6 +1484,7 @@ async function setup(){
   for(const r of records)sprites.push(preview(profiles[r.tile]));
   initWalk();
   ready=true;$('bootLoad').hidden=true;repaint();
-  if(new URLSearchParams(location.search).get('boot')==='iron')detail(catalog.get('iron'));
+  const boot=new URLSearchParams(location.search).get('boot');
+  if(hasFit(boot))detail(catalog.get(boot));
 }
 setup().catch(()=>{$('bootLoad').textContent='The boots did not load. Refresh the shelf to try again.';});

@@ -7,12 +7,16 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs';
 const W=390,H=610;
+const boot=process.argv.find(a=>a.startsWith('--boot='))?.slice(7)??'iron';
+if(!['iron','black'].includes(boot))throw Error('Choose iron or black');
+const prior=process.argv.slice(2).find(a=>!a.startsWith('--boot='));
+if(prior&&boot!=='iron')throw Error('Only the Iron Ranger has a v12 reference');
 const sets=[['current',new URL('../dist/',import.meta.url),[2,1,0].map(t=>Math.round(W*H*motionScale(W*H,3,t,false)**2))]];
-if(process.argv[2])sets.unshift(['v12',pathToFileURL(resolve(process.argv[2])+'/'),[160000]]);
+if(prior)sets.unshift(['v12',pathToFileURL(resolve(prior)+'/'),[160000]]);
 console.log('revision · motion pixels · comparisons · edge error (px) · frame-to-frame error change (px)');
 for(const [label,dir,limits] of sets){
  const api=await import(new URL('iron.js',dir));
- const model=api.decodeIron(Uint8Array.from(fs.readFileSync(new URL('assets/iron.bin',dir))).buffer);
+ const model=api.decodeIron(Uint8Array.from(fs.readFileSync(new URL('assets/'+boot+'.bin',dir))).buffer,false,boot);
  const all=limits.map(c=>({c,dev:0,change:0,n:0}));
  for(let k=0;k<20;k++){
    const yaw=1.412+.012*k,tilt=.23+k*.001;
@@ -44,5 +48,5 @@ for(const [label,dir,limits] of sets){
       s.last=errors;
    }
  }
- for(let {c,dev,change,n} of all)console.log(label,c,n,dev/n,change/n);
+ for(let {c,dev,change,n} of all)console.log(boot,label,c,n,dev/n,change/n);
 }

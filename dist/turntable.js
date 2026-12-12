@@ -49,6 +49,7 @@ flat in int kind;
 uniform sampler2D leather,sole,back,front,seams,occlusion,grain,threadMap,braid,nickel,studio,quarter;
 uniform vec4 tread;
 uniform bool hasSole;
+uniform bool plain;
 uniform bool hasSeam;
 out vec4 result;
 float sat(float f){return clamp(f,0.,1.);}
@@ -91,7 +92,7 @@ void main(){
     // Re-wrap the cap stitches independently of the profile projection.
     float offset=st.x-679.+.178*max(0.,st.y-403.);
     float delta=offset<17.?-7.-offset-(offset+7.)*.44:45.-offset+(45.-offset)*.42;
-    bool cap=xyz.x<-.318&&xyz.x>-.506&&xyz.y<.36&&uv.x>0.;
+    bool cap=!plain&&xyz.x<-.318&&xyz.x>-.506&&xyz.y<.36&&uv.x>0.;
     if(cap&&offset> -7.&&offset<45.)st.x+=delta;
     vec4 c=texture(leather,(st+.5)/vec2(912.,608.));
     if(hasSeam){
@@ -111,7 +112,7 @@ void main(){
     vec2 gUV=across?vec2(3.7*lateral,pos.y*3.6):pos*vec2(3.4,3.5)+vec2(2.7,-1.6)*lateral;
     float g=texture(grain,gUV/256.).r*255.-128.;
     g*=smoothstep(-.56,-.51,xyz.y)*(1.-smoothstep(.30,.35,xyz.y));
-    rgb=(rgb*diffuse+spec+g*.54)*dark*(1.-.81*cavity);
+    rgb=(rgb*diffuse+spec+g*(plain?.39:.54))*dark*(1.-.81*cavity);
     vec3 sewn=stitches(rgb,aux.z,aux.w);
     if(cap)rgb=sewn;
   }else{
@@ -121,27 +122,32 @@ void main(){
       vec4 t=texture(braid,vec2(u*5.84,v*384.+1.)/128.)*255.;
       rgb=t.rgb*(.52+.68*lum)+vec3(1.,1.,1.06)*(.027+.215*sq(sq(key)))*t.a;
     }else if(kind==3){
-      float wear=(texture(grain,n.xy*.863).r*255.-128.)*.37;
+      float wear=(texture(grain,n.xy*.863).r*255.-128.)*(plain?1.23:.37);
       rgb=texture(nickel,normalUV+vec2(-.215,.275)*wear/256.).rgb*255.*v+wear;
     }else if(kind==5){
       float w=v*104.;
       float pores=texture(grain,vec2(w,u)/64.).r*255.-128.;
       float roll=1.-.4*sat(1.-w*.3);
       rgb=(vec3(128.,70.,54.)+pores*.68+4.*sin(.081*w+.03*u)+2.*sin(.181*u))*diffuse*roll+spec;
+      if(plain){
+        float level=(40.+pores*.41+2.7*sin(.081*w+.03*u)+1.4*sin(.181*u))*diffuse*roll;
+        float raw=max(sat(1.-w*.36),sat((u-699.55)*1.26)*sat((707.2-u)*.26));
+        rgb=level+vec3(0.,-2.,1.)+spec*.73+vec3(88.+pores,34.+pores*.62,9.)*raw;
+      }
       float d=w-(w<36.?9.7:65.5);
       vec2 st=texture(threadMap,vec2(u*17.75,64.+d*16.)/128.).rg;
       st*=1.-smoothstep(3.,4.,abs(d));
       float depth=700.-u;
       vec2 end=texture(quarter,vec2(w/104.,depth/128.)).rg;
       st=mix(end,st,smoothstep(122.,128.,depth));
-      rgb=(rgb*(1.-st.x*.797)+st.y*97.)*dark;
-      float bend=775.+.0024*sq(642.-550.*xyz.x-685.);
+      rgb=(rgb*(1.-st.x*.797)+st.y*(plain?32.:97.))*dark;
+      float bend=plain?836.+.001*sq(642.-550.*xyz.x-735.):775.+.0024*sq(642.-550.*xyz.x-685.);
       alpha=1.-max(smoothstep(.82,.952,v),smoothstep(bend-7.,bend+2.,703.+550.*xyz.y));
       if(alpha<=0.)discard;
     }else if(kind==6){
       float g=texture(grain,vec2(v*82.,u*14.)/256.).r*255.-128.;
       rgb=vec3(230.,196.,148.)*(.72+.43*lum)*(.72+.28*sat(min(v,1.-v)*5.))+g*.95;
-    }else rgb=(kind==4?vec3(39.,30.,27.):vec3(105.,51.,39.))*v;
+    }else rgb=plain?vec3(24.,19.,18.)*v:(kind==4?vec3(39.,30.,27.):vec3(105.,51.,39.))*v;
     rgb*=1.-.68*cavity;
   }
   result=vec4(clamp(rgb/255.,0.,1.)*alpha,alpha);
@@ -179,6 +185,7 @@ export function turntable(canvas,model,onLost){
     prog=program(gl);gl.useProgram(prog);
     const loc=name=>gl.getUniformLocation(prog,name);
     const turn=loc('turn'),frame=loc('frame'),tread=loc('tread'),sole=loc('hasSole'),seam=loc('hasSeam');
+    gl.uniform1i(loc('plain'),!!model.plain);
     const ext=gl.getExtension('EXT_texture_filter_anisotropic');
     const limit=ext?Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
     const samples=gl.getParameter(gl.SAMPLES);

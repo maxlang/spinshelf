@@ -1,8 +1,9 @@
+import {fits} from './boot-fits.js';
 import {inputs} from './sole-sources.js';
 import {readChart,outsoleMap} from './outsole.js';
 import {contactProfile,fitOutsole} from './sole-fit.js';
-import {turntable} from './turntable.js?v=14';
-import {renderIron,refineIron} from './iron.js?v=14';
+import {turntable} from './turntable.js?v=15';
+import {renderIron,refineIron} from './iron.js?v=15';
 import {motionQuality,motionScale} from './motion-quality.js';
 import {projectedBounds} from './inspection.js';
 
@@ -99,6 +100,9 @@ async function choose(record){
   request=new AbortController();
   const {signal}=request;
   $('loading').hidden=false;$('loading').textContent='Measuring the sole…';
+  const fit=Object.values(fits).find(item=>item.sku===record.id);
+  $('wholeBoot').href=fit?'./?boot='+fit.id+'&expand=1&view=tread#aisle':'./#aisle';
+  $('wholeBoot').textContent=fit?'Full boot':'All boots';
   $('source').href=record.source;$('status').textContent='';
   for(const b of models)b.setAttribute('aria-pressed',b.dataset.id===record.id);
   for(const b of [...places,compare])b.disabled=true;

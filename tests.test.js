@@ -1315,3 +1315,126 @@ test('the lip turns down on each facing and leaves the raised tongue clear above
   }
   assert.ok(top>=7&&left&&right&&face>4);
 });
+
+import {fits,hasFit,blackQuarter} from './dist/boot-fits.js';
+import {loadFitted} from './dist/iron.js';
+import {movingFinish} from './dist/iron-finish.js';
+import {measureRound} from './tools/measure-round.mjs';
+
+const plainAssets=name=>readFileSync(new URL('./dist/assets/black'+name+'.bin',import.meta.url));
+const blackExample=()=>decodeIron(Uint8Array.from(plainAssets('')).buffer,false,'black');
+const plainInputs=JSON.parse(readFileSync(new URL('./tools/plain-anchors.json',import.meta.url)));
+
+test('the 3345 binary and visibility map rebuild byte for byte from their own measurements',()=>{
+  const fit=JSON.parse(readFileSync(new URL('./tools/black-fit.json',import.meta.url)));
+  const raw=buildIron(fit);
+  assert.ok(plainAssets('').equals(new Uint8Array(raw)));
+  const m=decodeIron(raw,false,'black'),{v,i}=m.mesh;
+  assert.ok(m.plain&&m.finish.plain&&m.spec.sku===plainInputs.sku);
+  assert.deepEqual(m.spec.frame.mounts,[...plainInputs.hooks,...plainInputs.eyes]);
+  assert.ok(i.every(idx=>idx*12<v.length)&&v.every(Number.isFinite));
+  assert.ok(m.rear.every(Number.isFinite)&&m.frontUV.every(Number.isFinite));
+  assert.ok(v.length/12<65536&&i.length/3<65536);
+  assert.equal(plainAssets('-light').length,v.length/12);
+  assert.ok(plainAssets('-light').equals(new Uint8Array(bakeLight(m.mesh).buffer)));
+});
+test('wrong construction and invalid landmark order fail before fitting a plain boot',()=>{
+  const source={size:1200};
+  for(const variant of [{style:'cap'},{family:'moc'},{hooks:[]},{eyes:[...plainInputs.eyes].reverse()},
+    {heelBand:[[0,1,2],[0,3,4]]},{tongue:[NaN,12]}]){
+    assert.throws(()=>measureRound(source,source,{...plainInputs,...variant}),/Review/);
+  }
+});
+test('a late 3345 load and an 8111 load cannot exchange meshes, visibility or moving finishes',async()=>{
+  const before=globalThis.fetch;
+  const requests=[];
+  let next;
+  try{
+    globalThis.fetch=async url=>{
+      const path=new URL(url).pathname;
+      requests.push(path.split('/').pop());
+      if(path.endsWith('/black.bin'))await new Promise(resolve=>{next=resolve;});
+      const data=readFileSync(path);
+      return {ok:true,arrayBuffer:async()=>Uint8Array.from(data).buffer};
+    };
+    const loading=loadFitted('black'),iron=await loadFitted('iron');
+    next();
+    const black=await loading;
+    assert.deepEqual(requests,['black.bin','iron.bin','iron-light.bin','black-light.bin']);
+    assert.equal(black.spec.id,'black');assert.equal(iron.spec.id,'iron');
+    assert.equal(black.light.length,black.mesh.v.length/12);
+    assert.equal(iron.light.length,iron.mesh.v.length/12);
+    const first=movingFinish(iron.finish),second=movingFinish(black.finish);
+    assert.notEqual(first.braid,second.braid);assert.notEqual(first.nickel,second.nickel);
+    assert.equal(movingFinish(iron.finish).nickel,first.nickel);
+    assert.equal(movingFinish(black.finish).braid,second.braid);
+    assert.ok(second.plain&&!first.plain);
+    await assert.rejects(loadFitted('black',true),/Unknown/);
+    await assert.rejects(loadFitted('other'),/Unknown/);
+    assert.ok(!hasFit('constructor')&&!hasFit(null));
+  }finally{globalThis.fetch=before;}
+});
+test('the 3345 front quarter is used for comparison only, never as a material',async()=>{
+  const {gallery,photos,poses,inspectionPhoto}=fits.black;
+  assert.equal(new Set(gallery).size,8);
+  assert.deepEqual(photos.map(p=>p[0]).sort(),[0,1,2,3,4,5,6,7]);
+  assert.equal(blackQuarter.source,gallery[plainInputs.holdout]);
+  assert.ok(poses.every(p=>gallery.includes(p.crop.source)&&!p.mirror));
+  assert.equal(inspectionPhoto('hardware',true,2,.2,3)[0],6);
+  assert.equal(inspectionPhoto('eyelet',true,2,.3,2)[0],2);
+  assert.equal(inspectionPhoto('tread',true,2,-1.4,3)[0],4);
+  const before=globalThis.fetch,seen=[],m=blackExample(),abort=new AbortController();
+  try{
+    globalThis.fetch=async url=>{seen.push(String(url));return {ok:false};};
+    m.textures[0]=new Uint8ClampedArray(4);
+    await finishIron(m,()=>{},abort.signal);
+    await seamDetail(m,abort.signal);
+    await soleDetail(m,abort.signal);
+    m.textures[0]=null;
+    await finishIron(m,()=>{},abort.signal,false,[0]);
+    assert.deepEqual(new Set(seen.map(url=>url.replace('2400x2400','1200x1200'))),
+      new Set([0,3,4,5,7].map(i=>gallery[i])));
+    abort.abort();
+    releaseIron(m);
+    assert.ok(m.textures.every(t=>t===null));
+  }finally{globalThis.fetch=before;}
+});
+test('sparse photo snapping uses genuine SKU poses and leaves unsupported angles in 3D',()=>{
+  const poses=fits.black.poses;
+  for(const pose of poses){
+    const yaw=(pose.yaw??1.4)+2*Math.PI;
+    const p=nearestPhoto(yaw,pose.pitch,poses);
+    assert.equal(p.crop,pose.crop);assert.ok(Math.abs(p.yaw-yaw)<.00001);
+  }
+  for(const [a,p] of [[0,.02],[1.515,.245],[-1.61,.112],[0,Math.PI/2]]){
+    assert.equal(nearestPhoto(a,p,poses),null);
+  }
+  assert.equal(nearestPhoto(0,.02).label,'Side');
+});
+test('3345 still renders with partial edge coverage in every preset without the original images',()=>{
+  const m=blackExample(),w=219,h=247,frame=new Uint8ClampedArray(w*h*4);
+  for(const [yaw,pitch] of [[2.437,.029],[Math.PI,.022],[1.515,.245],[-1.61,.112],[0,Math.PI/2],[0,-Math.PI/2]]){
+    const b=frameBounds(projectedBounds(m.mesh.v,yaw,pitch),w,h);
+    renderIron(m,w,h,yaw,pitch,b.scale,frame,'still',b.x,b.y);
+    let edge=0,solid=0;
+    for(let i=3;i<frame.length;i+=4){
+      if(frame[i]===255)solid++;
+      else if(frame[i]>0)edge++;
+    }
+    assert.ok(edge>45&&solid>5000);
+    assert.equal(frame[3],0);
+  }
+});
+test('the 3345 has an exposed brown edge at the end of its black facing in both quality paths',()=>{
+  const model=blackExample();
+  for(const material of [model.finish,movingFinish(model.finish)]){
+    const pixel=u=>{
+      const rgb=new Uint8ClampedArray(4);
+      trimPixel(material,rgb,0,FACING,u,.4,0,-.3,.954,1,material===model.finish);
+      return rgb;
+    };
+    const cut=pixel(702),black=pixel(675);
+    assert.ok(cut[0]>cut[1]+29&&cut[0]>black[0]+50);
+    assert.ok(Math.abs(black[0]-black[1])<6);
+  }
+});

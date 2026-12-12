@@ -1,16 +1,12 @@
 // Load just the requested original. The photo layer is independent of
 // model/camera state and owns at most one in-memory blob URL.
-import {gallery} from './iron-sources.js?v=8';
-const photos=[
-  [7,'Laces and hardware'],[2,'Toe and instep'],[5,'Leather and stitching'],
-  [0,'Side profile'],[6,'Tongue and lining'],[3,'Inside quarter'],
-  [4,'Outsole'],[1,'On foot']
-];
-export function openPhotos(sym,link,focus=null){
+import {fits} from './boot-fits.js';
+export function openPhotos(sym,link,focus=null,id='iron'){
+  const {gallery,photos,name:boot,sku}=fits[id];
   const d=document.createElement('dialog');
-  d.id='ironPhotos';d.setAttribute('aria-label','Red Wing Iron Ranger 8111 photos');
+  d.id='ironPhotos';d.setAttribute('aria-label','Red Wing '+boot+' '+sku+' photos');
   d.innerHTML=`
-    <div class="photoBar"><b>Red Wing · Iron Ranger</b><button class="close" aria-label="Close photos">${sym('X')}</button></div>
+    <div class="photoBar"><b>Red Wing · ${boot}</b><button class="close" aria-label="Close photos">${sym('X')}</button></div>
     <div class="original"><span role="status"></span><img draggable="false" hidden>
       <button class="magnify" disabled aria-label="Zoom photo">${sym('ZoomIn')}</button></div>
     <div class="photoNav"><button aria-label="Previous photo">${sym('ChevronLeft')}</button>
@@ -40,7 +36,7 @@ export function openPhotos(sym,link,focus=null){
     label.textContent=name;
     const count=document.createElement('small');
     count.textContent=(current+1)+' of '+photos.length;
-    label.append(count);img.alt='Iron Ranger 8111 · '+name;
+    label.append(count);img.alt=boot+' '+sku+' · '+name;
     status.textContent='Loading photo…';
     request=new AbortController();
     const {signal}=request;

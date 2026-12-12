@@ -10,7 +10,7 @@ const byte=x=>x<0?0:x>255?255:x|0;
 
 // Small periodic material maps. All coordinates on the boot are fixed
 // before projection. Only the reflection moves with the camera.
-let atlas;
+let atlas,blackAtlas;
 function materials(){
   if(atlas)return atlas;
   const nickel=new Uint8ClampedArray(256*256*3);
@@ -77,10 +77,41 @@ function materials(){
   return atlas={nickel,braid,grain,thread,quarter:quarterMap(thread)};
 }
 
+// The Blacksmith uses broad dark laces and warm, less reflective metal.
+// Keep a dedicated atlas to prevent cross-product contamination on a hop.
+function prairie(){
+  if(blackAtlas)return blackAtlas;
+  const base=materials(),nickel=base.nickel.slice(),braid=base.braid.slice();
+  for(let i=0;i<nickel.length;i+=3){
+    // A broad reflection on the crown, with a narrow catch light on
+    // the curved lip. Retain a trace of the common studio reflection.
+    const k=i/3,x=((k&255)-127.5)/127,y=((k>>8)-127.5)/127;
+    const z=sqrt(max(0,1-x*x-y*y));
+    const key=bell((x+.26)/.52)*bell((y+.35)/.56);
+    const edge=bell((z-.33)/.16),broad=sat(.65*z-.47*y+.22*x);
+    const a=.10+.27*nickel[i+1]/255+.46*broad+.45*key+.24*edge;
+    nickel[i]=216*a+9;
+    nickel[i+1]=145*a+48*a**4;
+    nickel[i+2]=81*a+78*a**4;
+  }
+  let seed=3345;
+  const noise=()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296-.5;};
+  for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+    const u=i/128,v=j/128,k=4*(128*j+i);
+    const yarn=wave(12*v),lane=Math.floor(12*v);
+    const twist=wave(u*9+(lane%2?1:-1)*yarn*.59);
+    const fiber=sin(tau*(u*18+v*36))*.5+noise();
+    const light=(sin(PI*yarn)*sin(PI*twist))**.37;
+    const value=54+40*light+fiber*26+35*noise();
+    braid[k]=value+9;braid[k+1]=value;braid[k+2]=value-3;braid[k+3]=42+50*light;
+  }
+  return blackAtlas={...base,nickel,braid,plain:true};
+}
+
 // A shallow projection onto the two facings and tongue. Paint the contact
 // shadows once per mesh, beneath the cords and the rolled eyelet backs.
 const width=320,height=544;
-export function makeFinish(v){
+export function makeFinish(v,plain=false){
   const occlusion=new Uint8Array(width*height);
   const uv=new Float32Array(v.length/3);
   function dab(x,y,r,value){
@@ -110,7 +141,8 @@ export function makeFinish(v){
     uv[p/3+2]=x-846-20*max(0,1-((z-14)/148)**2)+.18*max(0,y-800);
     uv[p/3+3]=Math.atan2(z-14,max(1,920-y))*143+320;
   }
-  return {...materials(),fallback:materials().grain,uv,occlusion};
+  const variant=plain?prairie():materials();
+  return {...variant,fallback:variant.grain,uv,occlusion};
 }
 
 // Read high frequency leather grain from an unstitched corner of the
@@ -156,7 +188,7 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     const gloss=(.016+.196*key*key*key*key)*t[off+3];
     red=t[off]*shade+gloss;green=t[off+1]*shade+gloss;blue=t[off+2]*shade+gloss*1.06;
   }else if(kind===NICKEL){
-    const wear=fine?m.grain[((nx*221|0)&255)+256*((ny*221|0)&255)]*.54:0;
+    const wear=fine?m.grain[((nx*221|0)&255)+256*((ny*221|0)&255)]*(m.plain?1.6:.54):0;
     const a=3*(byte(127.5+127*ny+.275*wear)*256+byte(127.5+127*nx-.215*wear));
     red=m.nickel[a]*v+wear;green=m.nickel[a+1]*v+wear;blue=m.nickel[a+2]*v+wear;
   }else if(kind===FACING){
@@ -171,13 +203,21 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     red=(128+drift+grain)*tone+shine;
     green=(70+drift+grain)*tone+shine*.91;
     blue=(54+drift+grain)*tone+shine*.85;
+    if(m.plain){
+      const level=(40+.68*drift+grain*.54)*tone+shine*.73;
+      // Continue the exposed brown edge around the folded end of
+      // the facing. Depth is measured along the actual cut surface.
+      const depth=u-fold;
+      const raw=max(sat(1-w*.36),sat((depth+.45)*1.26)*sat((7.2-depth)*.26));
+      red=level+raw*(88+grain);green=level-2+raw*(34+grain*.62);blue=level+1+raw*9;
+    }
     const dist=min(abs(w-9.7),abs(w-65.5));
     const d=fold-u;
     if((d>=128&&dist<4)||(d>=0&&d<128&&w<104)){
       const map=d<128?m.quarter:m.thread;
       const k=d<128?2*((d*4|0)*416+(w*4|0)):2*((64+(w<36?w-9.7:w-65.5)*16|0)*128+(u*17.75&127));
       const indent=1-map[k]/320;
-      const thread=map[k+1]*.38;
+      const thread=map[k+1]*(m.plain?.125:.38);
       red=red*indent+thread;green=green*indent+thread;blue=blue*indent+thread;
     }
     red*=ao;green*=ao;blue*=ao;
@@ -187,7 +227,8 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     const glow=(.72+.43*lum)*end;
     red=230*glow+texture;green=196*glow+texture;blue=148*glow+texture;
   }else{
-    red=(kind===THROAT?39:105)*v;green=(kind===THROAT?30:51)*v;blue=(kind===THROAT?27:39)*v;
+    if(m.plain){red=24*v;green=19*v;blue=18*v;}
+    else{red=(kind===THROAT?39:105)*v;green=(kind===THROAT?30:51)*v;blue=(kind===THROAT?27:39)*v;}
   }
   out[index]=red;out[index+1]=green;out[index+2]=blue;
 }
@@ -237,13 +278,15 @@ function filterMap(data,w,h,n,r){
   }
   return out;
 }
-let filtered;
+const movingMaps=new WeakMap();
 export function movingFinish(m){
-  filtered??={
+  let filtered=movingMaps.get(m.braid);
+  if(!filtered)movingMaps.set(m.braid,filtered={
+    plain:m.plain,
     braid:filterMap(m.braid,128,128,4,4),
     nickel:filterMap(m.nickel,256,256,3,6),
     thread:filterMap(m.thread,128,128,2,11),
     quarter:filterMap(m.quarter,416,512,2,2)
-  };
+  });
   return {...filtered,grain:m.grain};
 }

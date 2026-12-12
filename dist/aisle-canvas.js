@@ -1,3 +1,4 @@
+import {hasFit} from './boot-fits.js';
 // Small-screen camera. Project vertical faces into a single viewport rather
 // than putting a full-size compositing surface behind every rack and wall.
 import {BAY,HEIGHT,SLOTS,bayCount,bound,slotOf} from './aisle-plan.js?v=7';
@@ -154,7 +155,7 @@ function cabinet(ctx,title,items){
     ctx.fillStyle='#271e18';ctx.font='bold 22px DM,sans-serif';
     ctx.fillText(label,center-(number?29:0),base+36,number?135:193);
     if(number){ctx.fillStyle='#0a6953';ctx.fillText(number,center+66,base+36,61);}
-    if(it.r?.id==='iron'){
+    if(hasFit(it.r?.id)){
       ctx.fillStyle='#17483c';ctx.fillRect(center+44,base-133,53,34);
       ctx.fillStyle='#fffdf4';ctx.fillText('3D',center+70,base-108);
     }

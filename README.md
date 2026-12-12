@@ -1,6 +1,6 @@
 # Spinshelf
 
-A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. One boot uses a separately fitted mesh.
+A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Two boots have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
 ## Compare leather boots
 
@@ -14,9 +14,40 @@ Hold for 225 ms to see the boot lift and swing, then drag to a shelf or a list i
 
 Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Double-tap to magnify or fit. Select a preset to reset the view. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
 
+### Inspect the Blacksmith
+
+Open the [3345 in 3D](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter#aisle). **Photo snap** alternates between the front-quarter model and a crop of the near boot from the [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html). Three more angles have matching originals, covering the side, rear quarter and outsole. If there is no photo within 0.48 radians of a view, the viewer stays in 3D. The full gallery has eight photographs. Use **3D estimate · Photos** to see the relevant original, including its surroundings.
+
+The [lower eyelets](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=eyelet#aisle), [hooks](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=hardware#aisle), [side seam](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter-seam#aisle) and [outsole](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tread#aisle) have direct inspection links. **Auto** adapts during motion on both fitted boots. The switcher uses separate model requests, material caches and gallery selections for each product.
+
+The 3345 has 28,094 vertices and 49,344 triangles. It uses two measured outlines, a smoothed welt profile, three hooks and four eyelets per side, a plain forefoot, a curved facing and a flat cross-section for the laces. The side, oblique upper, rear-quarter, grain and sole textures belong to its own gallery. Heel width and the occluded side are estimated from the shared boot template. Hardware depth, thread paths, individual tread heights and the tongue shape are approximations.
+
+### Replay the 3345 fit
+
+Run `node tools/make-black.mjs` to regenerate the mesh and lighting from the stored measurements without downloading images. The optional steps below remeasure the original side and sole and compare the completed model with another photo. They use Node and sharp. The source images stay outside the repository.
+
+```sh
+npm install --no-save --package-lock=false sharp@0.35.6
+WORK=$(mktemp -d)
+for i in 0 4 2
+do
+  url=$(node --input-type=module -e "import {fits} from './dist/boot-fits.js'; console.log(fits.black.gallery[$i])")
+  curl --fail --location "$url" --output "$WORK/$i.webp"
+done
+node tools/measure-round.mjs "$WORK/0.webp" "$WORK/4.webp"
+node tools/make-black.mjs
+node tools/check-plain.mjs "$WORK/2.webp"
+node tools/check-collar.mjs --boot=black
+node --test
+```
+
+The photo checks reject changed input bytes. The fitting code measures the outlines, side height, welt curve and leather tone. `tools/plain-anchors.json` records human observations, including hook positions, the cut beside the laces, the heel strip and tread blocks in a rotated crop. The camera registration and crop coordinates in `dist/round-charts.js` and `dist/boot-fits.js` also need review for each new product. The automated checks cannot certify a new model without that work.
+
+The benchmark renders an 800-pixel square silhouette with no photos attached. The reference is a hand-isolated foreground boot in a front-quarter view excluded from mesh and texture inputs. Each mask is centered and uniformly scaled to its longest dimension. The measured intersection over union is 93.6%. Add `--search` to repeat the 77-pose yaw and pitch search used for camera alignment. This is a single camera-aligned outline score. The 3345 result and the older four-method comparison use different image sets and alignment rules.
+
 ### Inspect the Iron Ranger
 
-Open [the Iron Ranger 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron#aisle) or tap the boot with a **3D** tag on a mobile aisle shelf. Select **Sole** to see the difference between the inner and outer curves. From **Side**, drag up to see the tread or down to look into the collar. **Front**, **Heel** and **Top** are fixed views of the same surface.
+Open [the Iron Ranger 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron#aisle) or tap the tagged Iron Ranger on a mobile aisle shelf. Select **Sole** to see the difference between the inner and outer curves. From **Side**, drag up to see the tread or down to look into the collar. **Front**, **Heel** and **Top** are fixed views of the same surface.
 
 The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplies eight references. A ninth [rear view from Red Wing London](https://www.redwinglondon.com/products/red-wing-iron-ranger-boots-8111) anchors the backstay and heel counter. The side profile and outsole guide the length, toe spring, arch and tread. In the [three-quarter view](https://maxlang.github.io/spinshelf/dist/?boot=iron&view=laces#aisle), look just ahead of the bottom lace. The two leather facings curve up off the vamp and fold back under their edges. The eyelets and crossed cords follow the raised surface.
 
@@ -71,7 +102,7 @@ The first test intersects the decoded triangles at 25 positions from 72% through
 
 ### Repeat the fit across a catalog
 
-The pilot fits the front 30% of a round-toe upper as an open OBJ surface. It uses the same outline and arch code as the complete 8111. The 8111 viewer still uses hand calibration for the rest of the boot and for texture registration. No other listing receives an automatic 3D badge.
+The pilot fits the front 30% of a round-toe upper as an open OBJ surface. It shares outline and arch code with the 8111 and 3345. Both full models need hand calibration for the rest of the boot and for texture registration. A successful toe fit alone does not enable a 3D badge.
 
 For the optional tools install sharp in your Node environment (tested with 0.35.6). The online replay uses curl and the gallery positions and SHA-256 checksums in `tools/toe-pilot.json`. It decodes the source photos in memory and flags missing or changed inputs. Each run needs an empty destination so yesterday's mesh cannot survive a failed fit.
 
@@ -108,7 +139,7 @@ For production, group assets by exact variant and camera direction. Check for du
 
 [Try Photo snap on the 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&snap=1&view=laces#aisle). Drag in either direction and let go. The mesh takes the shortest turn to the closest reference direction, then fades to the actual product photo. The badge distinguishes a photo, a mirrored photo and a 3D view. **Photo snap** is optional. Turn it off to inspect an arbitrary angle. Holding before moving lifts the boot at 1×. Starting a new turn, closing or switching boots cancels a pending photo. The model stays usable while an image loads or if a host is unavailable.
 
-Seven live photos cover ten directions. The three mirrored directions are the opposite profile and two opposite quarter views. The downward and upward cameras retain the current roll. The side, two quarters and sole request 2,400-pixel Red Wing renditions with a 1,200-pixel fallback. The rear uses Red Wing London. The [front pair](https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/) and [overhead pair](https://baltzar.com/en-de/products/amber-harness-iron-ranger) supply the other views. Each pair is cropped to a single boot. These shoots differ in lighting, lacing, framing and resolution. The front is especially soft at high zoom. A mirrored frame cannot establish which details are on the far side.
+For the 8111, seven live photos cover ten directions. The three mirrored directions are the opposite profile and two opposite quarter views. The downward and upward cameras retain the current roll. The side, two quarters and sole request 2,400-pixel Red Wing renditions with a 1,200-pixel fallback. The rear uses Red Wing London. The [front pair](https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/) and [overhead pair](https://baltzar.com/en-de/products/amber-harness-iron-ranger) supply the other views. Each pair is cropped to a single boot. These shoots differ in lighting, lacing, framing and resolution. The front is especially soft at high zoom. A mirrored frame cannot establish which details are on the far side.
 
 On a phone, turning, pinching or zooming expands the stage. The corner icon restores the details without closing the product. Pinch, double-tap, scroll or press + and − to magnify up to 5×. Drag to pan when magnified. Use the four-arrow control to toggle rotation, or pan with two fingers. Tap the zoom number to fit. The fitted model projects into the visible viewport at every zoom level. The photo layer retains at most one cropped image in memory. The static aisle never loads it.
 
@@ -150,7 +181,7 @@ The private work directory holds the contact sheet all.png and intermediate arra
 
 ### Extending the viewer to other products
 
-The fitted 8111 is one hand-calibrated example. The following is a proposed selection policy for a broader catalog.
+The fitted 8111 and 3345 share a viewer and a round-toe template. Both still need manual review. The following is a proposed selection policy for a broader catalog.
 
 | Available product data | Representation to try | Check before enabling full rotation |
 |---|---|---|
@@ -194,7 +225,7 @@ Use the catalog button next to Filters to select product photos, upload a UCP JS
 - This is a fixed sample of 66 sold Grailed listings reviewed on December 11, 2026. Tap a boot, then expand the sold listings to see the source, price and size for each observation. The retail link supplies the reference price for that model. This catalog is separate from the UCP importer in **Store**.
 - All listings were marked gently used by the seller. Prices are in USD. Listings marked as including shipping were excluded. Sizes, years, colors and wear vary. The detail panel flags exceptions and variants. Selection is manual, with two to eleven observations per model. Use **Filters** to set a minimum number of sales.
 - **Value kept** divides the median of the observed sale prices by the listed new price. A price paid years ago may differ from the reference price. This measure omits fees and taxes. **Price gap** is the new price less the median sale price. The shelf bands use the displayed, rounded percentages. Rankings use the unrounded ratios.
-- Apart from the fitted 8111, the eleven other models use generated side, toe and heel illustrations. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
+- The ten models outside the fitted 8111 and 3345 use generated side, toe and heel illustrations. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
 
 ## Pick up a product
 
@@ -278,7 +309,9 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | --- | --- |
 | boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
 | wayfinding.js, aisle-plan.js | Lock swipes to one axis and compute shelf and bay positions |
-| iron.js, iron-sources.js, iron-heel.js | Calibrate and render the fitted 8111 |
+| boot-fits.js, iron-sources.js | Keep gallery, camera and detail choices separate by product |
+| iron.js, iron-heel.js, round-charts.js | Decode geometry and register the material views |
+| tools/measure-round.mjs, tools/make-black.mjs, tools/check-plain.mjs | Remeasure, build and check the 3345 |
 | inspection.js, iron-snap.js | Frame the model, zoom, pan and match an available product photo |
 | reconstruction.html, reconstruction.js, tools/comparison/ | Compare fitted and single-image reconstructions |
 | iron-photos.js | Inspect one full-resolution Red Wing photograph at a time |

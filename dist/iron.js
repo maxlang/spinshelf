@@ -1,12 +1,13 @@
 import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
-// The prototype's one pre-fitted model. No photo bytes in the mesh.
+// Shared fitted boot decoder. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
 import {loadOutsole,soleLevel} from './outsole.js';
 import {studioLight,removeMatte} from './studio-light.js';
 import {FACING} from './iron-trim.js';
-import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=14';
-import {gallery,rearView} from './iron-sources.js?v=8';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=15';
+import {fits,hasFit} from './boot-fits.js';
+import {projectRound} from './round-charts.js';
 import {heelAt,taper} from './iron-heel.js';
 const W=640,HEELS=W/2;
 // Keep the full resolution of the upper without keeping its white margins.
@@ -14,7 +15,9 @@ const seam={x:228,y:602,w:552,h:310};
 const side={x:168,y:392,w:912,h:608};
 const frontCrop={x:304,y:340,w:368,h:556};
 const crop={x:380,y:84,w:330,h:660};
-export function decodeIron(buffer,baseline=false){
+export function decodeIron(buffer,baseline=false,id='iron'){
+  if(!hasFit(id))throw Error('Unknown fitted boot');
+  const spec=fits[id],plain=!!spec.frame;
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
   if(8+14*n+2*len!==buffer.byteLength||n>65535)throw Error('Unexpected fit data');
   let trimmed=false;
@@ -48,6 +51,10 @@ export function decodeIron(buffer,baseline=false){
       continue;
     }
     const t=v[a+9]=d.getInt8(b+12)/127;
+    if(plain){
+      projectRound(spec.frame,v,a,x,y,z,d.getUint8(b+13)/255,rear,frontUV);
+      continue;
+    }
     if(t<0){
       v[a+10]=(588+z/.906)*W/1200;
       v[a+11]=(1079-(x-206)*962/872)*W/1200;
@@ -101,9 +108,9 @@ export function decodeIron(buffer,baseline=false){
       frontUV[j*3+2]=start+(end-start)*f-frontCrop.y;
     }
   }
-  return {kind:'boot',fitted:true,finish:trimmed?makeFinish(v):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
+  return {kind:'boot',fitted:true,spec,plain,finish:trimmed?makeFinish(v,plain):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
-async function material(urlIn,slot,signal){
+async function material(urlIn,slot,signal,plain=false){
   if(slot===1)return loadOutsole(urlIn,signal);
   const res=await fetch(urlIn,{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal});
   if(!res.ok)throw Error('Material unavailable');
@@ -115,10 +122,10 @@ async function material(urlIn,slot,signal){
     c.width=[side.w,W,HEELS,frontCrop.w,256,seam.w*2][slot];c.height=[side.h,W,W,frontCrop.h,256,seam.h*2][slot];
     const ctx=c.getContext('2d',{willReadFrequently:true});
     if(slot===0||slot===3){
-      const area=slot===0?side:frontCrop;
+      const area=slot===0?side:plain?{x:483,y:410,w:368,h:556}:frontCrop;
       const a=img.naturalWidth/1200;
       ctx.drawImage(img,area.x*a,area.y*a,area.w*a,area.h*a,0,0,c.width,c.height);
-      if(slot===3){
+      if(slot===3&&!plain){
         const {x,y,w,h,u,v}=liningPatch;
         ctx.drawImage(img,x*a,y*a,w*a,h*a,u,v,w,h);
       }
@@ -128,22 +135,27 @@ async function material(urlIn,slot,signal){
       ctx.drawImage(img,seam.x*a,seam.y*a,seam.w*a,seam.h*a,0,0,c.width,c.height);
     }else if(slot===4){
       const a=img.naturalWidth/1200;
-      ctx.drawImage(img,818*a,886*a,256*a,256*a,0,0,256,256);
+      ctx.drawImage(img,(plain?876:818)*a,(plain?211:886)*a,256*a,256*a,0,0,256,256);
     }else if(slot===2){
-      const a=img.naturalWidth/760;
-      ctx.drawImage(img,crop.x*a,crop.y*a,crop.w*a,crop.h*a,0,0,HEELS,W);
+      const a=img.naturalWidth/(plain?1200:760);
+      const area=plain?{x:550,y:360,w:330,h:660}:crop;
+      ctx.drawImage(img,area.x*a,area.y*a,area.w*a,area.h*a,0,0,HEELS,W);
     }else ctx.drawImage(img,0,0,W,W);
     const data=ctx.getImageData(0,0,c.width,c.height).data;
     return slot===4?data:removeMatte(data,c.width);
   }finally{URL.revokeObjectURL(url);c.width=0;img.removeAttribute('src');}
 }
 export async function loadIron(baseline=false,previous=false){
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=14',import.meta.url));
+  return loadFitted('iron',baseline,previous);
+}
+export async function loadFitted(id,baseline=false,previous=false){
+  if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=15',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
-  const model=decodeIron(await res.arrayBuffer(),baseline);
+  const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/iron-light.bin?v=14',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=15',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.
@@ -151,8 +163,9 @@ export async function loadIron(baseline=false,previous=false){
   return model;
 }
 export async function finishIron(model,update,signal,heelFirst=false,slots=null,soleFirst=false){
-  const views=[[0,gallery[0]],[3,gallery[6]],[2,rearView],[1,gallery[4]]];
-  if(model.finish)views.push([4,gallery[7]]);
+  const {gallery,front,rear,grain}=model.spec??fits.iron;
+  const views=[[0,gallery[0]],[3,front],[2,rear],[1,gallery[4]]];
+  if(model.finish)views.push([4,grain]);
   if(soleFirst)views.unshift(...views.splice(3,1));
   if(heelFirst)views.unshift(...views.splice(2,1));
   for(const [slot,urlIn] of views){
@@ -162,7 +175,7 @@ export async function finishIron(model,update,signal,heelFirst=false,slots=null,
     try{
       if(slot===1&&soleFirst&&await soleDetail(model,signal)){update();continue;}
       if(signal.aborted)return;
-      const rgba=await material(urlIn,slot,signal);
+      const rgba=await material(urlIn,slot,signal,model.plain);
       if(signal.aborted)return;
       if(slot===4){
         if(rgba){model.finish.grain=grainFromPhoto(rgba);model.finish.photoGrain=true;}
@@ -177,7 +190,7 @@ export async function seamDetail(model,signal){
   const finish=model.finish;
   if(!finish||!model.textures[0]||finish.seams||signal.aborted)return false;
   try{
-    const rgba=await material(gallery[0].replace('1200x1200','2400x2400'),5,signal);
+    const rgba=await material((model.spec??fits.iron).gallery[0].replace('1200x1200','2400x2400'),5,signal);
     if(!rgba||signal.aborted||model.finish!==finish)return false;
     finish.seams=rgba;
     return true;
@@ -189,7 +202,7 @@ export async function soleDetail(model,signal){
   const old=model.textures[1];
   if(signal.aborted||old?.scale>=2)return false;
   try{
-    const map=await loadOutsole(gallery[4],signal,true);
+    const map=await loadOutsole((model.spec??fits.iron).gallery[4],signal,true);
     if(signal.aborted||map.scale<2||old!==model.textures[1])return false;
     model.textures[1]=map;
     return true;
@@ -371,7 +384,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
     const kind=v[p+9],trim=kind>1;
     const cover=finish&&v[p]<.39&&v[p]>-.235&&v[p+1]<.155;
     const hide=fine&&finish&&kind>=0&&!trim&&v[p+1]<.334&&v[p+1]>-.54;
-    const cap=finish&&kind>0&&!trim&&v[p]<-.318&&v[p]>-.506&&v[p+1]<.36;
+    const cap=finish&&!model.plain&&kind>0&&!trim&&v[p]<-.318&&v[p]>-.506&&v[p+1]<.36;
     const au=finish?.uv;
     const sole=v[p+9]<0,tex=textures[sole?1:0],stride=sole?W:side.w;
     // With the actual outsole present, its stitches supersede the
@@ -411,7 +424,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
           for(let ch=0;ch<3;ch++)out[4*pix+ch]*=ambient;
           if(blend){
             const sx=642-550*(q*v[p]+s*v[b]+t*v[c]),sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
-            const bend=775+.0024*(sx-685)**2;
+            const bend=model.plain?836+.001*(sx-735)**2:775+.0024*(sx-685)**2;
             const edge=Math.max(taper(.82,.952,f),taper(bend-7,bend+2,sy));
             out[4*pix]+=edge*(red-out[4*pix]);
             out[4*pix+1]+=edge*(green-out[4*pix+1]);
@@ -448,7 +461,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const across=py<165&&Math.abs(lateral+17)<70&&(px<151||px>250);
           const m=((across?3.7*lateral:px*3.4+2.7*lateral)|0)&255;
           const n=((across?py*3.6:py*3.5-lateral*1.6)|0)&255;
-          texture=finish.grain[n*256+m]*(cover?.66:.38);
+          texture=finish.grain[n*256+m]*(model.plain?.39:cover?.66:.38);
         }
         const coverage=!mix||sole?1:(((1-du)*source[j+3]+du*source[j+7])*(1-dv)+
           ((1-du)*source[j+4*line+3]+du*source[j+4*line+7])*dv)/255;

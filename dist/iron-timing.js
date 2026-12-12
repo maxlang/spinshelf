@@ -1,4 +1,4 @@
-import {decodeIron} from './iron.js?v=14';
+import {decodeIron} from './iron.js?v=15';
 
 export function timingPanel(host,signal,replace){
   const button=host.querySelector('button'),summary=host.querySelector('output');
@@ -14,7 +14,7 @@ export function timingPanel(host,signal,replace){
     if(worker){finish('Stopped.');return;}
     const start=performance.now();
     button.textContent='Cancel';summary.textContent='Starting…';
-    try{worker=new Worker(new URL('iron-bench.js?v=14',import.meta.url),{type:'module'});}
+    try{worker=new Worker(new URL('iron-bench.js?v=15',import.meta.url),{type:'module'});}
     catch{finish('This browser could not start the measurement.');return;}
     worker.onerror=e=>{e.preventDefault();finish('Could not load the benchmark. The displayed boot is still available.');};
     const timeout=()=>{clearTimeout(timer);timer=setTimeout(()=>finish('A reference timed out. Check the connection and retry.'),20000);};
