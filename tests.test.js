@@ -506,3 +506,87 @@ test('color-coded toe, heel and quarter stay mapped to the same physical faces a
     assert.ok(x.every((v,i)=>Math.abs(v-y[i])<5));
   }
 });
+
+import {compactAisle,bufferSize,camera as walkCamera,walls,nearFaces,cellBox,createCanvasAisle} from './dist/aisle-canvas.js';
+
+test('phones, embedded iOS browsers and iPads in desktop mode bypass the CSS scene',()=>{
+  const mac={userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/605.1.15',maxTouchPoints:0};
+  assert.equal(compactAisle({...mac,maxTouchPoints:5},1366),true);
+  assert.equal(compactAisle({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS)'},926),true);
+  assert.equal(compactAisle(mac,393),true);
+  assert.equal(compactAisle(mac,1536),false);
+  assert.equal(compactAisle(mac,1536,true),true);
+});
+test('mobile viewport bitmap is bounded even on a high-density tablet',()=>{
+  for(const [w,h] of [[320,310],[393,546],[932,185],[2048,2732],[3840,2160]]){
+    for(const dpr of [1,2,3,4]){
+      const [x,y]=bufferSize(w,h,dpr);
+      assert.ok(x*y<=640000&&x<=1280&&y<=1280&&x>0&&y>0);
+      assert.ok(Math.abs(x/w-y/h)<.01);
+    }
+  }
+});
+test('mobile wall projections cover the screen once at all headings with bounded detail',()=>{
+  for(const [w,h] of [[393,524],[880,184],[880,723]])for(const n of [1,4,32]){
+    for(const pos of [-.60*BAY,0,(n-1)*BAY*.5,(n-1)*BAY]){
+      for(let i=0;i<48;i++){
+        const cam=walkCamera(w,h,pos,i*Math.PI/24,[.65,1,1.32][i%3]);
+        const spans=walls(cam,n).sort((a,b)=>a.left-b.left);
+        assert.ok(nearFaces(spans).length<=4);
+        let prev=0;
+        for(const s of spans){
+          assert.equal(s.left,prev);
+          assert.ok(s.width>0&&s.start>0&&s.end>0);
+          assert.ok(s.sample(0)<s.sample(.5)&&s.sample(.5)<s.sample(1));
+          for(const t of [.1,.5,.9])assert.ok(Math.abs(s.x(s.sample(t))-s.left-t*s.width)<=.501);
+          prev=s.right;
+        }
+        assert.equal(prev,w);
+      }
+    }
+  }
+});
+test('all 1,000 mobile slots have a visible pick target when facing the correct bay',()=>{
+  for(let i=0;i<1000;i++){
+    const at=slotOf(i,1000),cam=walkCamera(393,518,at.bay*BAY,at.side*Math.PI/2,1);
+    const f=nearFaces(walls(cam,32)).find(s=>s.bay===at.bay&&s.side===at.side);
+    const b=cellBox(f,at.row,at.col,cam.w,cam.h);
+    assert.ok(b.width>=70&&b.height>=70);
+    assert.ok(b.x>=0&&b.x+b.width<=cam.w&&b.y>=0&&b.y+b.height<=cam.h);
+    assert.ok(Math.abs(f.x((141+212*at.col)/BAY)-(b.x+b.width/2))<1);
+  }
+});
+test('mobile walk reuses its canvas pool, skips image encodes and releases buffers on exit',t=>{
+  const elements=new Set(),buffers=[];
+  const noop=()=>{};
+  const world={classList:{add:noop},append:x=>elements.add(x),parentElement:{addEventListener:noop}};
+  function createElement(tag){
+    const e={style:{},setAttribute:noop,remove:()=>elements.delete(e)};
+    if(tag==='canvas'){
+      buffers.push(e);
+      const ctx={canvas:e,scale:noop,fillRect:noop,fillText:noop,beginPath:noop,moveTo:noop,lineTo:noop,
+        closePath:noop,ellipse:noop,arc:noop,fill:noop,drawImage:noop,createLinearGradient:()=>({addColorStop:noop})};
+      e.getContext=()=>ctx;
+    }
+    return e;
+  }
+  const restore=['document','devicePixelRatio'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
+  t.after(()=>{for(const [k,v] of restore)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k];});
+  globalThis.document={createElement};globalThis.devicePixelRatio=3;
+  const scene=createCanvasAisle(world,{
+    mini:()=>({width:250,height:179}),caption:()=>'',metric:()=>'54%',badge:()=>null,
+    photo:()=>assert.fail('Should use the profile canvas directly'),visible:a=>assert.ok(a.length<=64)
+  },noop,noop);
+  for(const count of [100,1000,12,1000]){
+    scene.reset(displaySequence([{items:boots,title:'All'}],count));
+    for(let i=0;i<bayCount(count);i++)for(const yaw of [0,Math.PI*.5,-Math.PI*.5,.55,.94,Math.PI]){
+      scene.draw(393,508,i*BAY,yaw,1,false);
+      assert.ok(elements.size<=65);
+      assert.ok(buffers.length<=7);
+      assert.ok(buffers.reduce((n,c)=>n+c.width*c.height*4,0)<9*1024*1024);
+    }
+  }
+  scene.close();
+  assert.equal(elements.size,0);
+  assert.ok(buffers.every(c=>c.width===0));
+});

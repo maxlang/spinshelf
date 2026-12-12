@@ -1,12 +1,15 @@
-import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js';
-import {createAisle,displaySequence} from './aisle.js';
+import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=6';
+import {createAisle,displaySequence} from './aisle.js?v=6';
+import {compactAisle} from './aisle-canvas.js';
 import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=6';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
+const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
+document.body.classList.toggle('compactBoots',compact);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const symbols={
   Aisle:'<path d="M3 2l6 4v12l-6 4zM21 2l-6 4v12l6 4zM3 9l6 1m6 0 6-1M3 15l6-1m6 0 6 1"/>',
@@ -61,7 +64,7 @@ try{collection=readLists(localStorage.getItem(storage));}catch{}
 const savedList=id=>collection.lists.find(l=>l.id===collection.saved[id]);
 const shown=()=>sorted(state,collection);
 let views,profiles,heels,models=new Map(),builder=null,building,waiting=[],working=false;
-const sprites=[],canvases=new Map(),activeModels=new Map();
+const sprites=[],canvases=new Map();
 const orientation=[0,.69,Math.PI/2,-Math.PI/2];
 function saveState(){
   try{localStorage.setItem(storage,JSON.stringify(readLists(JSON.stringify(collection))));}
@@ -161,10 +164,33 @@ function editList(existing=null,id=null){
   };
   d.showModal();$('listName').focus();
 }
-// Only the active boot builds synchronously in the worker queue. Keep three
-// meshes warm and one small pre-rendered canvas per display angle.
+// Opening the aisle needs profiles only. Keep the two other decoders and
+// the meshing worker out of startup, even on a direct #aisle navigation.
+let loadingViews=false;
+async function loadAngles(){
+  if(loadingViews)return;
+  loadingViews=true;
+  try{
+    const front=await decodeSheet('front');
+    heels=await decodeSheet('heel');
+    views=front;
+    try{
+      builder=new Worker(new URL('boot-worker.js',import.meta.url),{type:'module'});
+      builder.onmessage=e=>haveModel(e.data.tile,e.data.model);
+      builder.onerror=e=>{
+        e.preventDefault();builder?.terminate();builder=null;working=false;
+        if(building!=null)waiting.unshift(building);
+        building=null;pump();
+      };
+    }catch{}
+    pump();
+  }catch{
+    waiting=[];note('The extra angles could not load. Tap the boot to retry.');
+  }finally{loadingViews=false;}
+}
 function pump(){
-  if(working||!views||!waiting.length)return;
+  if(working||!waiting.length)return;
+  if(!views){loadAngles();return;}
   const tile=waiting.shift();
   if(models.has(tile)){haveModel(tile,models.get(tile));return;}
   working=true;building=tile;
@@ -184,13 +210,13 @@ function requestModel(tile,priority=false){
 function haveModel(tile,model){
   working=false;building=null;
   if(model){
-    models.set(tile,model);
-    if(models.size>3){
+    if(!compact||!focusBoot||focusBoot.tile===tile)models.set(tile,model);
+    if(models.size>(compact?1:3)){
       const old=[...models.keys()].find(n=>n!==focusBoot?.tile&&n!==tile);
-      models.delete(old);
+      if(old!==undefined)models.delete(old);
     }
     const item=tiles.get(records[tile].id);
-    if(item&&camera&&item.el.hidden===false)renderTile(item,model);
+    if(!walking&&item&&camera&&item.el.hidden===false)renderTile(item,model);
     if(focusBoot?.tile===tile)startViewer(focusBoot,model);
   }else if(focusBoot?.tile===tile)note('Only the side illustration is available.');
   pump();
@@ -213,6 +239,11 @@ function renderTile(item,model){
     let a=pixels.length-1;
     while(a>=0&&pixels[a]<70)a-=4;
     c.inset=a>0?Math.floor((pixels.length-1-a)/(4*c.width))/c.width:0;
+    if(compact&&canvases.size>=12){
+      const old=canvases.keys().next().value;
+      canvases.get(old).width=0;canvases.delete(old);
+    }
+    c.getContext('2d').lastFrame=null;
     canvases.set(key,c);
   }
   if(c){paintCamera(item,c);item.angle=camera;}
@@ -296,6 +327,10 @@ function layout(animate=true){
   if(!ready||drag)return;
   const list=shown(),shelves=grouped(list,state.group,collection);
   if(walking){updateWalk();return;}
+  if(!tiles.size){
+    setUpWood();
+    for(const r of records)createCard(r);
+  }
   const old={},scroll=rack.scrollTop,offsets=new Map();
   for(const band of rack.querySelectorAll('.lane'))offsets.set(band.dataset.drop,band.scrollLeft);
   const active=document.activeElement?.dataset?.boot;
@@ -313,6 +348,7 @@ function layout(animate=true){
     it.el.hidden=true;
     if(it.el.parentNode!==$('pairs'))$('pairs').append(it.el);
   }
+  for(const canvas of $('rackRows').querySelectorAll('canvas'))canvas.width=0;
   $('rackRows').replaceChildren();
   $('empty').hidden=list.length>0;
   const bands=[];
@@ -522,7 +558,7 @@ $('aisleForm').onsubmit=async e=>{
     importQueue=thumbnailQueue((r,url)=>{
       aisle.load(r,url);
       if(inspected===r)inspectImported(r);
-    });
+    },compact);
     toggleImport(true);resetWalk=true;
     $('loadAisle').close();updateWalk();
   }catch(err){error.textContent=err instanceof SyntaxError?'That JSON could not be read. Check the format.':err.message;}
@@ -540,13 +576,33 @@ function updateWalk(){
   aisle.show(slots,resetWalk);
   resetWalk=false;
 }
-function initWalk(){
+let woodReady=false;
+function setUpWood(){
+  if(woodReady)return;
+  studio();
+  document.querySelector('.shopGrain').style.backgroundImage=document.querySelector('.wallTexture').style.backgroundImage;
+  woodReady=true;
+}
+function desktopArt(){
+  if(compact||urls.length)return;
+  setUpWood();
   const world=$('world');
   for(const [id,name] of [['wood','oak'],['edge','grain']])
     world.style.setProperty('--'+name,'url("'+$(id).toDataURL('image/jpeg',.86)+'")');
   world.style.setProperty('--grit',document.querySelector('.wallTexture').style.backgroundImage);
   for(const c of sprites)urls.push(c.toDataURL('image/png'));
+}
+function initWalk(){
+  walkSize=Number($('aisleCount').value);
   aisle=createAisle({
+    compact,
+    unavailable:err=>{
+      if(!walking)return;
+      if(err)console.warn('Aisle rendering failed',err);
+      aisle.hide();
+      location.replace('#boots');
+      note('Couldn’t draw the aisle. Showing the boot shelves.');
+    },
     mini:r=>sprites[r.tile],
     photo:r=>r.temporary?importQueue.photo(r):urls[r.tile],
     visible:set=>importQueue?.constrain(set),
@@ -554,7 +610,7 @@ function initWalk(){
     metric:r=>r.temporary?'':metrics[state.metric].show(r),
     caption:r=>r.temporary?'Imported photo':r.brand+' · '+metrics[state.metric].show(r)+' '+metrics[state.metric].name,
     select:r=>r.temporary?inspectImported(r):detail(r),
-    hold:(r,pick,e)=>{startDrag(r.temporary?{el:pick.canvas,r}:tiles.get(r.id),e,pick);return true;}
+    hold:(r,pick,e)=>{startDrag(tiles.get(r.id)||{el:pick.canvas,r},e,pick);return true;}
   });
   const route=()=>{
     const active=location.hash==='#aisle';
@@ -571,14 +627,22 @@ function initWalk(){
     document.title=(active?'Boot aisle':'Leather boots')+' — Spinshelf';
     (active?shelfLink:navLink).removeAttribute('aria-current');
     (active?navLink:shelfLink).setAttribute('aria-current','page');
-    if(active)updateWalk();else{aisle.hide();layout(false);rack.scrollTop=lastShelfTop;}
+    if(active){
+      waiting=[];desktopArt();
+      if(ready)updateWalk();
+    }else{aisle.hide();layout(false);rack.scrollTop=lastShelfTop;}
     zoomControl();
   };
   window.addEventListener('hashchange',route);
-  $('aisleCount').onchange=e=>{
-    walkSize=Number(e.target.value);
-    resetWalk=true;walkLarge=false;zoomControl();updateWalk();
-  };
+  function syncSize(){
+    const next=Number($('aisleCount').value);
+    if(next===walkSize||temporary)return;
+    walkSize=next;resetWalk=true;walkLarge=false;zoomControl();
+    if(walking)updateWalk();
+  }
+  $('aisleCount').onchange=syncSize;
+  window.addEventListener('pageshow',()=>requestAnimationFrame(syncSize));
+  requestAnimationFrame(syncSize);
   $('clearWalk').onclick=()=>{if(temporary){keepFilter='';trayButtons();updateWalk();return;}state=defaults();repaint();};
   route();
 }
@@ -745,6 +809,11 @@ let viewer=null,detailOrder=[];
 function stopViewer(){
   if(!viewer)return;
   cancelAnimationFrame(viewer.raf);viewer=null;
+  const canvas=$('modelCanvas');
+  if(canvas){
+    const ctx=canvas.getContext('2d');if(ctx)ctx.lastFrame=null;
+    canvas.width=0;
+  }
 }
 function startViewer(r,model){
   if(viewer?.r===r||!$('details').open)return;
@@ -756,8 +825,8 @@ function startViewer(r,model){
   const floor=H*.874-size*.515;
   const b=body('boot',W/2,floor);
   const v=viewer={r,raf:0};
-  const dimensions=clamp(Math.min(devicePixelRatio,2),1.32,2);
   const cw=s*1.19,ch=size*1.34;
+  const dimensions=compact?Math.min(1.55,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
   canvas.width=Math.round(cw*dimensions);canvas.height=Math.round(ch*dimensions);
   canvas.style.width=cw+'px';canvas.style.height=ch+'px';
   const shadow=$('modelShadow');shadow.style.width=s*.95+'px';
@@ -973,15 +1042,9 @@ new ResizeObserver(()=>{
   });
 }).observe(rack);
 async function setup(){
-  studio();
-  document.querySelector('.shopGrain').style.backgroundImage=document.querySelector('.wallTexture').style.backgroundImage;
-  [profiles,views,heels]=await Promise.all(['profile','front','heel'].map(decodeSheet));
-  for(const r of records){sprites.push(preview(profiles[r.tile]));createCard(r);}
-  try{
-    builder=new Worker(new URL('boot-worker.js',import.meta.url),{type:'module'});
-    builder.onmessage=e=>haveModel(e.data.tile,e.data.model);
-    builder.onerror=()=>{builder.terminate();builder=null;working=false;waiting.unshift(building);pump();};
-  }catch{}
-  ready=true;$('bootLoad').hidden=true;repaint();initWalk();
+  profiles=await decodeSheet('profile');
+  for(const r of records)sprites.push(preview(profiles[r.tile]));
+  initWalk();
+  ready=true;$('bootLoad').hidden=true;repaint();
 }
 setup().catch(()=>{$('bootLoad').textContent='The boots did not load. Refresh the shelf to try again.';});

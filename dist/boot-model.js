@@ -23,6 +23,8 @@ export async function decodeSheet(name){
     const p=bootPhoto(ctx.getImageData(0,0,w,h).data,w,h);
     photos.push(p);
   }
+  c.width=0;
+  img.removeAttribute('src');
   return photos;
 }
 export function preview(p){

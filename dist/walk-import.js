@@ -1,6 +1,6 @@
 import {readCatalog,fetchPhoto,BYTE_LIMIT} from './catalog.js';
 import {decode} from './images.js';
-import {bootPhoto,preview} from './boot-model.js';
+import {bootPhoto,preview} from './boot-model.js?v=6';
 
 export function aisleRecords(data){
   return readCatalog(data,1000,true).map((entry,k)=>({
@@ -17,11 +17,12 @@ export async function aisleFiles(files){
   if(!images.length)throw Error('Choose product photos or one UCP JSON file.');
   return images.slice(0,1000).map((file,k)=>({id:'temp-'+k,name:file.name.replace(/\.[^.]+$/,'').replaceAll('_',' '),temporary:true,file}));
 }
-export function thumbnailQueue(done){
+export function thumbnailQueue(done,compact=false){
+  const parallel=compact?1:3,limit=compact?72:260;
   const cache=new Map(),tasks=new Map(),jobs=new Map();
   let open=true;
   function pump(){
-    if(!open||jobs.size>=3||!tasks.size)return;
+    if(!open||jobs.size>=parallel||!tasks.size)return;
     const [r]=tasks.keys();tasks.delete(r);
     const ctl=new AbortController();jobs.set(r,ctl);
     const abort=setTimeout(()=>ctl.abort(),12000);
@@ -37,12 +38,13 @@ export function thumbnailQueue(done){
       canvas.width=1;canvas.height=1;
       let thumb=small;
       try{thumb=preview(bootPhoto(ctx.getImageData(0,0,small.width,small.height).data,small.width,small.height));}catch{}
-      return thumb.toDataURL('image/webp',.88);
+      try{return thumb.toDataURL('image/webp',.88);}
+      finally{thumb.width=0;small.width=0;}
     })().catch(()=>null).then(url=>{
       clearTimeout(abort);jobs.delete(r);
       if(!open)return;
       cache.set(r,url||null);
-      if(cache.size>260)cache.delete(cache.keys().next().value);
+      if(cache.size>limit)cache.delete(cache.keys().next().value);
       done(r,url);pump();
     });
     pump();

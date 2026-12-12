@@ -171,3 +171,18 @@
 .ground{background:linear-gradient(90deg,#37230d77,#93644055 6%,transparent 30%,transparent 70%,#93644055 94%,#37230d77),radial-gradient(ellipse at 50% 50%,#fdf9e68f,transparent 70%),repeating-linear-gradient(0deg,#b9ad9e 0 2px,transparent 2px 230px),repeating-linear-gradient(90deg,#c0b6a9 0 2px,transparent 2px 273.67px),#d9d2c6;background-blend-mode:normal}
 .ground:before,.ground:after{width:3px}
 .labelPlane .priceRail{pointer-events:auto;cursor:grab;touch-action:none}
+
+/* On phones the only visible rendering surface is a bounded canvas.
+   Keep hit targets flat, unfiltered and out of the layer tree. */
+#world.flatWorld{inset:0;width:auto;height:auto;will-change:auto;transform-style:flat}
+.flatWorld .walkScene{inset:0;width:100%;height:100%;display:block;touch-action:none}
+.flatWorld .walkHit{background:transparent;touch-action:none;cursor:grab;transition:none;transform:none!important}
+.flatWorld .walkHit.lifted{background:#fff7dc99;border-radius:9px}
+.flatWorld .walkHit:focus-visible{outline:3px solid #ff6227;outline-offset:-2px}
+.compactBoots dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:#17232f80}
+.compactBoots .bootArt canvas,.compactBoots #modelPort.held canvas,.compactBoots #floatBoot{filter:none}
+
+@media(max-width:375px){
+ .walking #aisleCount{flex:none;font-size:.81rem;padding-left:8px}
+ .walking #demoStatus{max-width:42%;font-size:.77rem}
+}

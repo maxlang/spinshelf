@@ -1,29 +1,6 @@
-// Coordinates in the store are independent of viewport size. +z travels
-// down the aisle, x crosses it. One rack is 4 columns by 4 levels.
-export const BAY=920, WIDTH=1640, HEIGHT=1040, SLOTS=32;
-export const bound=(x,a,b)=>Math.max(a,Math.min(b,x));
-export const bayCount=n=>Math.max(1,Math.ceil(n/SLOTS));
-export function windowBays(n,position,heading){
-  const center=Math.round(position/BAY),dir=Math.cos(heading);
-  const from=Math.max(0,center-(dir>.75?1:2)),end=Math.min(bayCount(n)-1,center+(dir<-.75?1:2));
-  return Array.from({length:Math.max(0,end-from+1)},(_,k)=>k+from);
-}
-// Across the two sides of a bay, fill pairs of corresponding rows.
-// Short final bays use the middle levels first.
-export function slotOf(index,n){
-  const bay=Math.floor(index/SLOTS),local=index%SLOTS;
-  const count=Math.min(SLOTS,n-bay*SLOTS);
-  const side=local%8<4?-1:1;
-  const row=Math.floor(local/8)+Math.floor((4-Math.ceil(count/8))/2);
-  return {bay,side,row,col:local%4};
-}
-export function displaySequence(groups,limit=0){
-  const rows=groups.flatMap(g=>g.items.map(r=>({r,family:g.title})));
-  if(!rows.length||!limit)return rows;
-  // Keep each source's order. Cycle alternate rows through the bays so
-  // adjacent levels have different models. No generated sale data.
-  return Array.from({length:limit},(_,i)=>rows[i%rows.length]);
-}
+import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js';
+import {createCanvasAisle} from './aisle-canvas.js';
+export * from './aisle-plan.js';
 const make=(tag,cls,text)=>{
   const x=document.createElement(tag);x.className=cls;
   if(text!=null)x.textContent=text;
@@ -31,12 +8,16 @@ const make=(tag,cls,text)=>{
 };
 const el=id=>document.getElementById(id),deg=Math.PI/180;
 const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-export function createAisle({photo,select,hold,badge,metric,caption,visible,mini}){
+export function createAisle(options){
+  const {photo,select,hold,badge,metric,caption,visible,mini}=options;
   const view=el('hall'),world=el('world'),rail=el('distance'),heading=el('bayName');
   const panels=new Map(),ids=new Map();
   let slots=[],pos=-.60*BAY,goal=pos,yaw=0,angle=0,zoom=1,frame=0,last=0,active=false;
   let swipe=null,buttons=null,repeat=0;
   const getMax=()=>Math.max(0,bayCount(slots.length)-1);
+  const light=options.compact?createCanvasAisle(world,options,schedule,(i,side)=>{
+    move(i*BAY);turn(side*Math.PI/2);
+  }):null;
   const plane=(cls,x,y,z,ry=0,rx=0)=>{
     const o=make('div',cls);
     o.style.transform='translate3d('+x+'px,'+y+'px,'+(-z)+'px) rotateY('+ry+'deg) rotateX('+rx+'deg)';
@@ -44,6 +25,11 @@ export function createAisle({photo,select,hold,badge,metric,caption,visible,mini
   };
   function surface(){
     const w=view.clientWidth,h=view.clientHeight;
+    if(light){
+      try{light.draw(w,h,pos,yaw,zoom,goal!==pos||angle!==yaw);}
+      catch(err){options.unavailable(err);}
+      return;
+    }
     const side=Math.sin(yaw)**4;
     const distance=(Math.min(w*.89,h*.98)*(1-side)+Math.min(w*.688,h*.68)*side)*zoom;
     // Set the camera's focal length in CSS pixels, then translate the eye
@@ -161,6 +147,7 @@ export function createAisle({photo,select,hold,badge,metric,caption,visible,mini
     panels.set(i,list);
   }
   function refresh(){
+    if(light)return light.refresh();
     for(const {r,pin,b} of ids.values()){
       const saved=badge(r);
       pin.hidden=!saved;
@@ -210,7 +197,7 @@ export function createAisle({photo,select,hold,badge,metric,caption,visible,mini
     pos+=(goal-pos)*rate;yaw+=(angle-yaw)*rate;
     if(Math.abs(pos-goal)<.32)pos=goal;
     if(Math.abs(yaw-angle)<.001)yaw=angle;
-    surface();prune();front();
+    surface();if(!light)prune();front();
     if(goal!==pos||angle!==yaw)schedule();else last=0;
   }
   function schedule(){if(active&&!frame)frame=requestAnimationFrame(draw);}
@@ -240,6 +227,10 @@ export function createAisle({photo,select,hold,badge,metric,caption,visible,mini
   }
   function resetPanels(){
     lastState='';panels.clear();ids.clear();world.replaceChildren();
+    if(light){
+      try{light.reset(slots);}catch(err){options.unavailable(err);}
+      return;
+    }
     const n=bayCount(slots.length);
     backdrop(n);
     // Recess the two end walls. Extend the ceiling and parquet to meet them.
@@ -308,10 +299,14 @@ export function createAisle({photo,select,hold,badge,metric,caption,visible,mini
       rail.max=String(getMax()+1);rail.disabled=getMax()===0;
       resetPanels();schedule();
     },
-    hide(){stop();active=false;panels.clear();ids.clear();world.replaceChildren();},
+    hide(){
+      stop();active=false;cancelAnimationFrame(frame);frame=0;last=0;
+      light?.close();panels.clear();farSet.clear();ids.clear();slots=[];world.replaceChildren();
+    },
     refresh,pan,
     setZoom(v){zoom=v;schedule();},
     load(r,url){
+      if(light)return light.load(r,url);
       for(const {r:item,img} of ids.values())if(item===r){
         if(url)img.src=url;
         img.classList.remove('waiting');img.classList.toggle('failed',!url);
