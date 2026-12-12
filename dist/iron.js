@@ -1,10 +1,11 @@
+import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
 // The prototype's one pre-fitted model. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
 import {loadOutsole,soleLevel} from './outsole.js';
 import {studioLight,removeMatte} from './studio-light.js';
 import {FACING} from './iron-trim.js';
-import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=13';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=14';
 import {gallery,rearView} from './iron-sources.js?v=8';
 import {heelAt,taper} from './iron-heel.js';
 const W=640,HEELS=W/2;
@@ -25,6 +26,16 @@ export function decodeIron(buffer,baseline=false){
     for(let k=0;k<3;k++){
       v[a+3+k]=d.getInt8(b+6+k)/127*(k===0?-1:1);
       v[a+6+k]=d.getUint8(b+9+k);
+    }
+    const innerRow=d.getUint8(b+13)-LINING+3;
+    if(d.getInt8(b+12)===-128&&innerRow>=3&&innerRow<=7){
+      // Rear interior and exterior are separate surfaces. The interior
+      // samples a dedicated region of the existing front texture.
+      frontUV[3*j]=d.getUint8(b+11)/255;
+      frontUV[3*j+1]=liningPatch.u+d.getUint8(b+9);
+      frontUV[3*j+2]=liningPatch.v+d.getUint8(b+10);
+      v.set(liningColors[innerRow],a+6);
+      continue;
     }
     if(d.getInt8(b+12)===-128){
       trimmed=true;
@@ -107,6 +118,10 @@ async function material(urlIn,slot,signal){
       const area=slot===0?side:frontCrop;
       const a=img.naturalWidth/1200;
       ctx.drawImage(img,area.x*a,area.y*a,area.w*a,area.h*a,0,0,c.width,c.height);
+      if(slot===3){
+        const {x,y,w,h,u,v}=liningPatch;
+        ctx.drawImage(img,x*a,y*a,w*a,h*a,u,v,w,h);
+      }
     }else if(slot===5){
       if(img.naturalWidth<2400)return null;
       const a=img.naturalWidth/1200;
@@ -123,12 +138,12 @@ async function material(urlIn,slot,signal){
   }finally{URL.revokeObjectURL(url);c.width=0;img.removeAttribute('src');}
 }
 export async function loadIron(baseline=false,previous=false){
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=13',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=14',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/iron-light.bin?v=13',import.meta.url));
+      const r=await fetch(new URL('assets/iron-light.bin?v=14',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.
@@ -370,7 +385,8 @@ function shade(model,w,start,end,out,fine,groups,strip){
     }
     const hi=fine&&!sole&&tex&&finish?.seams;
     const rp=p/4,rb=b/4,rc=c/4;
-    const front=v[p]<.36,auxWidth=front?frontCrop.w:HEELS,uv=front?model.frontUV:rear;
+    const front=v[p]<.36||model.frontUV[rp]||model.frontUV[rb]||model.frontUV[rc];
+    const auxWidth=front?frontCrop.w:HEELS,uv=front?model.frontUV:rear;
     const detail=(uv[rp]||uv[rb]||uv[rc])?(front?textures[3]:textures[2]):null;
     for(let y=top;y<=bottom;y++){
       let s=(l+.5-ax)*dx+(y+.5-ay)*dy,t=(l+.5-ax)*ex+(y+.5-ay)*ey;
@@ -427,7 +443,11 @@ function shade(model,w,start,end,out,fine,groups,strip){
         if(hide){
           const lateral=550*(q*v[p+2]+s*v[b+2]+t*v[c+2]);
           const px=474-550*(q*v[p]+s*v[b]+t*v[c]),py=311+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
-          const m=((px*3.4+2.7*lateral)|0)&255,n=((py*3.5-lateral*1.6)|0)&255;
+          // Near the opening, the side and depth gradients can cancel.
+          // Use the width of the tongue and the inside of the heel.
+          const across=py<165&&Math.abs(lateral+17)<70&&(px<151||px>250);
+          const m=((across?3.7*lateral:px*3.4+2.7*lateral)|0)&255;
+          const n=((across?py*3.6:py*3.5-lateral*1.6)|0)&255;
           texture=finish.grain[n*256+m]*(cover?.66:.38);
         }
         const coverage=!mix||sole?1:(((1-du)*source[j+3]+du*source[j+7])*(1-dv)+

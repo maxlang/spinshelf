@@ -1,5 +1,5 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
-import {turntable} from './turntable.js';
+import {turntable} from './turntable.js?v=14';
 import {nearestPhoto,photoLayer} from './iron-snap.js?v=11';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
@@ -9,10 +9,10 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=13';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=14';
 import {aim,closeups} from './iron-views.js';
-import {loadIron,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=13';
-import {openPhotos} from './iron-photos.js?v=13';
+import {loadIron,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=14';
+import {openPhotos} from './iron-photos.js?v=14';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -1292,7 +1292,7 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=13').then(({timingPanel})=>{
+      import('./iron-timing.js?v=14').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;

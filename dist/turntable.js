@@ -105,8 +105,11 @@ void main(){
     vec4 tongue=texture(front,(frontUV.yz+.5)/vec2(368.,556.));
     rgb=paint(rgb,vec4(heel.rgb*255.,heel.a),backUV.x);
     rgb=paint(rgb,vec4(tongue.rgb*255.,tongue.a),frontUV.x);
-    float g=texture(grain,(vec2(474.-550.*xyz.x,311.+550.*xyz.y)*vec2(3.4,3.5)
-             +vec2(2.7,-1.6)*550.*xyz.z)/256.).r*255.-128.;
+    vec2 pos=vec2(474.-550.*xyz.x,311.+550.*xyz.y);
+    float lateral=550.*xyz.z;
+    bool across=pos.y<165.&&abs(lateral+17.)<70.&&(pos.x<151.||pos.x>250.);
+    vec2 gUV=across?vec2(3.7*lateral,pos.y*3.6):pos*vec2(3.4,3.5)+vec2(2.7,-1.6)*lateral;
+    float g=texture(grain,gUV/256.).r*255.-128.;
     g*=smoothstep(-.56,-.51,xyz.y)*(1.-smoothstep(.30,.35,xyz.y));
     rgb=(rgb*diffuse+spec+g*.54)*dark*(1.-.81*cavity);
     vec3 sewn=stitches(rgb,aux.z,aux.w);

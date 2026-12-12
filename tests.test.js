@@ -825,18 +825,21 @@ test('four-sample strips match a full 2x raster, including RGB at partially cove
   assert.equal(m.samples,samples);assert.equal(m.depth,depth);assert.equal(m.edgeRows,rows);
 });
 
-test('the open-boot reference contributes toe and tongue leather, with no stray laces from that view',()=>{
+test('the open-boot reference contributes the toe, tongue and lining without the loose laces',()=>{
   const m=fittedExample(),v=m.mesh.v;
-  let tip=0,tongue=0;
+  let tip=0,tongue=0,liner=0;
   for(let i=0;i<m.frontUV.length;i+=3){
     const w=m.frontUV[i];if(!w)continue;
     const x=642-v[4*i]*550,px=m.frontUV[i+1]+304,py=m.frontUV[i+2]+340;
     assert.ok(px>304&&px<671&&py>340&&py<895);
     assert.equal(m.rear[i],0);
-    if(x>890){assert.ok(py>730);tip++;}
+    if(x<350){
+      assert.ok(px>=496&&px<656&&py>=348&&py<448);
+      liner++;
+    }else if(x>890){assert.ok(py>730);tip++;}
     else{assert.ok(py<482&&x>448&&x<780);tongue++;}
   }
-  assert.ok(tip>100&&tongue>100);
+  assert.ok(tip>100&&tongue>100&&liner>35);
   const w=320,h=226,out=new Uint8ClampedArray(w*h*4);
   const blue=m.textures[3]=new Uint8ClampedArray(368*556*4);
   for(let p=0;p<blue.length;p+=4){blue[p+2]=255;blue[p+3]=255;}
@@ -875,6 +878,7 @@ test('a live fit crops native detail, fetches a grain swatch and releases each d
   await finishIron(m,()=>{},controller.signal);
   assert.deepEqual(seen,[gallery[0],gallery[6],rearView,gallery[4],gallery[7]].map(url=>[url,'no-store','omit','no-referrer']));
   assert.deepEqual(crops.slice(0,2),[[168,392,912,608,0,0,912,608],[304,340,368,556,0,0,368,556]]);
+  assert.deepEqual(crops[2],[220,260,160,100,192,8,160,100]);
   assert.deepEqual(m.textures.map(a=>(a.data||a).length/4),[912*608,373*961,320*640,368*556]);
   assert.equal(m.textures[1].scale,1);
   assert.equal(m.finish.photoGrain,true);
@@ -1288,4 +1292,26 @@ test('fractional collar movement changes coverage even before a whole pixel is c
   }
   assert.ok(sample(5.1)>sample(5.23)+28);
   assert.ok(sample(5.23)>sample(5.4)+36);
+});
+
+
+test('the lip turns down on each facing and leaves the raised tongue clear above the laces',()=>{
+  const {mesh:{v},frontUV}=fittedExample();
+  let top=0,left=0,right=0,face=0;
+  for(let j=0;j<v.length;j+=12){
+    const x=642-550*v[j],y=703+550*v[j+1],z=550*v[j+2]+16;
+    if(x<430)continue;
+    if(v[j+6]===116&&v[j+7]===63&&v[j+8]===43){
+      if(Math.abs(z)<31){
+        assert.ok(y<444&&x>455&&x<490,'a leather band crosses the opening');
+        top++;
+      }else if(Math.abs(z)<47&&y>477){
+        if(z<0)left++;else right++;
+      }
+    }
+    if(Math.abs(z)<26&&y>=436&&y<480&&x>475&&v[j+9]===0&&frontUV[j/4]>.65){
+      assert.ok(x<517);face++;
+    }
+  }
+  assert.ok(top>=7&&left&&right&&face>4);
 });
