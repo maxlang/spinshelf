@@ -12,7 +12,7 @@ Drag a boot into **Maybe**, **Wishlist** or a list you create with **+**. On a l
 
 Hold for 225 ms to see the boot lift and swing, then drag to a shelf or a list in the bottom bar. The hold locks the gesture until release. A quick swipe scrolls a long shelf. In **My lists** each list keeps its own horizontal rail, and moving a boot leaves the others in their existing slots. Swipe along a rail or use **More** to reach pairs offscreen. A deliberate regroup or sort repacks the rails.
 
-Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Select a preset or double-click the model to reset. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
+Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Double-tap to magnify or fit. Select a preset to reset the view. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
 
 ### Inspect the Iron Ranger
 
@@ -25,6 +25,50 @@ Select **Photos** to check the original product details. Swipe or use the arrows
 The viewer loads the 491 kB mesh on demand. It requests profile, tongue and toe, rear and sole directly from the image hosts with caching and credentials disabled. Two crops preserve original pixels from the 1,200-pixel views (912 × 608 and 368 × 556). The sole uses 640 × 640 and the heel uses 320 × 640. The stitching wraps over the toe from a single source. The open boot photo contributes leather only where it agrees with the tied boot. The fitted shape and vertex colors still work if a host blocks a request. The repository contains measurements, a mesh and source URLs. It omits the source photographs.
 
 While the fitted boot turns, a small filter smooths high-contrast edges. When it stops, the viewer takes four separate color and depth samples per pixel and averages them according to coverage. It computes a strip each frame, reuses up to 1.25 MiB of color and depth scratch space and presents the completed image in one step. The final canvas is capped at 640,000 pixels on the compact path and 880,000 on desktop. Those limits exclude the source textures, display buffers and browser overhead. A new turn interrupts refinement. Closing the viewer cancels outstanding work and releases the buffers. The aisle keeps its separate thumbnail budget.
+
+### Zoom and Photo snap
+
+[Try Photo snap on the 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&snap=1&view=laces#aisle). Drag in either direction and let go. The mesh takes the shortest turn to the closest reference direction, then fades to the actual product photo. The badge distinguishes a photo, a mirrored photo and a 3D view. **Photo snap** is optional. Turn it off to inspect an arbitrary angle. Holding before moving lifts the boot at 1×. Starting a new turn, closing or switching boots cancels a pending photo. The model stays usable while an image loads or if a host is unavailable.
+
+Seven live photos cover ten directions. The three mirrored directions are the opposite profile and two opposite quarter views. The downward and upward cameras retain the current roll. The side, two quarters and sole request 2,400-pixel Red Wing renditions with a 1,200-pixel fallback. The rear uses Red Wing London. The [front pair](https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/) and [overhead pair](https://baltzar.com/en-de/products/amber-harness-iron-ranger) supply the other views. Each pair is cropped to a single boot. These shoots differ in lighting, lacing, framing and resolution. The front is especially soft at high zoom. A mirrored frame cannot establish which details are on the far side.
+
+On a phone, turning, pinching or zooming expands the stage. The corner icon restores the details without closing the product. Pinch, double-tap, scroll or press + and − to magnify up to 5×. Drag to pan when magnified. Use the four-arrow control to toggle rotation, or pan with two fingers. Tap the zoom number to fit. The fitted model projects into the visible viewport at every zoom level. The photo layer retains at most one cropped image in memory. The static aisle never loads it.
+
+### Reconstruction comparison
+
+[Compare the four methods](https://maxlang.github.io/spinshelf/dist/reconstruction.html) at 25°, 55° and 90° from the side. **Compare outlines** shows projected coverage versus a held-out camera. Only the comparison page requests the experimental assets. The neural inference jobs ran offline on CPU.
+
+| Method | Front pair mean | Overhead pair mean | Four silhouettes | What stood out |
+| --- | ---: | ---: | ---: | --- |
+| Fitted 8111, nine references | 71.3% | 87.1% | 79.2% | Most useful for interactive inspection, with simplified laces and an estimated interior |
+| TripoSR, one profile | 68.3% | 87.0% | 77.7% | Complete mesh, soft seams and a twisted sole |
+| Depth Anything V2 Small, one profile | 53.0% | 63.9% | 58.4% | The visible surface stretches across the hidden side |
+| SHARP, one profile | 26.3% | 23.8% | 25.0% | Fine near the source, gaps and floating material when viewed end-on |
+
+This is an exploratory test of one SKU. Intersection over union measures outline coverage. The 1.5-point difference between the first two methods is small compared with the effect of picking a different member of a pair. Each method saw the same side profile, and only the fitted boot used eight additional references plus hand calibration. Neither held-out photo contributed to the geometry. Each test applies a 90° camera change from the input. That is a stress test for [SHARP](https://apple.github.io/ml-sharp/), which targets nearby viewpoints. The comparison cannot rank photorealism in general.
+
+The front mask is scaled by height and the overhead mask by length, then centered without stretching, perspective correction or per-method pose optimization. Both members of each pair receive equal weight. The test uses coverage of at least 50% for each render, including the splats. The custom CPU splat renderer projects anisotropic covariances, keeps foreground splats and blends in depth order. Camera intrinsics, depth scaling, the cutout and the renderer can all affect the score. The single-image boot did not receive a clean turntable sequence.
+
+The deployed experiment contains three small files. The bit-packed PNG stores silhouettes. A second PNG stores texture coordinates and coverage for the depth and splat projections, which sample the live profile in the browser. Their preview colors can differ from a full neural render. The WebP shows three novel views of the synthetic TripoSR mesh with predicted vertex colors. The main fitted mesh renders live. No weights, merchant photographs or individual customer uploads are packaged.
+
+#### Reproduce the experiment
+
+Use Python 3.11 or later, Node and a C++ compiler. The offline tools use NumPy, Pillow, OpenCV, SciPy and scikit-image. The three prediction steps can run in separate Python environments. Use the official dependencies of [TripoSR](https://github.com/VAST-AI-Research/TripoSR) and [SHARP](https://github.com/apple/ml-sharp), plus ONNX Runtime for depth. The test used PyTorch 2.7.1 CPU, Transformers 4.46.3 and ONNX Runtime 1.32.0. Install the upstream code or put it on the Python path for its respective step. TripoSR also needs the facebook/dino-vitb16 configuration.
+
+Set WORK to a private temporary directory outside the repository. Supply the 1200 × 1200 first gallery view as 1.webp and the two held-out pairs as shoe2.img (416 × 400) and baltzar2.img (900 × 900). Their URLs are in iron-sources.js and iron-snap.js. Set DEPTH to the [FP32 ONNX checkpoint](https://huggingface.co/onnx-community/depth-anything-v2-small), SHARP to the upstream SHARP checkpoint file and TSR to a [TripoSR model directory](https://huggingface.co/stabilityai/TripoSR) containing config.yaml and model.ckpt. Use one trusted input set at a time.
+
+```sh
+python tools/comparison/prepare.py "$WORK"
+python tools/comparison/depth.py "$WORK" "$DEPTH"
+python tools/comparison/splats.py "$WORK" "$SHARP"
+python tools/comparison/neural_mesh.py "$WORK" "$TSR"
+c++ -O3 -fPIC -shared tools/comparison/raster.cpp -o "$WORK/raster.so"
+node tools/comparison/fitted.mjs "$WORK"
+python tools/comparison/render.py "$WORK" "$WORK/results"
+python tools/comparison/score.py "$WORK" "$WORK/results"
+```
+
+The private work directory holds the contact sheet all.png and intermediate arrays. Discard these after evaluating the run. The three web assets are written separately under results. Dependencies and CPU rounding can affect pixel-level reproduction.
 
 ### Extending the viewer to other products
 
@@ -157,6 +201,8 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
 | wayfinding.js, aisle-plan.js | Lock swipes to one axis and compute shelf and bay positions |
 | iron.js, iron-sources.js, iron-heel.js | Calibrate and render the fitted 8111 |
+| inspection.js, iron-snap.js | Frame the model, zoom, pan and match an available product photo |
+| reconstruction.html, reconstruction.js, tools/comparison/ | Compare fitted and single-image reconstructions |
 | iron-photos.js | Inspect one full-resolution Red Wing photograph at a time |
 | iron-measure.js, iron-build.js, tools/ | Measure reference photos and build the mesh in Node or in a browser |
 | iron-bench.js, iron-timing.js | Time optional worker builds and report results on the device |

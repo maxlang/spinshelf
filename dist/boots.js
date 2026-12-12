@@ -1,3 +1,5 @@
+import {nearestPhoto,photoLayer} from './iron-snap.js?v=10';
+import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
 import {createAisle,displaySequence} from './aisle.js?v=7';
 import {compactAisle} from './aisle-canvas.js?v=7';
@@ -5,8 +7,8 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=9';
-import {loadIron,finishIron,refineIron} from './iron.js?v=9';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=10';
+import {loadIron,finishIron,refineIron} from './iron.js?v=10';
 import {openPhotos} from './iron-photos.js?v=9';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
@@ -824,9 +826,11 @@ window.addEventListener('keydown',e=>{
   }
 });
 
-let viewer=null,detailOrder=[];
+let viewer=null,detailOrder=[],snapMode=new URLSearchParams(location.search).get('snap')==='1';
 function stopViewer(){
+  $('details').classList.remove('inspecting');
   if(!viewer)return;
+  viewer.cleanup?.();
   cancelAnimationFrame(viewer.raf);cancelAnimationFrame(viewer.refining);
   viewer.abort?.abort();viewer.resize?.disconnect();
   if(viewer.model.fitted){
@@ -844,6 +848,9 @@ function startViewer(r,model){
   if(viewer?.r===r||!$('details').open)return;
   stopViewer();
   const canvas=$('modelCanvas'),port=$('modelPort'),ctx=canvas.getContext('2d');
+  const dialog=$('details'),options=new URLSearchParams(location.search);
+  const mobile=matchMedia('(max-width:760px), (max-height:540px) and (pointer:coarse)');
+  const photo=model.fitted?photoLayer(port,$('photoBadge'),()=>tick()):null;
   let W=port.clientWidth,H=port.clientHeight;
   let s=Math.min(.91*W,model.mesh.rx*H*.74);
   let size=s/model.mesh.rx;
@@ -851,14 +858,38 @@ function startViewer(r,model){
   let floor=full?H*.5:H*.874-size*.515;
   const b=body('boot',W/2,floor);
   const v=viewer={r,model,raf:0,refining:0};
-  let cw=s*1.19,ch=size*1.34;
+  let cw=full?W:s*1.19,ch=full?H:size*1.34;
+  let frame,projection,transition=null,manualCompact=false;
+  let view={zoom:1,x:0,y:0},panning=false;
+  const photoButton=$('photoSnap'),hint=$('gestureHint');
+  const expanded=()=>dialog.classList.contains('inspecting');
+  function focusView(on){
+    if(expanded()===on)return;
+    dialog.classList.toggle('inspecting',on);
+    dialog.scrollTop=0;
+    const el=$('expandModel');
+    el.innerHTML=sym(on?'Minimize':'Maximize');
+    el.title=el.ariaLabel=on?'Show product details':'Expand viewer';
+    toggle(el,on);resize();
+  }
+  function autoFocus(){
+    if(!mobile.matches||manualCompact||expanded())return;
+    const before=port.getBoundingClientRect();
+    focusView(true);
+    if(!reduced.matches&&fingers.size<2){
+      const after=port.getBoundingClientRect();
+      const dy=before.top+before.height/2-after.top-after.height/2;
+      port.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],
+        {duration:190,easing:'cubic-bezier(.2,.75,.25,1)'});
+    }
+  }
   const shadow=$('modelShadow');
   let dimensions=0,high=null,settled=false;
   // Keep motion and the final still on a single canvas. Finish one strip
   // per frame and present the entire sharper image at once, only if the
   // user is still inspecting the same pose. A new drag cancels the job.
   function fitCanvas(){
-    const scale=full?Math.min(1.4,Math.sqrt(160000/(cw*ch))):
+    const scale=full?Math.min(1.55,Math.sqrt(160000/(cw*ch))):
       compact?Math.min(1.55,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
     const w=Math.round(cw*scale),h=Math.round(ch*scale);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -869,11 +900,11 @@ function startViewer(r,model){
   function cancelRefinement(){
     cancelAnimationFrame(v.refining);v.refining=0;settled=false;
   }
-  function refine(fit){
-    const scale=Math.min(Math.max(2,devicePixelRatio)*Math.max(1,zoom),Math.sqrt((compact?640000:880000)/(cw*ch)));
+  function refine(){
+    const scale=Math.min(Math.max(2,devicePixelRatio,view.zoom),Math.sqrt((compact?640000:880000)/(cw*ch)));
     const w=Math.floor(cw*scale),h=Math.floor(ch*scale);
     if(!high||high.width!==w||high.height!==h)high=ctx.createImageData(w,h);
-    const job=refineIron(model,w,h,angle,pitch,size*scale/fit,high.data);
+    const job=refineIron(model,w,h,angle,pitch,projection.size*scale,high.data,projection.x*scale,projection.y*scale);
     function step(){
       v.refining=0;
       if(viewer!==v||dirty||document.hidden)return;
@@ -885,140 +916,259 @@ function startViewer(r,model){
   }
   let angle=full?.68:orientation[camera]||.38,spin=false,previous=0,dirty=true,hand=null,velocity=0;
   const spinButton=$('spinBoot');
-  let pitch=full?.16:.054,zoom=1,held=0,pinch=0,initialZoom=1;
+  let pitch=full?.16:.054,held=0,pinch=null,tap=null;
   // Align the heel camera with the long axis of the asymmetric last.
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
-  const view=full&&new URLSearchParams(location.search).get('view');
-  const heelFirst=view==='heel';
-  if(view==='laces'){angle=.8;pitch=.22;zoom=1.08;}
+  const firstView=full&&options.get('view');
+  const heelFirst=firstView==='heel';
+  if(firstView==='laces'){angle=snapMode?Math.PI-.76:.8;pitch=.22;}
   if(heelFirst)[angle,pitch]=heel;
-  const presets=[['sideBoot',0,.045],['frontBoot',Math.PI/2,.045],['backBoot',...heel]];
+  const presets=[['sideBoot',0,.045],['frontBoot',full?Math.PI/2-.055:Math.PI/2,full?.145:.045],['backBoot',...heel]];
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
     spinButton.innerHTML=sym(spin?'Pause':'Orbit')+(spin?'Pause':'Spin');
     toggle(spinButton,spin);
   };
+  // Zoom and pan move the projection itself. Both rendering passes keep the
+  // same viewport and pixel budgets at 1× and 5×, even on high-DPR phones.
   function draw(t){
     if(v!==viewer)return;
     v.raf=0;
     if(document.hidden)return;
     const dt=previous?clamp((t-previous)/1000,0,.06):1/60;previous=t;
-    const moving=stepBody(b,dt,{size,floor,ceiling:size*.52,left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
-    if(spin){angle+=dt*.84;dirty=true;}
+    const moving=stepBody(b,dt,{size,floor,ceiling:Math.min(size*.52,floor),left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
+    if(transition){
+      const {a,p,to,start}=transition;
+      const q=clamp((t-start)/195,0,1),k=1-(1-q)**3;
+      angle=a+(to.yaw-a)*k;pitch=p+(to.pitch-p)*k;
+      if(q===1)transition=null;
+      dirty=true;
+    }else if(spin){angle+=dt*.84;dirty=true;}
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
-    const turning=spin||Math.abs(velocity)>.025||hand?.intent.mode==='turn'||fingers.size>1;
-    const fit=full?Math.max(1,(Math.abs(Math.cos(pitch))+Math.abs(Math.sin(pitch))*(.70+Math.abs(Math.sin(angle))))/1.24)
-      :1+.34*Math.abs(Math.sin(angle)*pitch);
+    const turning=spin||transition||Math.abs(velocity)>.025||fingers.size;
     if(dirty){
       cancelRefinement();fitCanvas();
-      drawBoot(ctx,model,angle,pitch,s*dimensions/fit);
+      if(full){
+        frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+        limitPan(view,frame,W,H);
+        projection={size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
+        drawBoot(ctx,model,angle,pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
+      }else{
+        const fit=1+.34*Math.abs(Math.sin(angle)*pitch);
+        frame={w:s/fit,h:size/fit};limitPan(view,frame,W,H);
+        drawBoot(ctx,model,angle,pitch,s*dimensions/fit);
+      }
       for(const [id,y,p] of presets){
-        const selected=!spin&&Math.cos(angle-y)>.999&&Math.abs(pitch-p)<.035;
+        const selected=!spin&&(Math.abs(p)===Math.PI/2||Math.cos(angle-y)>.999)&&Math.abs(pitch-p)<.035;
         if($(id).getAttribute('aria-pressed')!==String(selected))toggle($(id),selected);
       }
       dirty=false;
     }
-    if(full&&!turning&&!settled&&!v.refining)refine(fit);
-    canvas.style.transform='translate3d('+(b.x-cw/2)+'px,'+(b.y-ch/2)+'px,0) rotate('+b.roll+'rad) scale('+zoom+')';
+    if(full&&!turning&&!settled&&!v.refining)refine();
+    const left=b.x-cw/2+(full?0:view.x),top=b.y-ch/2+(full?0:view.y);
+    canvas.style.transform='translate3d('+left+'px,'+top+'px,0) rotate('+b.roll+'rad) scale('+(full?1:view.zoom)+')';
     shadow.style.opacity=String(clamp(1-(floor-b.y)/size,.2,1)*(full?Math.cos(pitch)**2:1));
-    shadow.style.left=b.x+'px';
+    shadow.style.left=b.x+view.x+'px';
     if(full){
-      // The heel and ball rest at different depths in a three-quarter
-      // view. Follow their projected contact line as the camera tilts.
       const sin=Math.sin(angle),cos=Math.cos(angle);
-      const base=size*zoom/(fit*(1+.059*sin*sin));
+      const base=projection.size/(1+.059*sin*sin);
       const contact=x=>{
         const z=-sin*x,k=base/(1-.177*(z*Math.cos(pitch)-.49*Math.sin(pitch)));
         return [k*x*cos,k*(.49*Math.cos(pitch)+z*Math.sin(pitch))];
       };
       const [hx,hy]=contact(.57),[tx,ty]=contact(-.31);
-      shadow.style.left=b.x+(tx+hx)/2+'px';
-      shadow.style.top=floor+(hy+ty)/2+'px';
+      shadow.style.left=b.x+projection.x+(tx+hx)/2+'px';
+      shadow.style.top=floor+projection.y+(hy+ty)/2+'px';
       shadow.style.width=Math.abs(tx-hx)+base*.64+'px';
       shadow.style.transform='translate(-50%,-50%) rotate('+Math.atan((hy-ty)*(hx-tx)/((hx-tx)**2+base*base*.044))+'rad)';
+      if(!transition&&!moving&&!b.grip){
+        const ground=photo.show(b.x+view.x,b.y+view.y,frame.w*view.zoom,frame.h*view.zoom);
+        if(ground){
+          shadow.style.left=ground.x+'px';shadow.style.top=ground.y+'px';
+          shadow.style.width=ground.w+'px';
+          shadow.style.transform='translate(-50%,-50%) rotate('+ground.roll+'rad)';
+        }
+      }
     }
-    if(moving||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
+    if(transition||moving||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
   }
   function tick(){if(v===viewer&&!v.raf)v.raf=requestAnimationFrame(draw);}
   v.redraw=tick;
-  v.resize=new ResizeObserver(()=>{
+  function resize(){
     if(v!==viewer||!port.clientWidth||!port.clientHeight)return;
     if(W===port.clientWidth&&H===port.clientHeight)return;
+    const old=frame;
     W=port.clientWidth;H=port.clientHeight;
     s=Math.min(.91*W,model.mesh.rx*H*.74);size=s/model.mesh.rx;
     floor=full?H*.5:H*.874-size*.515;
-    cw=s*1.19;ch=size*1.34;dirty=true;
+    cw=full?W:s*1.19;ch=full?H:size*1.34;dirty=true;
+    if(full&&old){
+      const next=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+      view.x*=next.scale/old.scale;view.y*=next.scale/old.scale;
+    }
     b.x=W/2;b.y=floor;tick();
-  });
-  v.resize.observe(port);
-  const setAngle=(a,p=.045)=>{velocity=0;spin=false;angle=a;pitch=p;zoom=1;dirty=true;updatePlay();tick();};
-  spinButton.onclick=()=>{spin=!spin;velocity=0;updatePlay();tick();};
-  for(const [id,y,p] of presets)$(id).onclick=()=>setAngle(y,p);
+  }
+  v.resize=new ResizeObserver(resize);v.resize.observe(port);
+  function free(){
+    transition=null;velocity=0;photo?.hide();
+  }
+  function snap(immediate=false){
+    if(!photo||!snapMode||spin)return;
+    const to=nearestPhoto(angle,pitch);
+    velocity=0;photo.load(to);
+    if(immediate||reduced.matches||Math.hypot(to.yaw-angle,to.pitch-pitch)<.006){
+      transition=null;angle=to.yaw;pitch=to.pitch;
+    }else transition={a:angle,p:pitch,to,start:performance.now()};
+    dirty=true;tick();
+  }
+  function syncControls(){
+    const zoomed=view.zoom>1;
+    $('resetModel').textContent=Number(view.zoom.toFixed(1))+'×';
+    $('lessModel').disabled=!zoomed;
+    $('moreModel').disabled=view.zoom>=maxZoom;
+    $('panModel').disabled=!zoomed;
+    toggle($('panModel'),panning);
+    $('panModel').title=panning?'Switch to rotation':'Pan when zoomed';
+    if(photo){
+      toggle(photoButton,snapMode);
+      $('photoBadge').hidden=!snapMode;
+    }
+    hint.textContent=zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
+      snapMode&&photo?'Drag to turn · Release for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
+  }
+  function changeZoom(next,anchor={x:0,y:0},from=view,point=anchor){
+    if(spin){spin=false;updatePlay();snap();}
+    const wasZoomed=view.zoom>1;
+    view=magnify(from,next,anchor,point);
+    if(!wasZoomed||view.zoom===1)panning=view.zoom>1;
+    syncControls();dirty=true;tick();
+  }
+  const setAngle=(a,p=.045)=>{
+    free();spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
+  };
+  spinButton.onclick=()=>{
+    if(!spin){free();autoFocus();if(view.zoom>1)changeZoom(1);}
+    spin=!spin;velocity=0;updatePlay();if(!spin)snap();tick();
+  };
+  for(const [id,y,p] of presets)$(id).onclick=()=>{
+    const polar=Math.abs(p)===Math.PI/2;
+    if(polar||id==='frontBoot'||id==='backBoot')autoFocus();
+    setAngle(polar&&H>W?-p:y,p);
+  };
+  if(photo)photoButton.onclick=()=>{
+    snapMode=!snapMode;spin=false;updatePlay();free();syncControls();
+    if(snapMode)snap();else photo.dispose();
+    tick();
+  };
+  $('lessModel').onclick=()=>changeZoom(view.zoom/1.5);
+  $('moreModel').onclick=()=>{autoFocus();changeZoom(view.zoom*1.5);};
+  $('resetModel').onclick=()=>changeZoom(1);
+  $('panModel').onclick=()=>{panning=!panning;syncControls();};
+  $('expandModel').onclick=()=>{manualCompact=expanded();focusView(!expanded());};
   if($('soleBoot')&&!full){
     $('topBoot').remove();$('soleBoot').remove();
     $('fitCaption').textContent='Illustrated preview';$('ironBench')?.remove();
   }
   function liftModel(){
-    if(!hand||v!==viewer||fingers.size>1)return;
-    hand.intent.mode='carry';
+    if(!hand||v!==viewer||fingers.size>1||view.zoom>1)return;
+    free();hand.intent.mode='carry';
     grabBody(b,hand.x,hand.y-27);
     b.grip.dy+=27;b.omega=1.5;port.classList.add('held');tick();
   }
-  const distance=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
+  function local(x,y){
+    const r=port.getBoundingClientRect();
+    return {x:x-r.left-r.width/2,y:y-r.top-r.height/2};
+  }
+  function pair(){
+    const [a,b]=fingers.values();
+    return {d:Math.hypot(a.x-b.x,a.y-b.y)||1,point:local((a.x+b.x)/2,(a.y+b.y)/2)};
+  }
   port.oncontextmenu=e=>e.preventDefault();
   port.onpointerdown=e=>{
-    if(e.button!==0)return;
+    if(e.button!==0||fingers.size===2)return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});port.setPointerCapture(e.pointerId);
     clearTimeout(held);spin=false;velocity=0;updatePlay();
-    if(fingers.size>=2){
-      if(b.grip)release(b);hand=null;pinch=distance();initialZoom=zoom;port.classList.remove('held');tick();return;
+    if(transition)free();
+    if(fingers.size===2){
+      if(b.grip)release(b);
+      hand=tap=null;autoFocus();
+      pinch={...pair(),view:{...view}};port.classList.remove('held');tick();return;
     }
     const rect=port.getBoundingClientRect();
     hand={x:e.clientX-rect.x,y:e.clientY-rect.y,rect,prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
-      intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
-    held=setTimeout(liftModel,HOLD_MS);
+      origin:{...view},span:s,intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
+    if(view.zoom===1)held=setTimeout(liftModel,HOLD_MS);
   };
   port.onpointermove=e=>{
     if(!fingers.has(e.pointerId))return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(fingers.size>=2){cancelRefinement();zoom=clamp(initialZoom*distance()/pinch,.75,2);tick();return;}
+    if(fingers.size===2){
+      const {d,point}=pair();
+      changeZoom(pinch.view.zoom*d/pinch.d,pinch.point,pinch.view,point);return;
+    }
     if(!hand||e.pointerId!==hand.id)return;
-    const x=e.clientX-hand.rect.x,y=e.clientY-hand.rect.y;
-    const mode=decide(hand.intent,e.clientX,e.clientY,e.timeStamp,'viewer');
+    const dx=e.clientX-hand.intent.x,dy=e.clientY-hand.intent.y;
+    const pending=hand.intent.mode==='pending';
+    if(view.zoom>1&&pending&&Math.hypot(dx,dy)>4)hand.intent.mode=panning?'pan':'turn';
+    const mode=view.zoom>1?hand.intent.mode:decide(hand.intent,e.clientX,e.clientY,e.timeStamp,'viewer');
     if(mode==='pending')return;
-    clearTimeout(held);
+    clearTimeout(held);tap=null;
     if(mode==='carry'){
       if(!b.grip)liftModel();
-      b.grip.x=x;b.grip.y=y-27;
+      b.grip.x=hand.x+dx;b.grip.y=hand.y+dy-27;
+    }else if(mode==='pan'){
+      changeZoom(view.zoom,{x:0,y:0},hand.origin,{x:dx,y:dy});
     }else{
-      const pose=viewAngle(hand.a,hand.p,x-hand.x,y-hand.y,s,full);
+      if(pending){free();autoFocus();}
+      const span=hand.span*Math.sqrt(view.zoom);
+      const pose=viewAngle(hand.a,hand.p,dx,dy,span,full);
       angle=pose.yaw;pitch=pose.pitch;
-      velocity=clamp((e.clientX-hand.prev)*4.35/s*1000/Math.max(12,e.timeStamp-hand.t),-6,6);
+      velocity=clamp((e.clientX-hand.prev)*4.35/span*1000/Math.max(12,e.timeStamp-hand.t),-6,6);
       hand.t=e.timeStamp;hand.prev=e.clientX;dirty=true;
     }
     tick();
   };
+  function doubleTap(e){
+    if(tap&&e.timeStamp-tap.t<330&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)<26){
+      const anchor=local(e.clientX,e.clientY);
+      tap=null;autoFocus();changeZoom(view.zoom>1?1:2.5,anchor);
+    }else tap={x:e.clientX,y:e.clientY,t:e.timeStamp};
+  }
   port.onpointerup=port.onpointercancel=port.onlostpointercapture=e=>{
-    if(fingers.delete(e.pointerId))tick();
-    if(!hand||e.pointerId!==hand.id)return;
-    clearTimeout(held);
+    if(!fingers.delete(e.pointerId))return;
+    clearTimeout(held);tick();
+    if(fingers.size)return;
+    const mode=hand?.intent.mode;
     if(b.grip)release(b);
     port.classList.remove('held');
-    if(reduced.matches||e.timeStamp-hand.t>75||e.type!=='pointerup')velocity=0;
-    hand=null;tick();
+    if(reduced.matches||!hand||e.timeStamp-hand.t>75||e.type!=='pointerup')velocity=0;
+    if(mode==='pending'&&e.type==='pointerup')doubleTap(e);
+    hand=pinch=null;
+    if((mode==='turn'||mode==='carry'||!port.classList.contains('photographic'))&&!transition)snap();
   };
-  port.ondblclick=()=>setAngle(.43);
-  port.onwheel=e=>{e.preventDefault();cancelRefinement();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.75,2);tick();};
+  port.onwheel=e=>{e.preventDefault();changeZoom(view.zoom*Math.exp(-e.deltaY*.002),local(e.clientX,e.clientY));};
   port.onkeydown=e=>{
     if(e.key===' '){e.preventDefault();spinButton.click();}
     else if(e.key.startsWith('Arrow')){
       e.preventDefault();e.stopPropagation();
-      setAngle(angle+(e.key==='ArrowRight'?.20:e.key==='ArrowLeft'?-.20:0),clamp(pitch+(e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0),full?-Math.PI/2:-.5,full?Math.PI/2:.65));
-    }else if(e.key==='0')setAngle(.43);
+      const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
+      const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
+      if(panning)changeZoom(view.zoom,{x:0,y:0},view,{x:-dx*42,y:-dy*42});
+      else{
+        const step=photo&&snapMode?.9:.2;
+        setAngle(angle+step*dx,clamp(pitch+step*dy,full?-Math.PI/2:-.5,full?Math.PI/2:.65));
+      }
+    }else if(e.key==='0')changeZoom(1);
+    else if(e.key==='+'||e.key==='=')$('moreModel').click();
+    else if(e.key==='-')$('lessModel').click();
   };
+  v.cleanup=()=>{clearTimeout(held);photo?.dispose();high=null;};
+  for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
+  if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();}
+  if(options.get('expand')==='1'&&full)focusView(true);
+  syncControls();snap(true);
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
-  for(const el of document.querySelectorAll('#angleButtons button'))el.disabled=false;
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
@@ -1065,8 +1215,19 @@ function detail(r){
     <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate. Hold to lift.">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
+    <div id="inspectTools">
+      ${r.id==='iron'?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo snap</button>':''}
+      <button disabled id="panModel" aria-label="Pan when zoomed" aria-pressed="false">${sym('Move')}</button>
+      <div class="zoomControls">
+        <button disabled id="lessModel" aria-label="Zoom out">${sym('Minus')}</button>
+        <button disabled id="resetModel" title="Fit to screen">1×</button>
+        <button disabled id="moreModel" aria-label="Zoom in">${sym('Plus')}</button>
+      </div>
+      <button disabled id="expandModel" title="Expand viewer" aria-label="Expand viewer">${sym('Maximize')}</button>
+    </div>
     <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${r.id==='iron'?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
-    <p>Drag to turn or tilt · Hold to lift · Pinch to zoom</p>
+    <p id="gestureHint">Drag to turn · Hold to lift · Pinch to zoom</p>
+    ${r.id==='iron'?'<span id="photoBadge" role="status" hidden>3D</span>':''}
     <div class="switchBoot"><button class="prevModel" aria-label="Previous boot">${sym('ChevronLeft')}</button>
     <span>${detailOrder.indexOf(r)+1} of ${detailOrder.length}</span><button class="nextModel" aria-label="Next boot">${sym('ChevronRight')}</button></div>
    </div>
@@ -1085,6 +1246,7 @@ function detail(r){
     <div class="specGroup"></div>
     <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
     <div class="source"></div>
+    ${r.id==='iron'?'<a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;
@@ -1112,7 +1274,7 @@ function detail(r){
 $('details').onclose=()=>{
   const current=new URL(location.href);
   if(current.searchParams.get('boot')==='iron'){
-    for(const key of ['boot','view','bench'])current.searchParams.delete(key);
+    for(const key of ['boot','view','bench','snap','expand'])current.searchParams.delete(key);
     window.history.replaceState(window.history.state,'',current);
   }
   stopViewer();focusBoot=null;$('detailContents').replaceChildren();

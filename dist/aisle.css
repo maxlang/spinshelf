@@ -239,3 +239,66 @@
 #ironBench output{color:#154f41;font-size:.875rem;line-height:1.3;text-align:left;font-variant-numeric:tabular-nums}
 #ironBench output span{display:block;font-size:.8rem;margin-top:4px;color:#3f5b55}
 @media(max-width:395px){#ironBench{gap:8px;padding:8px}#ironBench .primary{padding-inline:9px}}
+
+/* Keep both rows of controls outside the gesture surface. */
+#modelPhoto{position:absolute;top:0;left:0;opacity:0;pointer-events:none;max-width:none}
+.photographic #modelPhoto,.photographic #modelCanvas{transition:opacity .15s ease-out}
+.photographic #modelCanvas{opacity:0}
+.photographic #modelPhoto{opacity:1}
+#photoBadge{position:absolute;top:17px;left:16px;pointer-events:none;color:#58493d;background:#fff9;border-radius:28px;padding:6px 12px;font-size:.8rem;font-weight:700}
+#inspectTools{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px 0 10px;font-size:.85rem;flex:none;touch-action:manipulation}
+#inspectTools button,.zoomControls{background:#fffc;border-radius:22px}
+#inspectTools button{width:42px;height:42px;gap:6px;padding:0;touch-action:manipulation}
+#inspectTools button:disabled{opacity:.43;cursor:default}
+#inspectTools button:hover:enabled{background:white}
+#inspectTools button[aria-pressed=true]:enabled{background:#273f41;color:white}
+#inspectTools #photoSnap{width:auto;padding:0 12px}
+#inspectTools #resetModel{width:48px;font-size:.87rem;font-variant-numeric:tabular-nums}
+#inspectTools svg{width:18px;height:18px}
+.zoomControls{display:flex}
+#inspectTools .zoomControls button{background:transparent}
+#details .compareFits{display:inline-flex;align-items:center;gap:4px;margin-top:14px;color:#5c4b40;font-size:.88rem;font-weight:700}
+.compareFits svg{width:16px}
+#details.inspecting{height:96dvh;max-height:96dvh;width:min(96vw,1240px);overflow:hidden}
+#details.inspecting #detailContents{display:block;height:100%}
+#details.inspecting .facts{display:none}
+#details.inspecting .visual{position:relative;height:100%;max-height:none;min-height:0;padding:54px 0 14px}
+#details.inspecting #modelPort{flex:1;min-height:0;height:auto}
+#details.inspecting .switchBoot{width:auto;right:auto;left:16px;top:12px;bottom:auto;height:40px;gap:9px}
+#details.inspecting #photoBadge{top:17px;left:50%;transform:translateX(-50%);white-space:nowrap}
+@media(min-width:761px){
+  #details:not(.inspecting) .visual{padding-bottom:66px;min-height:0}
+  #details:not(.inspecting) #modelPort{min-height:min(170px,31dvh);height:min(46vh,410px)}
+  #details:not(.inspecting) .visual p{margin-top:9px}
+  #details:not(.inspecting) .switchBoot{bottom:13px}
+}
+@media(max-width:760px){
+  #details .visual{padding-top:51px}
+  #details #modelPort{height:clamp(240px,39svh,365px)}
+  #details.inspecting{width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#f2f0ea}
+  #details #photoBadge,#details.inspecting #photoBadge{top:16px;right:60px;left:auto;transform:none;font-size:.72rem;padding:6px 8px;white-space:nowrap}
+  #details .switchBoot,#details.inspecting .switchBoot{left:10px;right:auto;gap:5px}
+  #details .visual p{margin:9px 0 0;font-size:clamp(.76rem,3.4vw,.84rem)}
+  #inspectTools{gap:6px;margin:5px 0 9px}
+  #inspectTools #photoSnap{padding:0 11px}
+}
+@media(max-width:390px){
+  #inspectTools{gap:4px;font-size:.81rem}
+  #inspectTools #resetModel{width:41px}
+  #inspectTools button{width:39px}
+  #inspectTools #photoSnap{padding:0 9px}
+}
+@media(max-width:360px){
+  #inspectTools #photoSnap i,.switchBoot span{display:none}
+  #details #photoBadge,#details.inspecting #photoBadge{font-size:.67rem}
+}
+@media(max-height:540px){
+  #details.inspecting .visual{padding:0 0 6px}
+  #details.inspecting #gestureHint{display:none}
+  #details.inspecting #inspectTools{margin:2px 0}
+  #details.inspecting #modelPort{max-width:calc(100% - 64px)}
+  #details.inspecting #photoBadge{top:5px;left:145px;right:auto;transform:none}
+  #details.inspecting .switchBoot{top:4px;left:5px}
+  #details.inspecting .switchBoot span{display:none}
+}
+@media(prefers-reduced-motion:reduce){#modelPhoto,#modelCanvas{transition:none}}

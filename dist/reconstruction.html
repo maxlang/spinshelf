@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f3">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+  <title>Four reconstructions of the Iron Ranger · Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="stylesheet" href="reconstruction.css">
+  <script type="module" src="reconstruction.js"></script>
+</head>
+<body>
+  <header>
+    <a href="./#aisle" class="brand"><img src="assets/spin.svg" width="32" height="32" alt="">Spinshelf</a>
+    <a class="action" href="./?boot=iron&amp;expand=1&amp;snap=1&amp;view=laces#aisle">Try Photo snap <span>↗</span></a>
+  </header>
+  <main>
+    <div class="intro">
+      <div class="product">Red Wing · 8111 · Amber Harness</div>
+      <h1>One boot, four reconstructions</h1>
+      <p>Turn from the side toward the toe. Watch the hooks, the heel and the space under the arch.</p>
+    </div>
+    <section aria-label="Compare views">
+      <nav>
+        <div role="group" aria-label="Turn from side">
+          <button data-angle="0" aria-pressed="false">25°</button>
+          <button data-angle="1" aria-pressed="true">55°</button>
+          <button data-angle="2" aria-pressed="false">90°</button>
+        </div>
+        <button id="outline" aria-pressed="false">Compare outlines</button>
+      </nav>
+      <div id="chooser" hidden>
+        <div role="group" aria-label="Reference photograph"><button aria-pressed="true">Front</button><button aria-pressed="false">Top</button></div>
+        <div role="group" aria-label="Subject in the pair"><button aria-pressed="false">Left in photo</button><button aria-pressed="true">Right in photo</button></div>
+      </div>
+      <p id="legend" hidden><span>Overlap</span><span>Extra shape</span><span>Missing shape</span></p>
+      <div class="grid">
+        <article>
+          <h2>Fitted mesh</h2>
+          <canvas width="480" height="480" aria-label="Fitted mesh preview"></canvas>
+          <small>Nine references</small>
+          <p>Holds its shape through a turn. Look for regular, simplified laces and a smooth tongue.</p>
+        </article>
+        <article>
+          <h2>TripoSR</h2>
+          <canvas width="480" height="480" aria-label="TripoSR preview"></canvas>
+          <small>Single image · Mesh</small>
+          <p>Completes the hidden side. The sole twists and stitching blends into the leather.</p>
+        </article>
+        <article>
+          <h2>SHARP</h2>
+          <canvas width="480" height="480" aria-label="Gaussian geometry preview"></canvas>
+          <small>Single image · Splats</small>
+          <p>The profile retains detail. Larger turns expose a thin shaft and a trail under the sole.</p>
+        </article>
+        <article>
+          <h2>Depth Anything V2</h2>
+          <canvas width="480" height="480" aria-label="Depth reprojection preview"></canvas>
+          <small>Single image · Depth</small>
+          <p>Small turns preserve the leather. The laces and toe stretch where surfaces were hidden.</p>
+        </article>
+      </div>
+      <p id="status" role="status">Loading the live profile…</p>
+    </section>
+    <section class="finding">
+      <h2>Which would I put on the shelf?</h2>
+      <p>Use the fitted mesh while turning and a real photo when the boot comes to rest. TripoSR was the strongest single-image option for a full turn. Even there, the shape of the arch and the tiny stitches deserve a look at the original.</p>
+      <details>
+        <summary>How the comparison works</summary>
+        <p>All three single-image methods started with the same isolated side of one 8111. The fitted mesh has an advantage. It uses nine references and hand-placed details. The two test photos were held out of all four reconstructions.</p>
+        <p>The fitted boot renders here in the browser. TripoSR shows its predicted colors. The two other previews map live leather from Red Wing onto projections of the measured depth surface and the SHARP splats. The splat preview uses averaged photo coordinates, so its color can differ from the neural renderer. Each view uses the same nominal turn but the cameras differ.</p>
+        <p>The outline test uses the actual projected coverage of each method, including the opacity of the splats. It compares the shared area divided by the total area covered by either silhouette. We centered both shapes and matched heights for front views and lengths for overhead views. The mean gives equal weight to both boots in each photo.</p>
+        <p>These are two difficult 90° changes from a profile. SHARP is designed for nearby viewpoints. A pair photo adds differences in perspective, foot and lacing. The scores measure shape only. They cannot judge grain, color or stitching.</p>
+        <p>See the reference pairs at <a href="https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/">The Shoe Mart</a> and <a href="https://baltzar.com/en-de/products/amber-harness-iron-ranger">Baltzar</a>.</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

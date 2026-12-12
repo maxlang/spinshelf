@@ -112,11 +112,11 @@ export async function finishIron(model,update,signal,heelFirst=false){
 // 2-by-2 grid of coverage, depth and shaded color samples, including on
 // interior edges. Process strips so a phone never needs a 4x framebuffer.
 const stripPixels=160*1024;
-export function* refineIron(model,width,height,angle,tilt,size,out){
+export function* refineIron(model,width,height,angle,tilt,size,out,dx=0,dy=0){
   const w=width*2,h=height*2;
   const rows=Math.min(height,Math.max(1,Math.floor(stripPixels/(w*2))));
   const count=rows*w*2;
-  prepare(model,w,h,angle,tilt,size*2,count);
+  prepare(model,w,h,angle,tilt,size*2,count,dx*2,dy*2);
   if(!model.samples||model.samples.length<count*4)model.samples=new Uint8ClampedArray(count*4);
   const src=model.samples;
   for(let row=0;row<height;row+=rows){
@@ -139,12 +139,12 @@ export function* refineIron(model,width,height,angle,tilt,size,out){
     if(end<height)yield;
   }
 }
-export function renderIron(model,w,h,angle,tilt,size,out,quality='still'){
+export function renderIron(model,w,h,angle,tilt,size,out,quality='still',dx=0,dy=0){
   if(quality==='still'){
-    for(const _ of refineIron(model,w,h,angle,tilt,size,out)){}
+    for(const _ of refineIron(model,w,h,angle,tilt,size,out,dx,dy)){}
     return;
   }
-  prepare(model,w,h,angle,tilt,size,w*h);
+  prepare(model,w,h,angle,tilt,size,w*h,dx,dy);
   shade(model,w,0,h,out);
   if(quality==='motion')softenEdges(model,out,w,h);
 }
@@ -178,7 +178,7 @@ function softenEdges(model,out,w,h){
     }
   }
 }
-function prepare(model,w,h,angle,tilt,size,count){
+function prepare(model,w,h,angle,tilt,size,count,dx,dy){
   const {mesh:{v}}=model;
   if(!model.screen||model.screen.length<v.length)model.screen=new Float32Array(v.length);
   if(!model.depth||model.depth.length<count)model.depth=new Float32Array(count);
@@ -187,7 +187,7 @@ function prepare(model,w,h,angle,tilt,size,count){
   const mag=size/(1+.059*sa*sa);
   for(let j=0;j<v.length;j+=12){
     const z0=ca*v[j+2]-sa*v[j],z=z0*ct-v[j+1]*st,k=mag/(1-z*.177);
-    a[j]=w/2+k*(ca*v[j]+sa*v[j+2]);a[j+1]=h/2+k*(ct*v[j+1]+st*z0);a[j+2]=z;
+    a[j]=w/2+dx+k*(ca*v[j]+sa*v[j+2]);a[j+1]=h/2+dy+k*(ct*v[j+1]+st*z0);a[j+2]=z;
     const nx=ca*v[j+3]+sa*v[j+5],nz0=ca*v[j+5]-sa*v[j+3];
     const ny=ct*v[j+4]+st*nz0,nz=ct*nz0-st*v[j+4],sign=nz<0?-1:1;
     const lum=sign*(-.37*nx-.56*ny+.74*nz);

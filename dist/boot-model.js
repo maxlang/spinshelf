@@ -2,7 +2,7 @@
 // Each camera view is segmented in the browser before fitting the surface.
 import {analyze} from './photo.js';
 import {carve,atlas} from './hull.js';
-import {renderIron} from './iron.js?v=9';
+import {renderIron} from './iron.js?v=10';
 import {project} from './fusion.js';
 export function cameraCrop(tile){
   const edges=[0,336,676,1024],k=Math.floor(tile/4);
@@ -66,12 +66,12 @@ export function buildBoot(side,front,heel=null){
   }
   return {photo,mesh,kind:'boot',fixedSurface:true};
 }
-export function drawBoot(ctx,item,yaw,pitch,viewWidth){
+export function drawBoot(ctx,item,yaw,pitch,viewWidth,dx=0,dy=0){
   const {width:w,height:h}=ctx.canvas;
   const image=ctx.lastFrame&&ctx.lastFrame.width===w&&ctx.lastFrame.height===h?ctx.lastFrame:ctx.createImageData(w,h);
   ctx.lastFrame=image;
   const size=viewWidth/item.mesh.rx;
-  if(item.fitted)renderIron(item,w,h,yaw,pitch,size,image.data,'motion');
+  if(item.fitted)renderIron(item,w,h,yaw,pitch,size,image.data,'motion',dx,dy);
   else project(item,w,h,yaw,pitch,size,image.data);
   ctx.putImageData(image,0,0);
 }

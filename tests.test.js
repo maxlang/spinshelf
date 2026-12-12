@@ -876,3 +876,97 @@ test('a live fit crops native detail, requests only the four material photos and
   assert.deepEqual(m.textures.map(a=>a.length/4),[912*608,640*640,320*640,368*556]);
   assert.equal(active,0);
 });
+
+import {nearestPhoto,photoPoses,photoLayer,maskSurround} from './dist/iron-snap.js';
+import {magnify,limitPan,frameBounds,projectedBounds} from './dist/inspection.js';
+
+test('snaps use the shortest turn, mirror only the paired directions and retain pole orientation',()=>{
+  for(const pose of photoPoses){
+    for(const turns of [-7,0,5]){
+      const yaw=2*Math.PI*turns+(pose.yaw??1.33),target=nearestPhoto(yaw,pose.pitch);
+      assert.equal(target.crop,pose.crop);
+      assert.equal(target.mirror,pose.mirror);
+      assert.ok(Math.abs(target.yaw-yaw)<1e-6);
+    }
+  }
+  const across=nearestPhoto(-Math.PI+.04,0);
+  assert.equal(across.label,'Side');assert.ok(Math.abs(across.yaw+Math.PI)<1e-6);
+  assert.equal(nearestPhoto(.69,.12).label,'Quarter');
+  assert.equal(nearestPhoto(-.6,.05).label,'Back quarter');
+  assert.equal(nearestPhoto(Math.PI/2,0).label,'Front');
+  assert.equal(nearestPhoto(-Math.PI/2,0).label,'Heel');
+  for(const yaw of [-12,-2,-1,0,.1,Math.PI,7]){
+    assert.equal(nearestPhoto(yaw,1.32).label,'Top');
+    assert.equal(nearestPhoto(yaw,-1.32).label,'Sole');
+    assert.ok(Math.abs(nearestPhoto(yaw,.22).yaw-yaw)<.51);
+  }
+});
+test('magnification follows two moving fingers, clamps at 5× and resets to center',()=>{
+  const a={x:-12,y:43,zoom:1.35},origin={x:10,y:-10},moved={x:25,y:-35};
+  const result=magnify(a,10,origin,moved);
+  assert.equal(result.zoom,5);
+  for(const axis of ['x','y'])assert.ok(Math.abs((moved[axis]-result[axis])/5-(origin[axis]-a[axis])/1.35)<1e-6);
+  assert.deepEqual(magnify(result,.2,moved),{x:0,y:0,zoom:1});
+  const pan={zoom:5,x:90000,y:-90000};
+  limitPan(pan,{w:360,h:250},393,600);
+  assert.deepEqual(pan,{zoom:5,x:720,y:-500});
+});
+test('camera framing keeps all poses in view and increases the front view on a phone',()=>{
+  const {mesh:{v}}=fittedExample();
+  const frame=(yaw,pitch,w,h)=>frameBounds(projectedBounds(v,yaw,pitch),w,h);
+  for(const [w,h] of [[320,236],[393,636],[812,209],[1120,710]]){
+    for(const pitch of [-1.57,-.75,0,.34,1.57])for(let a=-3;a<=3;a+=.5){
+      const box=frame(a,pitch,w,h);
+      assert.ok(box.w<=.94*w&&box.h<=.9*h&&box.w>0&&box.h>0);
+    }
+  }
+  assert.ok(frame(Math.PI/2,.14,393,636).h>480);
+  assert.ok(frame(Math.PI/2,.14,393,636).h>1.65*frame(0,0,393,636).h);
+});
+test('magnified viewport matches an equivalent crop without a large output buffer',()=>{
+  const item=fittedExample(),image=(n,x,y,quality)=>{
+    const data=new Uint8ClampedArray(4*n*n);
+    renderIron(item,n,n,.65,.27,324,data,quality,x,y);return data;
+  };
+  for(const quality of ['still','raw']){
+    const big=image(320,0,0,quality),small=image(96,52,-38,quality);
+    let count=0,error=0;
+    for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+      const i=(y*96+x)*4,j=((y+150)*320+x+60)*4;
+      if(small[i+3])count++;
+      error+=Math.abs(small[i]-big[j])+Math.abs(small[i+3]-big[j+3]);
+    }
+    assert.ok(count>3500);assert.ok(error<96*96*.5);
+  }
+  assert.ok(item.depth.length<=164000);
+});
+test('background removal preserves enclosed metallic highlights',()=>{
+  const frame=new Uint8ClampedArray(5*5*4).fill(255);
+  for(let y=1;y<=3;y++)for(let x=1;x<=3;x++){
+    if(x===2&&y===2)continue;
+    frame.set([151,87,34,255],4*(y*5+x));
+  }
+  maskSurround(frame,5,5,false);
+  assert.equal(frame[3],0);assert.equal(frame[4*12+3],255);
+  assert.equal(frame[4*6+3],255);
+});
+test('cancelling or changing photos cannot reveal stale pixels and failure keeps 3D',async()=>{
+  const pending=[],attached=new Set(),classes=new Set(),badge={};
+  const port={append:x=>attached.add(x),classList:{add:s=>classes.add(s),remove:s=>classes.delete(s)}};
+  const layer=photoLayer(port,badge,()=>{},(crop,signal)=>new Promise((ok,fail)=>pending.push({signal,ok,fail})));
+  const image=()=>({width:640,height:512,style:{},setAttribute(){},remove(){attached.delete(this);}});
+  const first=layer.load(photoPoses[0]),second=layer.load(photoPoses[2]);
+  assert.ok(pending[0].signal.aborted);
+  const actual=image(),stale=image();
+  pending[1].ok(actual);await second;pending[0].ok(stale);await first;
+  layer.show(100,100,180,165);
+  assert.equal(stale.width,0);assert.equal(attached.size,1);assert.ok(attached.has(actual));
+  assert.equal(badge.textContent,'Photo · Front');assert.ok(classes.has('photographic'));
+  layer.hide();assert.ok(!classes.has('photographic'));assert.equal(badge.textContent,'3D');
+  await layer.load(photoPoses[2]);assert.equal(pending.length,2);
+  const third=layer.load(photoPoses[1]);pending[2].fail(Error('offline'));await third;
+  layer.show(100,100,180,165);
+  assert.equal(attached.size,0);assert.equal(actual.width,0);assert.match(badge.textContent,/3D · Photo unavailable/);
+  const fourth=layer.load(photoPoses[5]);layer.dispose();const last=image();
+  pending[3].ok(last);await fourth;assert.equal(last.width,0);assert.equal(attached.size,0);
+});
