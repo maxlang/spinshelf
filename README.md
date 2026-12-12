@@ -18,11 +18,24 @@ Tap any boot and drag on two axes to rotate it. Hold before dragging to lift ins
 
 Open [the Iron Ranger 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron#aisle) or tap the boot with a **3D** tag on a mobile aisle shelf. Select **Sole** to see the difference between the inner and outer curves. From **Side**, drag up to see the tread or down to look into the collar. **Front**, **Heel** and **Top** are fixed views of the same surface.
 
-The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplied eight references. The side silhouette and outsole outline constrain the shape. Views of the pair, the boot being worn and close-ups inform proportions, panel placement and finish. The model uses hand-placed seams, interpolated cross sections, modeled laces, an open collar, a separate heel block and raised tread. The unseen surfaces, including the opposite leather panel, are estimates. This fitting is specific to the 8111. It does not convert arbitrary UCP catalogs into scans.
+The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplied eight references. A ninth [rear view from Red Wing London](https://www.redwinglondon.com/products/red-wing-iron-ranger-boots-8111) anchors the backstay and heel counter. The side profile and outsole guide the length, toe spring, arch and tread. Each leather panel uses a fixed blend of the relevant views. Stitching already visible in the photos stays in those photos. The geometry includes the rounded counter, laces, an open collar, a separate heel block and raised tread.
 
-The viewer loads the 502 kB mesh on demand. It requests the profile and sole directly from the image host in sequence, with caching and credentials disabled. It samples each at 640 × 640 in memory. Closing the viewer cancels pending requests and releases those buffers. If those images fail, vertex colors and raised detail remain. The repository includes measurements, a mesh and source URLs. It omits the original photographs.
+The viewer loads the 495 kB mesh when needed. It requests the profile, rear and sole directly from the image hosts, with caching and credentials disabled. It samples the side and sole at 640 × 640 and the rear crop at 320 × 640. Closing the viewer cancels pending work and releases those buffers. The fitted shape and vertex colors still work if a host blocks a request. The repository contains measurements, a mesh and source URLs. It omits the source photographs.
 
-Run `node tools/make-iron.mjs` to regenerate the mesh from the checked-in fit data. To repeat the source measurements, make `sharp` and `curl` available, then run `node tools/fit-iron.mjs` before rebuilding. This optional step reads the photos in memory. Recheck the landmarks if the gallery changes.
+### Time an 8111 rebuild
+
+Open [the rear view with timing enabled](https://maxlang.github.io/spinshelf/dist/?boot=iron&view=heel&bench=1#aisle) and select **Time a rebuild**. The optional worker fetches up to four compressed files concurrently but decodes one 1200 × 1200 image at a time. It measures the manufacturer's eight references, generates a replacement mesh and transfers it to the viewer. Timings stay in the tab. Closing the viewer or pressing **Cancel** terminates the worker.
+
+- Processing includes image decoding, reading pixels, measuring the side and outsole, sampling colors and generating geometry.
+- Network wait counts only time blocked on the next image. Transfers can continue while a different photo is being processed.
+- Elapsed time also includes worker startup and transferring and decoding the mesh. The test starts from an open product panel, so it excludes initial page load and display textures.
+- The source order, camera alignment, component positions and rear landmarks are hand-calibrated for the 8111. Rebuilding uses those inputs. The test excludes discovering this calibration for an unfamiliar boot. Unseen surfaces and the opposite side remain estimates.
+
+Run `node tools/make-iron.mjs` to regenerate the mesh using the 1,379-byte measurements file and the shared shape code. To repeat the source measurements, make `sharp` and `curl` available, then run `node tools/fit-iron.mjs` before rebuilding. Recheck the landmarks if the gallery changes.
+
+For CPU timing, `node tools/time-iron.mjs PHOTO_DIR 20 4` uses the eight original WebP inputs named `1.webp` through `8.webp` from a temporary directory. The last two arguments set the number of warm runs and parallel decodes. Local file reads and decoding are included. Network time is excluded. Every run checks its mesh byte for byte against the shipped model.
+
+On an AMD EPYC 9V74 host with Node 24, the median of 20 warm runs with one decode at a time was 256 ms. Four concurrent decodes reached 147 ms median and 250 ms at the 90th percentile. A five-run desktop Chrome test using the mobile layout measured 256 ms median for processing and 1.64 seconds median elapsed with image downloads. A physical phone and a different network will give different results.
 
 ### Walk down the aisle
 
@@ -123,7 +136,9 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | --- | --- |
 | boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
 | wayfinding.js, aisle-plan.js | Lock swipes to one axis and compute shelf and bay positions |
-| iron.js, iron-sources.js, tools/ | Build, texture and render the fitted 8111 |
+| iron.js, iron-sources.js, iron-heel.js | Calibrate and render the fitted 8111 |
+| iron-measure.js, iron-build.js, tools/ | Measure reference photos and build the mesh in Node or in a browser |
+| iron-bench.js, iron-timing.js | Time optional worker builds and report results on the device |
 | aisle.js, aisle-canvas.js, aisle.css, walk-import.js | Project the aisle and stream local or remote catalog previews |
 | gestures.js | Resolve pickup, pan, tilt, list slots and compact rows |
 | boots.js, boots.css | Lay out the boot shelves, comparison and lists |

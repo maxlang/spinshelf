@@ -594,7 +594,9 @@ test('mobile walk reuses its canvas pool, skips image encodes and releases buffe
 import {stopAt,beginSwipe,trackSwipe,destination} from './dist/wayfinding.js';
 import {readFileSync} from 'node:fs';
 import {decodeIron,renderIron,finishIron} from './dist/iron.js';
-import {gallery} from './dist/iron-sources.js';
+import {gallery,rearView} from './dist/iron-sources.js';
+import {buildIron} from './dist/iron-build.js';
+import {newFit,measureIron} from './dist/iron-measure.js';
 
 function swipe(here,points,time=220,cancel=false,count=100){
   const g=beginSwipe(9,0);
@@ -653,7 +655,7 @@ test('the preprocessed mesh is valid, fits 16-bit indices and has distinct upper
   assert.ok(v.every(Number.isFinite)&&i.every(idx=>idx*12<v.length));
   assert.ok(v.some((n,j)=>j%12===9&&n<-.9));
   assert.ok(v.some((n,j)=>j%12===9&&n>.9));
-  assert.deepEqual(textures,[null,null]);
+  assert.deepEqual(textures,[null,null,null]);
   assert.throws(()=>decodeIron(new ArrayBuffer(11)),/fit data/);
 });
 test('the untextured 8111 has a curved asymmetric outsole, a raised toe and a separate heel',()=>{
@@ -697,9 +699,81 @@ test('detail photos request no storage or credentials and closing a viewer cance
   });
   await finishIron(m,()=>controller.abort(),controller.signal);
   assert.deepEqual(seen,[[gallery[0],'no-store','omit',controller.signal]]);
-  assert.deepEqual(m.textures,[null,null]);
+  assert.deepEqual(m.textures,[null,null,null]);
   seen.length=0;
   await finishIron(m,()=>{},new AbortController().signal);
-  assert.deepEqual(seen.map(x=>x[0]),[gallery[0],gallery[4]]);
-  assert.deepEqual(m.textures,[null,null]);
+  assert.deepEqual(seen.map(x=>x[0]),[gallery[0],rearView,gallery[4]]);
+  seen.length=0;
+  await finishIron(m,()=>{},new AbortController().signal,true);
+  assert.deepEqual(seen.map(x=>x[0]),[rearView,gallery[0],gallery[4]]);
+  assert.ok(seen.every(([,cache,credentials])=>cache==='no-store'&&credentials==='omit'));
+  assert.deepEqual(m.textures,[null,null,null]);
+});
+test('portable 8111 builder reproduces the shipping mesh from numeric measurements alone',()=>{
+  const fit=JSON.parse(readFileSync(new URL('./tools/iron-fit.json',import.meta.url)));
+  const binary=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
+  assert.ok(binary.equals(new Uint8Array(buildIron(fit))));
+  assert.ok(binary.length<502000);
+});
+test('the browser and server measure the same silhouette, sole and leather color for RGBA and RGB',()=>{
+  const datasets=[];
+  for(const channels of [3,4]){
+    const pixels=new Uint8Array(1200*1200*channels).fill(255),fit=newFit();
+    for(let y=117;y<1080;y++)for(let x=380;x<=770;x++){
+      const index=(y*1200+x)*channels;
+      pixels[index]=105;pixels[index+1]=61;pixels[index+2]=44;
+    }
+    measureIron(fit,4,pixels,channels);
+    for(let y=500;y<850;y++)for(let x=380;x<1100;x++){
+      const index=(y*1200+x)*channels;
+      pixels[index]=105;pixels[index+1]=61;pixels[index+2]=44;
+    }
+    measureIron(fit,0,pixels,channels);
+    assert.deepEqual(fit.plan[0],[117,380,770]);
+    assert.deepEqual(fit.instep.at(-1),[1040,500]);
+    assert.deepEqual(fit.colors[4],[105,61,44]);
+    datasets.push(fit);
+  }
+  assert.deepEqual(datasets[0],datasets[1]);
+  assert.throws(()=>measureIron(newFit(),4,new Uint8Array(1200*1200*3).fill(255),3),/Outsole/);
+});
+test('the heel texture wraps around both quarters, fades onto the sides and stays off the front',()=>{
+  const m=fittedExample(),w=320,h=220,frame=new Uint8ClampedArray(w*h*4);
+  const testTex=new Uint8ClampedArray(320*640*4);
+  for(let j=0;j<testTex.length;j+=4){testTex[j]=250;testTex[j+3]=255;}
+  m.textures[2]=testTex;
+  function coverage(yaw){
+    renderIron(m,w,h,yaw,.045,156,frame);
+    let hits=0,colored=0;
+    for(let j=0;j<frame.length;j+=4)if(frame[j+3]){
+      hits++;if(frame[j]-frame[j+1]>102)colored++;
+    }
+    return colored/hits;
+  }
+  assert.ok(coverage(-Math.PI/2)>.75);
+  assert.ok(coverage(-.9)>.25&&coverage(-2.3)>.25);
+  assert.ok(coverage(0)<.15&&coverage(Math.PI)<.15);
+  assert.equal(coverage(Math.PI/2),0);
+  for(const [j,t] of m.rear.entries()){
+    if(j%3!==0||!t)continue;
+    assert.ok(m.rear[j+1]>=0&&m.rear[j+1]<319);
+    assert.ok(m.rear[j+2]>=0&&m.rear[j+2]<639);
+  }
+});
+test('the fitted rear has a continuous leather center with a slightly wider lower heel',()=>{
+  const m=fittedExample(),w=330,h=300,out=new Uint8ClampedArray(w*h*4);
+  renderIron(m,w,h,-Math.PI/2-.044,.112,221,out);
+  function row(y){
+    const pixels=Array.from({length:w},(_,x)=>out[4*(y*w+x)+3]);
+    const first=pixels.indexOf(255),last=pixels.lastIndexOf(255);
+    assert.ok(first>0&&last<w-1&&last>first);
+    assert.ok(pixels.slice(first,last+1).every(a=>a===255));
+    return last-first+1;
+  }
+  const shaft=row(82);
+  assert.ok(row(185)>shaft);
+  for(const y of [75,96,120,145,162,185,205]){
+    const center=Array.from({length:11},(_,i)=>out[4*(y*w+160+i)]);
+    assert.ok(Math.max(...center)-Math.min(...center)<32);
+  }
 });

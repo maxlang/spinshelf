@@ -5,8 +5,8 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=7';
-import {loadIron,finishIron} from './iron.js';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=8';
+import {loadIron,finishIron} from './iron.js?v=8';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -866,7 +866,11 @@ function startViewer(r,model){
   let angle=full?.68:orientation[camera]||.38,spin=false,previous=0,dirty=true,hand=null,velocity=0;
   const spinButton=$('spinBoot');
   let pitch=full?.16:.054,zoom=1,held=0,pinch=0,initialZoom=1;
-  const presets=[['sideBoot',0,.045],['frontBoot',Math.PI/2,.045],['backBoot',-Math.PI/2,.045]];
+  // Align the heel camera with the long axis of the asymmetric last.
+  const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
+  const heelFirst=full&&new URLSearchParams(location.search).get('view')==='heel';
+  if(heelFirst)[angle,pitch]=heel;
+  const presets=[['sideBoot',0,.045],['frontBoot',Math.PI/2,.045],['backBoot',...heel]];
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
@@ -916,7 +920,7 @@ function startViewer(r,model){
   for(const [id,y,p] of presets)$(id).onclick=()=>setAngle(y,p);
   if($('soleBoot')&&!full){
     $('topBoot').remove();$('soleBoot').remove();
-    $('fitCaption').textContent='Illustrated preview';
+    $('fitCaption').textContent='Illustrated preview';$('ironBench')?.remove();
   }
   function liftModel(){
     if(!hand||v!==viewer||fingers.size>1)return;
@@ -980,9 +984,18 @@ function startViewer(r,model){
   for(const el of document.querySelectorAll('#angleButtons button'))el.disabled=false;
   if(full){
     v.abort=new AbortController();
-    finishIron(model,()=>{dirty=true;tick();},v.abort.signal).then(()=>{
+    if($('ironBench')){
+      import('./iron-timing.js').then(({timingPanel})=>{
+        if(v!==viewer)return;
+        timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
+          model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;
+          model.screen=null;dirty=true;tick();
+        });
+      }).catch(()=>{if(v===viewer)$('ironBench').hidden=true;});
+    }
+    finishIron(model,()=>{dirty=true;tick();},v.abort.signal,heelFirst).then(()=>{
       if(v!==viewer)return;
-      $('fitCaption').textContent='8-view fit · '+(model.textures.every(Boolean)?'Live leather and tread detail':'Approximate finish');
+      $('fitCaption').textContent=model.textures.every(Boolean)?'8111 · Live leather, heel and tread detail':'8111 · Approximate finish';
     });
   }
 }
@@ -1022,7 +1035,12 @@ function detail(r){
    </div>
    <div class="facts">
     <div class="maker"></div><h2 id="detailTitle"></h2><p class="variant"></p>
-    ${r.id==='iron'?'<p id="fitCaption">8-view fit · Red Wing 8111</p>':''}
+    ${r.id==='iron'?'<p id="fitCaption">8111 · Fitted from nine views</p>':''}
+    ${r.id==='iron'&&new URLSearchParams(location.search).has('bench')?`
+      <section id="ironBench" aria-label="Device benchmark">
+       <button type="button" class="primary" disabled>Time a rebuild</button>
+       <output aria-live="polite">Measure 8 photos and rebuild with the fitted heel on this device.</output>
+      </section>`:''}
     <div class="stats"><div><span>Value kept</span><strong>${percent(r.kept)}</strong></div><div><span>Median sale</span><strong>${money(r.sold)}</strong></div><div><span>New price</span><strong>${money(r.retail)}</strong></div></div>
     <div class="retentionLine"><span style="width:${r.kept*100}%"></span></div>
     <p class="range">${r.sales.length} gently used sales · ${money(r.min)} to ${money(r.max)}</p>
@@ -1053,7 +1071,8 @@ function detail(r){
 $('details').onclose=()=>{
   const current=new URL(location.href);
   if(current.searchParams.get('boot')==='iron'){
-    current.searchParams.delete('boot');window.history.replaceState(window.history.state,'',current);
+    for(const key of ['boot','view','bench'])current.searchParams.delete(key);
+    window.history.replaceState(window.history.state,'',current);
   }
   stopViewer();focusBoot=null;$('detailContents').replaceChildren();
   if($('compareSheet').open)renderComparison();
