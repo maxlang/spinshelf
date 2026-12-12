@@ -20,7 +20,7 @@ const sole={source:gallery[4],box:[405,109,366,979],polar:-1};
 export const photoPoses=[
   {label:'Side',yaw:0,pitch:.045,crop:profile,mirror:true},
   {label:'Quarter',yaw:.61,pitch:.046,crop:quarter,mirror:true},
-  {label:'Front',yaw:half-.055,pitch:.145,crop:front},
+  {label:'Front',yaw:half-.055,pitch:.245,crop:front},
   {label:'Quarter',yaw:Math.PI-.76,pitch:.052,crop:quarter},
   {label:'Side',yaw:Math.PI,pitch:.045,crop:profile},
   {label:'Back quarter',yaw:-Math.PI+.7,pitch:.026,crop:rearQuarter,mirror:true},

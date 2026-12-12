@@ -970,3 +970,74 @@ test('cancelling or changing photos cannot reveal stale pixels and failure keeps
   const fourth=layer.load(photoPoses[5]);layer.dispose();const last=image();
   pending[3].ok(last);await fourth;assert.equal(last.width,0);assert.equal(attached.size,0);
 });
+
+import {roundOutline,fitForefoot} from './dist/forefoot.js';
+import {auditIron} from './tools/check-toe.mjs';
+import {fitRecord,fitPair,trace} from './tools/fit-toes.mjs';
+
+test('the shipped toe loses the ribbing without increasing the mesh budget',()=>{
+  const before=readFileSync(new URL('./dist/assets/iron-v10.bin',import.meta.url));
+  const after=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
+  const old=auditIron(before),current=auditIron(after);
+  assert.equal(after.length,before.length);
+  assert.equal(current.sections.length,25);
+  assert.ok(old.worstDent>1&&old.worstTurn>20);
+  assert.ok(current.worstDent<.15&&current.worstTurn<15);
+});
+
+test('the smooth toe preserves left and right offsets and scales with the source',()=>{
+  const build=(scale,mirror)=>{
+    const plan=Array.from({length:101},(_,i)=>{
+      const r=Math.sqrt(i*(100-i))*.34,c=mirror*(3-i*.02);
+      return [i*scale,(c-r)*scale,(c+r)*scale];
+    });
+    const outline=roundOutline(plan);
+    assert.equal(outline(0)[1],0);
+    assert.ok(outline(.2)[0]*mirror>2);
+    const profile=[[55,-21],[70,-19],[85,-14],[95,-9]].map(p=>p.map(v=>v*scale));
+    return fitForefoot({outline,profile,tip:100*scale,heel:0,base:()=>0});
+  };
+  const A=build(1,1),B=build(3,1),C=build(1,-1);
+  for(const x of [72,81,95,99,100])for(const side of [-1,1])for(const reach of [x,(x+100)/2,100]){
+    const a=A(x,reach,side),b=B(x*3,reach*3,side),c=C(x,reach,-side);
+    a.forEach((v,i)=>{
+      assert.ok(Math.abs(v*3-b[i])<1e-7);
+      assert.ok(Math.abs(v-(i===2?-1:1)*c[i])<1e-7);
+    });
+  }
+  assert.deepEqual(A(100,100,-1),A(100,100,1));
+  assert.throws(()=>roundOutline([[0,0,1],[1,0,3],[1,0,4],[4,0,2]]),/Invalid/);
+});
+
+test('batch output is a connected open toe with a single tip and responds to width',()=>{
+  const side=Array.from({length:801},(_,i)=>[i,i<772?700-Math.sqrt(225*(772-i)):720,746]);
+  const sole=w=>Array.from({length:801},(_,i)=>{
+    const r=w*Math.sqrt(i*(800-i));
+    return [i,500-r,500+r];
+  });
+  const a=fitPair(side,sole(.34)),b=fitPair(side,sole(.37));
+  assert.equal(a.vertices.length,32*41+1);
+  assert.equal(a.faces.length,40*63);
+  assert.ok(a.dent<.25&&a.turn<15&&a.sideP95<1&&a.soleP95<1);
+  const width=m=>m.vertices[40][2]-m.vertices[0][2];
+  assert.ok(width(b)>width(a)*1.07);
+  const edges=new Map();
+  for(const f of a.faces){
+    assert.equal(new Set(f).size,3);
+    for(let j=0;j<3;j++){
+      assert.ok(a.vertices[f[j]]?.every(Number.isFinite));
+      const edge=[f[j],f[(j+1)%3]].sort((u,v)=>u-v).join(',');
+      edges.set(edge,1+(edges.get(edge)||0));
+    }
+  }
+  assert.ok([...edges.values()].every(n=>n===1||n===2));
+  assert.equal([...edges.values()].filter(n=>n===1).length,40+2*32);
+  assert.throws(()=>fitPair(side.map(([x])=>[x,550,700]),sole(.34)),/separate upper/);
+});
+
+test('reject a cropped close-up and skip unsupported families before decoding',async()=>{
+  const size=80,pixels=new Uint8ClampedArray(4*size*size);
+  for(let j=3;j<pixels.length;j+=4)pixels[j]=255;
+  assert.throws(()=>trace({pixels,size},'sole'),/cropped/);
+  await assert.rejects(fitRecord({family:'moc'},()=>assert.fail('unexpected decode')),/template/);
+});

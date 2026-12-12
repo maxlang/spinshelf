@@ -7,7 +7,7 @@ const W=640,HEELS=W/2;
 const side={x:168,y:392,w:912,h:608};
 const frontCrop={x:304,y:340,w:368,h:556};
 const crop={x:380,y:84,w:330,h:660};
-export function decodeIron(buffer){
+export function decodeIron(buffer,baseline=false){
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
   if(8+14*n+2*len!==buffer.byteLength||n>65535)throw Error('Unexpected fit data');
   const v=new Float32Array(n*12),rear=new Float32Array(n*3),frontUV=new Float32Array(n*3);
@@ -29,7 +29,10 @@ export function decodeIron(buffer){
       const front=taper(753,800,x);
       const across=Math.min(1,Math.abs(z-15)/139);
       const bend=front*(1-taper(805,858,y))*(1-taper(.58,1,across));
-      v[a+10]=Math.min(x-side.x,side.w-2)-bend*(2+11*taper(913,1046,x));
+      // The cap seam arches toward the nose in plan view. Bend its
+      // existing stitches with that arc without adding a geometric ridge.
+      const arch=baseline?0:20*taper(760,860,x)*(1-taper(878,964,x))*(1-across*across);
+      v[a+10]=Math.min(x-side.x,side.w-2)-bend*(2+11*taper(913,1046,x))-arch;
       v[a+11]=y-side.y+bend*(32-.13*(z-15));
     }
     // Hardware and laces are physical pieces here. Fade the photographed
@@ -89,17 +92,17 @@ async function material(urlIn,slot,signal){
     return ctx.getImageData(0,0,c.width,c.height).data;
   }finally{URL.revokeObjectURL(url);c.width=0;img.removeAttribute('src');}
 }
-export async function loadIron(){
-  const res=await fetch(new URL('assets/iron.bin?v=9',import.meta.url));
+export async function loadIron(baseline=false){
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':'assets/iron.bin?v=11',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
-  return decodeIron(await res.arrayBuffer());
+  return decodeIron(await res.arrayBuffer(),baseline);
 }
-export async function finishIron(model,update,signal,heelFirst=false){
+export async function finishIron(model,update,signal,heelFirst=false,slots=null){
   const views=[[0,gallery[0]],[3,gallery[6]],[2,rearView],[1,gallery[4]]];
   if(heelFirst)views.unshift(...views.splice(2,1));
   for(const [slot,urlIn] of views){
     if(signal.aborted)return;
-    if(model.textures[slot]||(slot===3&&!model.textures[0]))continue;
+    if((slots&&!slots.includes(slot))||model.textures[slot]||(slot===3&&!model.textures[0]))continue;
     try{
       const rgba=await material(urlIn,slot,signal);
       if(signal.aborted)return;

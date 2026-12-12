@@ -1,4 +1,4 @@
-import {loadIron,finishIron,renderIron} from './iron.js?v=10';
+import {loadIron,finishIron,renderIron} from './iron.js?v=11';
 
 const $=s=>document.querySelector(s);
 const cards=Array.from(document.querySelectorAll('article'),el=>({
@@ -92,7 +92,7 @@ outline.onclick=()=>{
   refresh();
 };
 async function start(){
-  const [atlas,uv,colors,fit]=await Promise.all([asset('outlines.png'),asset('uv.png'),asset('neural.webp'),loadIron()]);
+  const [atlas,uv,colors,fit]=await Promise.all([asset('outlines.png'),asset('uv.png'),asset('neural.webp'),loadIron(true)]);
   masks=pixels(atlas);lookup=pixels(uv);trip=colors;model=fit;refresh();
   let leather=false;
   await finishIron(model,()=>{

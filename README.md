@@ -26,6 +26,64 @@ The viewer loads the 491 kB mesh on demand. It requests profile, tongue and toe,
 
 While the fitted boot turns, a small filter smooths high-contrast edges. When it stops, the viewer takes four separate color and depth samples per pixel and averages them according to coverage. It computes a strip each frame, reuses up to 1.25 MiB of color and depth scratch space and presents the completed image in one step. The final canvas is capped at 640,000 pixels on the compact path and 880,000 on desktop. Those limits exclude the source textures, display buffers and browser overhead. A new turn interrupts refinement. Closing the viewer cancels outstanding work and releases the buffers. The aisle keeps its separate thumbnail budget.
 
+### The round toe
+
+[Compare the original and revised toe](https://maxlang.github.io/spinshelf/dist/toe.html) or [turn the revised 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&view=front#aisle). Select **Quarter** and **Shape only** in the comparison to isolate the shoulder of the toe. Both sides use the same camera and lighting. The original mesh loads only in the two comparison pages.
+
+The earlier upper inherited local changes in the tread outline. Each horizontal ring sampled that outline over its own length, so the same notch appeared at different positions up the leather. A small bump was also modeled into the cap seam. The new fit smooths the center and half-width of the sole independently over about 2% of boot length, preserving the offset of the inside edge. It builds a continuous arch at each position from that width and the height in the profile. It rolls under at the welt. The thread follows the cap in the texture. The tread, hooks and cords remain separate geometry. Both meshes contain 20,254 vertices and 34,560 triangles and occupy 490,924 bytes.
+
+Run the first check with Node alone. The second uses the optional sharp package, as does the batch pilot below.
+
+```sh
+node tools/check-toe.mjs dist/assets/iron-v10.bin dist/assets/iron.bin
+node tools/check-outlines.mjs
+```
+
+| 8111 measurement | Original | Revised |
+|---|---:|---:|
+| Largest local dip as a fraction of slice width | 1.282% | 0.056% |
+| Largest change of slope angle | 25.4° | 10.9° |
+| Front pair silhouette overlap | 71.27% | 71.77% |
+| Overhead pair silhouette overlap | 87.08% | 87.23% |
+| Mean across the four silhouettes | 79.17% | 79.50% |
+
+The first test intersects the decoded triangles at 25 positions from 72% through 96% of upper length. In each slice it measures the width near the crown and samples the central 80% at 33 points. A dip is how far a point falls below the line between its neighbors 5% of that width to either side. This catches ribs on round toes. It would penalize intentional seams on other shapes. The second test reuses the reference masks and fixed cameras from the original experiment and checks that the baseline projection matches pixel for pixel. The overlap difference is small. Neither measure establishes photorealism. These views have been inspected during development, so use fresh angles for an independent acceptance test.
+
+### Repeat the fit across a catalog
+
+The pilot fits the front 30% of a round-toe upper as an open OBJ surface. It uses the same outline and arch code as the complete 8111. The 8111 viewer still uses hand calibration for the rest of the boot and for texture registration. No other listing receives an automatic 3D badge.
+
+For the optional tools install sharp in your Node environment (tested with 0.35.6). The online replay uses curl and the gallery positions and SHA-256 checksums in `tools/toe-pilot.json`. It decodes the source photos in memory and flags missing or changed inputs. Each run needs an empty destination so yesterday's mesh cannot survive a failed fit.
+
+```sh
+npm install --no-save --package-lock=false sharp@0.35.6
+WORK=$(mktemp -d)
+node tools/toe-pilot.mjs "$WORK/pilot"
+cat "$WORK/pilot/report.json"
+```
+
+For a local catalog, supply a JSON array of records like the one below. Paths are relative to the manifest file. Run `node tools/fit-toes.mjs manifest.json "$WORK/local"`. This command works offline.
+
+```json
+[
+  {"id":"8111","family":"round","side":"8111-profile.webp","sole":"8111-sole.webp"}
+]
+```
+
+Use a single upright boot facing right and a single sole with the toe pointing up. Both need plain, light backgrounds and clear margins. The fitter takes the toe family from catalog metadata and assumes the views are of the same variant. It checks orientation, bounds, the step down to the welt and fit quality. For each contour it estimates a curve from sparse samples and measures the 95th percentile error at intervening scanlines. The pilot sends a row to review if either error exceeds 1% of length, the maximum dip exceeds 0.25% of local width or the slope changes by over 15°. These are provisional limits. Agreement with the two inputs says little about the hidden side.
+
+| Trial record | Side error | Sole error | Output |
+|---|---:|---:|---|
+| Iron Ranger 8111 | 0.20% | 0.19% | Candidate toe |
+| Iron Ranger 8085 | 0.16% | 0.19% | Candidate toe |
+| Blacksmith 3345 | 0.14% | 0.12% | Candidate toe |
+| Beckman 9422 | — | — | Review. Fifth gallery image was a close-up |
+| Classic Moc 875 | — | — | Review. Supplied moc family requires a separate template |
+
+Both Iron Rangers share the same sole image by checksum. This is a test of the workflow on two distinct outsole images among the successes. Three candidates from five selected entries cannot predict catalog yield. In one local CPU run the median of nine warm batches was 98 ms per candidate across those three entries. That includes file reads, decoding, fitting, geometric checks and OBJ output. It excludes fetching, photo selection, manual review, texture projection and the rest of the boot.
+
+For production, group assets by exact variant and camera direction. Check for duplicates and mismatched lacing. Fit each family offline, then compare the projected toe, seam and hardware to a separate three-quarter photo before enabling rotation. Cache the accepted mesh by template version and input hashes. Share it between colors only after confirming the same last, sole and construction. Keep original pictures available for close detail and use photos alone wherever the fit is uncertain. Evaluate success by family on a larger untouched set, recording approval rate, review minutes and false approvals.
+
 ### Zoom and Photo snap
 
 [Try Photo snap on the 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&snap=1&view=laces#aisle). Drag in either direction and let go. The mesh takes the shortest turn to the closest reference direction, then fades to the actual product photo. The badge distinguishes a photo, a mirrored photo and a 3D view. **Photo snap** is optional. Turn it off to inspect an arbitrary angle. Holding before moving lifts the boot at 1×. Starting a new turn, closing or switching boots cancels a pending photo. The model stays usable while an image loads or if a host is unavailable.
@@ -36,7 +94,7 @@ On a phone, turning, pinching or zooming expands the stage. The corner icon rest
 
 ### Reconstruction comparison
 
-[Compare the four methods](https://maxlang.github.io/spinshelf/dist/reconstruction.html) at 25°, 55° and 90° from the side. **Compare outlines** shows projected coverage versus a held-out camera. Only the comparison page requests the experimental assets. The neural inference jobs ran offline on CPU.
+This experiment retains the original v10 boot so the images match the recorded measurements. [Compare the four methods](https://maxlang.github.io/spinshelf/dist/reconstruction.html) at 25°, 55° and 90° from the side. **Compare outlines** shows projected coverage versus a held-out camera. Only the comparison page requests the experimental assets. The neural inference jobs ran offline on CPU.
 
 | Method | Front pair mean | Overhead pair mean | Four silhouettes | What stood out |
 | --- | ---: | ---: | ---: | --- |

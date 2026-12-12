@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f8f7f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+  <title>Iron Ranger · Toe comparison · Spinshelf</title>
+  <link rel="icon" href="assets/spin.svg">
+  <link rel="stylesheet" href="reconstruction.css">
+  <link rel="stylesheet" href="toe.css">
+  <script type="module" src="toe.js"></script>
+</head>
+<body>
+<header>
+  <a href="./#aisle"><img src="assets/spin.svg" width="32" height="32" alt="">Spinshelf</a>
+  <a class="action" href="./?boot=iron&amp;expand=1&amp;view=front#aisle">Rotate the boot</a>
+</header>
+<main>
+  <section class="intro">
+    <div class="product">Red Wing · 8111 · Amber Harness</div>
+    <h1>A rounder toe</h1>
+    <p>Slide across the boot to compare the curve on either side of the stitching.</p>
+  </section>
+  <section aria-label="Before and after">
+    <div id="stage">
+      <canvas id="after" width="900" height="690" aria-label="Revised toe"></canvas>
+      <canvas id="before" width="900" height="690" aria-label="Earlier toe"></canvas>
+      <div id="divider"><span><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5m8-10 5 5-5 5"/></svg></span></div>
+      <input id="split" type="range" min="0" max="100" value="50" aria-label="Amount of earlier model visible">
+      <button id="old" type="button">Before</button>
+      <button id="new" type="button">After</button>
+    </div>
+    <nav aria-label="Comparison controls">
+      <div role="group" aria-label="Camera angle">
+        <button aria-pressed="true">Front</button>
+        <button aria-pressed="false">Quarter</button>
+        <button aria-pressed="false">Top</button>
+      </div>
+      <button id="plain" aria-pressed="false">Shape only</button>
+    </nav>
+    <p id="status" role="status">Loading the two meshes…</p>
+  </section>
+  <section class="finding">
+    <h2>Where the ribs came from</h2>
+    <p>The old model copied small notches from the tread into the leather at slightly different positions on each layer. Now the leather follows a smooth curve from the center of the toe down to the sole. The two sides keep their different widths.</p>
+    <p>Across 25 slices of the 8111, the largest local inward dip went from <strong>1.28%</strong> to <strong>0.06%</strong> of the width at that slice. That measures the smoothness of the model. Across four front and overhead silhouettes, the overall outline match changed only slightly, from 79.2% to 79.5%.</p>
+    <details>
+      <summary>How the fit transfers to other boots</summary>
+      <p>A side photo gives the height of the toe. A sole photo gives the width at each point. The same fitting code produced partial toe surfaces for the 8111, the 8085 and the Blacksmith 3345. Both Iron Rangers used the same sole photo.</p>
+      <p>The Beckman 9422 sample had a close-up in the usual sole position. The Classic Moc 875 has a raised seam that needs a different shape. Both were set aside for review.</p>
+      <p>The other parts of the 8111 still use hand-set measurements. <a href="reconstruction.html">Compare the four original reconstruction methods.</a></p>
+    </details>
+  </section>
+</main>
+</body>
+</html>

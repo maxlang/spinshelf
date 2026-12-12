@@ -1,6 +1,7 @@
 // Calibrated loft for a single Iron Ranger 8111. All distances are in pixels
 // of the manufacturer's 1200px side view. x runs from heel to toe, y down.
 // The last and shaft interpolate constraints. They are not a metric scan.
+import {fitForefoot,roundOutline} from './forefoot.js';
 import {heelAt,taper} from './iron-heel.js';
 
 export function buildIron({plan,instep,colors}){
@@ -52,6 +53,7 @@ export function buildIron({plan,instep,colors}){
   // Independent medial and lateral boundaries. Smooth outsole edge ridges but
   // keep the heel centered to the inside of the forefoot.
   const sections=new Map();
+  const outline=roundOutline(plan.map(([s,a,b])=>[s,(a-588)*.906,(b-588)*.906]));
   function foot(t){
     if(sections.has(t))return sections.get(t);
     const y=1079-962*t;
@@ -61,6 +63,10 @@ export function buildIron({plan,instep,colors}){
     // rounded end instead of pinching the radius to zero with a line.
     const round=taper(.008,.025,t);
     const sample=[mix(-21,(a+b-1176)*.453,round),mix(Math.sqrt(t*872*147),(b-a)*.453,round)*clamp((1-t)*140)];
+    if(t>.55){
+      const front=outline(1-t);
+      for(let j=0;j<2;j++)sample[j]=mix(sample[j],front[j],taper(.55,.71,t));
+    }
     sections.set(t,sample);
     return sample;
   }
@@ -172,6 +178,11 @@ export function buildIron({plan,instep,colors}){
    [211,1048,844,848,150,.95],[215,1049,858,859,151,.98],[225,1045,870,868,151,1],[242,1039,878,876,150,1]
   ];
   const end=rows.length-1;
+  const maxToe=1049;
+  const forefoot=fitForefoot({
+    outline:s=>outline(s).map(x=>x*.927),
+    profile:instep.slice(5),heel:206,tip:maxToe,base:x=>ySole(x)-17
+  });
   function ring(level,theta){
     const j=clamp(Math.floor(level),0,end-1),f=level-j;
     const [back,toe,y0,y1,wide,blend]=rows[j].map((x,k)=>mix(x,rows[j+1][k],f));
@@ -200,12 +211,21 @@ export function buildIron({plan,instep,colors}){
     const zz=h.center+sign*breadth*arc;
     const z=mix(zz,across,taper(91,224,d));
     const rise=backstay(y,z,d,h);
-    // Keep the toe leather round over the forefoot. An inset at the
-    // cap seam and a slightly higher roll soften the otherwise flat crown.
+    // Leave the throat and raised facings in the shaft's coordinate system.
+    // Blend into sections at the physical x coordinate, independent of how
+    // far along the shoe each ring reaches.
     const front=taper(762,853,x)*(1-taper(843,910,y));
     const roll=front*(16*pow(abs(sin(theta)),2)-4);
-    const cap=taper(842,854,x)*(1-taper(856,904,x))*(1-taper(850,922,y));
-    return [shaft-dip*5-rise*(1-q),y+recess+roll-3*cap,z+sign*rise*arc];
+    const throat=[shaft-dip*5-rise*(1-q),y+recess+roll,z+sign*rise*arc];
+    const weight=taper(690,848,x)*taper(8.6,11,level);
+    if(!weight)return throat;
+    // The last rings turn underneath the widest part into the welt.
+    const u=clamp((level-17)/2),below=clamp((level-19)/2);
+    const reach=level<17?toe:maxToe-9*(1-u)**2-10*below*below;
+    const X=mix(back,reach,t);
+    const p=forefoot(X,reach,sign,below);
+    if(below)p[1]=ySole(X)-17+18*below;
+    return throat.map((v,i)=>mix(v,p[i],weight));
   }
   // The one-piece counter rounds over at the collar, wraps the shaft,
   // flares out over the ankle, and then continues to the welt. Integrate
@@ -315,7 +335,9 @@ export function buildIron({plan,instep,colors}){
       const circle=(u,r,d)=>plus(plus(plus(center,normal,d),tangent,cos(TAU*u)*r),up,sin(TAU*u)*r);
       grid(14,6,(u,v)=>circle(u,10+2.35*cos(TAU*v),2.6*sin(TAU*v)),color(brass,1.15),true,true);
       if(index<3){
-        grid(14,5,(u,v)=>circle(u,[6,6,12,12,9,0][Math.round(v*5)],v*14),color(brass,1.14),true);
+        // A post under a shallow cap, leaving room for the cord behind it.
+        grid(14,5,(u,v,i,j)=>circle(u,[6,6,12,12,10.8,0][j],[0,8,8,11,12.4,12.65][j]),
+          (_,u,v)=>color(brass,v<.35?.62:1.14),true);
       }else grid(14,1,(u,v)=>circle(u,10*v,1),color([26,15,12]),true);
       if(index===laceLevels.length-1&&side===-1)continue;
       const other=laceLevels[index+1]??level;
@@ -325,10 +347,16 @@ export function buildIron({plan,instep,colors}){
       const cord=t=>{
         const p=plus(start,sub(finish,start),t),toe=taper(3.2,7,level);
         const bend=Math.sin(t*PI);
-        const height=5+Math.min(1,bend*3)*4+bend*(side>0?5:15);
-        return [p[0]+height*(1-.30*toe),p[1]-height*(.19+.73*toe),p[2]];
+        const crossing=side>0?5:15;
+        const height=4+Math.min(1,bend*3)*4+bend*crossing;
+        // The pivot is behind the speed hook. Ease the cord over its
+        // shoulder and bow it slightly across the padded tongue.
+        const hook=(index<3?1-t:0)+(index<2?t:0);
+        const tension=hook*(1-bend)*8;
+        const curve=bend*(4+2.7*side*Math.cos(PI*t))*(1-toe*.7);
+        return [p[0]+height*(1-.30*toe)+tension,p[1]-height*(.19+.73*toe)-curve,p[2]+side*tension];
       };
-      tube(cord,4.95,(_,u,t)=>color([46,33,29],1+.2*cos(u*TAU*2+t*TAU*7)),14,7);
+      tube(cord,4.45,(_,u,t)=>color([47,36,33],1+.26*cos(u*TAU*2+t*TAU*7)),14,7);
     }
   }
   // 14 bytes per vertex. Coordinates use quarter pixels, normals use signed

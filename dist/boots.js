@@ -1,4 +1,4 @@
-import {nearestPhoto,photoLayer} from './iron-snap.js?v=10';
+import {nearestPhoto,photoLayer} from './iron-snap.js?v=11';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
 import {createAisle,displaySequence} from './aisle.js?v=7';
@@ -7,8 +7,8 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=10';
-import {loadIron,finishIron,refineIron} from './iron.js?v=10';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=11';
+import {loadIron,finishIron,refineIron} from './iron.js?v=11';
 import {openPhotos} from './iron-photos.js?v=9';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
@@ -923,7 +923,9 @@ function startViewer(r,model){
   const heelFirst=firstView==='heel';
   if(firstView==='laces'){angle=snapMode?Math.PI-.76:.8;pitch=.22;}
   if(heelFirst)[angle,pitch]=heel;
-  const presets=[['sideBoot',0,.045],['frontBoot',full?Math.PI/2-.055:Math.PI/2,full?.145:.045],['backBoot',...heel]];
+  const front=full?[Math.PI/2-.055,.245]:[Math.PI/2,.045];
+  if(firstView==='front')[angle,pitch]=front;
+  const presets=[['sideBoot',0,.045],['frontBoot',...front],['backBoot',...heel]];
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
@@ -1172,7 +1174,7 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=9').then(({timingPanel})=>{
+      import('./iron-timing.js?v=11').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1246,7 +1248,7 @@ function detail(r){
     <div class="specGroup"></div>
     <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
     <div class="source"></div>
-    ${r.id==='iron'?'<a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
+    ${r.id==='iron'?'<a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;

@@ -1,0 +1,67 @@
+[
+  {
+    "id": "8111",
+    "family": "round",
+    "source": "https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html",
+    "side": {
+      "url": "https://embed.widencdn.net/img/redwing/vhngyoup5h/1200x1200px/RW08111C_MUL_N1_0418.webp?color=F2F2F2&crop=no&keep=S&position=S",
+      "sha256": "104a9530c4552adf6ff4b197ba94d9c87f89375b41f5e75ba105082b1f89a493"
+    },
+    "sole": {
+      "url": "https://embed.widencdn.net/img/redwing/thqjxrlmmx/1200x1200px/RW08111C_MUL_N6_0418.webp?color=F2F2F2&crop=no&keep=S&position=S",
+      "sha256": "3dd22e8d5ae2eb4150212231654e31efff8d549fb2994a54f89bbe2921c48ad2"
+    }
+  },
+  {
+    "id": "8085",
+    "family": "round",
+    "source": "https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger--08085.html",
+    "side": {
+      "url": "https://embed.widencdn.net/img/redwing/fcwacxemrq/1200x1200px/RW08085C_MUL_N1_0416.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "25071abae5ddec48114e5ffae1eff25e98357bbb56db81a63a36b98fba371f60"
+    },
+    "sole": {
+      "url": "https://embed.widencdn.net/img/redwing/74v15gxywg/1200x1200px/RW08085C_MUL_N6_0416.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "3dd22e8d5ae2eb4150212231654e31efff8d549fb2994a54f89bbe2921c48ad2"
+    }
+  },
+  {
+    "id": "3345",
+    "family": "round",
+    "source": "https://www.redwingshoes.com/mens/heritage/blacksmith-03345.html",
+    "side": {
+      "url": "https://embed.widencdn.net/img/redwing/scgnvtowyi/1200x1200px/RW03345C_MUL_N1_0618.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "7a1a3c10f94e69af7349464a7314f5872c594e1f7d4be3b795b0ce321978cdb7"
+    },
+    "sole": {
+      "url": "https://embed.widencdn.net/img/redwing/zqaf3w9u6g/1200x1200px/RW03345C_MUL_N6_0618.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "866f3c12b5a705de8e4fadb5f6eff9195a2638e567f06b833f781e04dfb5fdc7"
+    }
+  },
+  {
+    "id": "9422",
+    "family": "round",
+    "source": "https://www.redwingshoes.com/mens/heritage/beckman--09422.html",
+    "side": {
+      "url": "https://embed.widencdn.net/img/redwing/abeoikcvvz/1200x1200px/RWH_09422_MUL_N1_1023.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "d4ec5415e12b1d23c54114037f3878d31b0c62cf9f585420fdea9c5d7f8929ba"
+    },
+    "sole": {
+      "url": "https://embed.widencdn.net/img/redwing/npkfwhj3e5/1200x1200px/RW09422_MUL%20N6_0313.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "51c542950e49cfadb7c6e422390a24ffcebf501ce50e43a02c473c95b3ca5ffc"
+    }
+  },
+  {
+    "id": "875",
+    "family": "moc",
+    "source": "https://www.redwingshoes.com/mens/heritage/classic-moc/classic-moc-00875.html",
+    "side": {
+      "url": "https://embed.widencdn.net/img/redwing/s24jzuhfeb/1200x1200px/RW00875C_MUL_N1_1115.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "4d8f4d297979837c3f79fc878b321802bdbfb5249f880dcd9f3dd3c10cb730de"
+    },
+    "sole": {
+      "url": "https://embed.widencdn.net/img/redwing/ym6ja5g1ig/1200x1200px/RW00875C_MUL_N6_0315.webp?keep=S&position=S&crop=no&color=F2F2F2",
+      "sha256": "4cb655436921684cee11de8c796e44cffe81d97bdb50f42485475ad1fd75a1b7"
+    }
+  }
+]
