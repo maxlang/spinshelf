@@ -1,7 +1,10 @@
+import {contour} from './silhouette.js';
 // The prototype's one pre-fitted model. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
+import {loadOutsole,soleLevel} from './outsole.js';
+import {studioLight,removeMatte} from './studio-light.js';
 import {FACING} from './iron-trim.js';
-import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto} from './iron-finish.js';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=13';
 import {gallery,rearView} from './iron-sources.js?v=8';
 import {heelAt,taper} from './iron-heel.js';
 const W=640,HEELS=W/2;
@@ -55,6 +58,10 @@ export function decodeIron(buffer,baseline=false){
       const gap=Math.min(Math.hypot(x-500,y-500),Math.hypot(x-523,y-560),Math.hypot(x-545,y-604));
       v[a+9]*=taper(19,36,gap);
     }
+    // The modeled return replaces the same short black mark in the side
+    // photo. Preserve the three lower rows where the two panels meet.
+    if(trimmed&&t>0&&x>711&&x<810&&y>665&&y<796)
+      v[a+9]*=1-taper(711,735,x)*(1-taper(771,810,x))*taper(665,727,y)*(1-taper(770,786,y));
     // A fixed, feathered projection on the heel. The image stays pinned
     // to the surface regardless of camera direction.
     const mix=d.getUint8(b+13)/255;
@@ -86,6 +93,7 @@ export function decodeIron(buffer,baseline=false){
   return {kind:'boot',fitted:true,finish:trimmed?makeFinish(v):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
 async function material(urlIn,slot,signal){
+  if(slot===1)return loadOutsole(urlIn,signal);
   const res=await fetch(urlIn,{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal});
   if(!res.ok)throw Error('Material unavailable');
   const img=new Image(),url=URL.createObjectURL(await res.blob());
@@ -110,23 +118,35 @@ async function material(urlIn,slot,signal){
       const a=img.naturalWidth/760;
       ctx.drawImage(img,crop.x*a,crop.y*a,crop.w*a,crop.h*a,0,0,HEELS,W);
     }else ctx.drawImage(img,0,0,W,W);
-    return ctx.getImageData(0,0,c.width,c.height).data;
+    const data=ctx.getImageData(0,0,c.width,c.height).data;
+    return slot===4?data:removeMatte(data,c.width);
   }finally{URL.revokeObjectURL(url);c.width=0;img.removeAttribute('src');}
 }
 export async function loadIron(baseline=false,previous=false){
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=12',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/iron.bin?v=13',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
-  return decodeIron(await res.arrayBuffer(),baseline);
+  const model=decodeIron(await res.arrayBuffer(),baseline);
+  if(model.finish){
+    try{
+      const r=await fetch(new URL('assets/iron-light.bin?v=13',import.meta.url));
+      const map=r.ok&&new Uint8Array(await r.arrayBuffer());
+      if(map.length===model.mesh.v.length/12)model.light=map;
+    }catch{} // The procedural contact pass still works offline.
+  }
+  return model;
 }
-export async function finishIron(model,update,signal,heelFirst=false,slots=null){
+export async function finishIron(model,update,signal,heelFirst=false,slots=null,soleFirst=false){
   const views=[[0,gallery[0]],[3,gallery[6]],[2,rearView],[1,gallery[4]]];
   if(model.finish)views.push([4,gallery[7]]);
+  if(soleFirst)views.unshift(...views.splice(3,1));
   if(heelFirst)views.unshift(...views.splice(2,1));
   for(const [slot,urlIn] of views){
     if(signal.aborted)return;
     if(slot===4&&(!model.textures[0]||model.finish.photoGrain))continue;
     if((slots&&!slots.includes(slot))||model.textures[slot]||(slot===3&&!model.textures[0]))continue;
     try{
+      if(slot===1&&soleFirst&&await soleDetail(model,signal)){update();continue;}
+      if(signal.aborted)return;
       const rgba=await material(urlIn,slot,signal);
       if(signal.aborted)return;
       if(slot===4){
@@ -148,9 +168,22 @@ export async function seamDetail(model,signal){
     return true;
   }catch{return false;}
 }
+// Upgrade only when the underside is being inspected. Keep the original
+// chart on any decode, orientation, network or cancellation failure.
+export async function soleDetail(model,signal){
+  const old=model.textures[1];
+  if(signal.aborted||old?.scale>=2)return false;
+  try{
+    const map=await loadOutsole(gallery[4],signal,true);
+    if(signal.aborted||map.scale<2||old!==model.textures[1])return false;
+    model.textures[1]=map;
+    return true;
+  }catch{return false;}
+}
 export function releaseIron(model){
   model.textures.fill(null);
-  model.depth=model.screen=model.samples=model.edgeRows=null;
+  model.mesh.edges=null;
+  model.depth=model.screen=model.samples=model.edgeRows=model.limits=null;
   model.groups=model.order=null;
   if(model.finish){
     model.finish.grain=model.finish.fallback;
@@ -198,11 +231,15 @@ export function renderIron(model,w,h,angle,tilt,size,out,quality='still',dx=0,dy
   }
   prepare(model,w,h,angle,tilt,size,w*h,dx,dy);
   shade(model,w,0,h,out,quality!=='motion',quality==='motion'?null:groupFaces(model,w,h,h),0);
-  if(quality==='motion')softenEdges(model,out,w,h);
+  if(quality==='motion'){
+    softenEdges(model,out,w,h);
+    if(model.finish||model.outsole)contour(model,out,w,h);
+  }
 }
-// Limit the small motion filter to curved silhouettes and high-contrast
-// diagonal edges. Leave texture and straight cuts alone.
-function softenEdges(model,out,w,h){
+// Resolve partial coverage at the silhouette with a symmetric 3x3
+// footprint. Only opaque neighbors contribute RGB. A single-pixel lace
+// keeps its actual color on both a pale and a dark background.
+export function softenEdges(model,out,w,h){
   const stride=w*4;
   if(!model.edgeRows||model.edgeRows.length<3*stride)model.edgeRows=new Uint8ClampedArray(3*stride);
   const rows=model.edgeRows;
@@ -212,19 +249,20 @@ function softenEdges(model,out,w,h){
     rows.set(out.subarray(i+stride,i+2*stride),next);
     for(let x=4;x<stride-4;x+=4){
       const p=here+x,l=p-4,r=p+4,t=prev+x,b=next+x;
-      const ax=rows[l+3]-rows[r+3],ay=rows[t+3]-rows[b+3];
-      if(ax&&ay){
-        const a=l+(ax<0?8:0),c=ay<0?b:t;
-        if(!rows[p+3]){
-          for(let k=0;k<3;k++)out[i+x+k]=(rows[a+k]+rows[c+k])*.5;
+      const a=rows[p+3],edges=rows[l+3]+rows[r+3]+rows[t+3]+rows[b+3];
+      if(a===0&&!edges)continue;
+      const corners=rows[t-1]+rows[t+7]+rows[b-1]+rows[b+7];
+      if(!a||edges+corners!==2040){
+        const total=16*a+3*edges+corners;
+        out[i+x+3]=total/32;
+        if(!a)for(let k=0;k<3;k++){
+          out[i+x+k]=255*(3*(rows[l+k]+rows[r+k]+rows[t+k]+rows[b+k])+
+            rows[t-4+k]+rows[t+4+k]+rows[b-4+k]+rows[b+4+k])/total;
         }
-        out[i+x+3]=rows[p+3]?202:53;
-      }else if(!ax&&!ay&&rows[p+3]&&rows[l+3]&&rows[t+3]){
-        const dx=rows[l]-rows[r],dy=rows[t]-rows[b];
-        if(Math.abs(dx)>40&&Math.abs(dy)>40){
-          const a=Math.abs(rows[l]-rows[p])>Math.abs(rows[r]-rows[p])?l:r;
-          const c=Math.abs(rows[t]-rows[p])>Math.abs(rows[b]-rows[p])?t:b;
-          for(let k=0;k<3;k++)out[i+x+k]=rows[p+k]*.74+(rows[a+k]+rows[c+k])*.13;
+      }else{
+        const gain=Math.min(.13,(Math.max(Math.abs(rows[l+1]-rows[r+1]),Math.abs(rows[t+1]-rows[b+1]))-28)*.0018);
+        if(gain>0)for(let k=0;k<3;k++){
+          out[i+x+k]=rows[p+k]+gain*(rows[l+k]+rows[r+k]+rows[t+k]+rows[b+k]-4*rows[p+k]);
         }
       }
     }
@@ -236,13 +274,21 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
   if(!model.depth||model.depth.length<count)model.depth=new Float32Array(count);
   const a=model.screen;
   const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);
-  const mag=size/(1+.059*sa*sa);
+  const mag=size/(1+.059*sa*sa),box=studioLight();
   for(let j=0;j<v.length;j+=12){
     const z0=ca*v[j+2]-sa*v[j],z=z0*ct-v[j+1]*st,k=mag/(1-z*.177);
     a[j]=w/2+dx+k*(ca*v[j]+sa*v[j+2]);a[j+1]=h/2+dy+k*(ct*v[j+1]+st*z0);a[j+2]=z;
     const nx=ca*v[j+3]+sa*v[j+5],nz0=ca*v[j+5]-sa*v[j+3];
     const ny=ct*v[j+4]+st*nz0,nz=ct*nz0-st*v[j+4],sign=nz<0?-1:1;
+    a[j+8]=model.light?.[j/12]/255||1;
     if(v[j+9]>1){a[j+5]=nx;a[j+6]=ny;a[j+7]=nz;continue;}
+    if(model.finish||model.outsole){
+      const off=3*((128+127*ny*sign|0)*256+(128+127*nx*sign|0));
+      const rubber=v[j+9]<0;
+      a[j+3]=rubber?.61+.39*box[off]/180:box[off]/180;
+      a[j+4]=(rubber?.115:1)*(box[off+1]+box[off+2]);
+      continue;
+    }
     const lum=sign*(-.37*nx-.56*ny+.74*nz);
     const metal=v[j+6]>218&&v[j+8]>168;
     const sp=Math.max(0,sign*(-.24*nx-.38*ny+.892*nz));
@@ -293,6 +339,7 @@ function groupFaces(model,w,h,rows){
 }
 function shade(model,w,start,end,out,fine,groups,strip){
   const {mesh:{v,i},textures,rear,screen:a,depth,finish}=model;
+  const surface=finish&&!fine?movingFinish(finish):finish;
   depth.fill(-99,0,w*(end-start));out.fill(0,0,4*w*(end-start));
   const first=groups?groups[strip]:0,last=groups?groups[strip+16]:i.length/3;
   for(let jFace=first;jFace<last;jFace++){
@@ -312,6 +359,15 @@ function shade(model,w,start,end,out,fine,groups,strip){
     const cap=finish&&kind>0&&!trim&&v[p]<-.318&&v[p]>-.506&&v[p+1]<.36;
     const au=finish?.uv;
     const sole=v[p+9]<0,tex=textures[sole?1:0],stride=sole?W:side.w;
+    // With the actual outsole present, its stitches supersede the
+    // fallback thread geometry. Do not draw a second offset seam.
+    if(textures[1]?.data&&kind===0&&v[p+6]===192&&v[p+7]===139&&v[p+8]===107)continue;
+    let chart;
+    if(sole&&tex?.data){
+      const du=v[b+10]-v[p+10],dv=v[c+10]-v[p+10],df=v[b+11]-v[p+11],dg=v[c+11]-v[p+11];
+      const span=Math.max(Math.abs(dx*du+ex*dv),Math.abs(dy*du+ey*dv),Math.abs(dx*df+ex*dg),Math.abs(dy*df+ey*dg));
+      chart=soleLevel(tex,span*tex.scale*1200/W);
+    }
     const hi=fine&&!sole&&tex&&finish?.seams;
     const rp=p/4,rb=b/4,rc=c/4;
     const front=v[p]<.36,auxWidth=front?frontCrop.w:HEELS,uv=front?model.frontUV:rear;
@@ -327,15 +383,20 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const l=q*au[p/3]+s*au[b/3]+t*au[c/3],h=q*au[p/3+1]+s*au[b/3+1]+t*au[c/3+1];
           ao=shadow(finish,l,h);
         }
+        const visibility=q*a[p+8]+s*a[b+8]+t*a[c+8];
+        const ambient=1-(1-visibility)*(sole?.27:trim?.68:.81);
         if(trim){
           const nx=q*a[p+5]+s*a[b+5]+t*a[c+5],ny=q*a[p+6]+s*a[b+6]+t*a[c+6],nz=q*a[p+7]+s*a[b+7]+t*a[c+7];
           const u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
-          const blend=kind===FACING&&f>.665&&out[pix*4+3];
-          if(blend&&f>=.905)continue;
+          const blend=kind===FACING&&f>.698&&out[pix*4+3];
+          if(blend&&f>=.952)continue;
           const red=out[pix*4],green=out[pix*4+1],blue=out[pix*4+2];
-          trimPixel(finish,out,pix*4,kind,u,f,nx,ny,nz,ao,fine);
+          trimPixel(surface,out,pix*4,kind,u,f,nx,ny,nz,ao,fine);
+          for(let ch=0;ch<3;ch++)out[4*pix+ch]*=ambient;
           if(blend){
-            const edge=taper(.665,.905,f);
+            const sx=642-550*(q*v[p]+s*v[b]+t*v[c]),sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
+            const bend=775+.0024*(sx-685)**2;
+            const edge=Math.max(taper(.82,.952,f),taper(bend-7,bend+2,sy));
             out[4*pix]+=edge*(red-out[4*pix]);
             out[4*pix+1]+=edge*(green-out[4*pix+1]);
             out[4*pix+2]+=edge*(blue-out[4*pix+2]);
@@ -353,7 +414,11 @@ function shade(model,w,start,end,out,fine,groups,strip){
           if(offset>-7&&offset<45)u+=offset<17?-7-offset-(offset+7)*.44:45-offset+(45-offset)*.42;
         }
         let source=tex,line=stride;
-        if(hi&&u>61&&u<610&&f>211&&f<518){
+        if(chart){
+          source=chart.data;line=chart.width;
+          u=Math.max(0,Math.min(line-1.001,u*(1200/W)*chart.scale-chart.left-.5));
+          f=Math.max(0,Math.min(chart.height-1.001,f*(1200/W)*chart.scale-chart.top-.5));
+        }else if(hi&&u>61&&u<610&&f>211&&f<518){
           source=hi;line=seam.w*2;
           u=(u-60)*2+.5;f=(f-210)*2+.5;
         }
@@ -365,29 +430,32 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const m=((px*3.4+2.7*lateral)|0)&255,n=((py*3.5-lateral*1.6)|0)&255;
           texture=finish.grain[n*256+m]*(cover?.66:.38);
         }
-        if(mix&&source[j+1]>187)mix=0;
+        const coverage=!mix||sole?1:(((1-du)*source[j+3]+du*source[j+7])*(1-dv)+
+          ((1-du)*source[j+4*line+3]+du*source[j+4*line+7])*dv)/255;
         let hm=0,hj=0,hu=0,hv=0;
         if(detail){
           hm=q*uv[rp]+s*uv[rb]+t*uv[rc];
           const xh=q*uv[rp+1]+s*uv[rb+1]+t*uv[rc+1];
           const yh=q*uv[rp+2]+s*uv[rb+2]+t*uv[rc+2];
           hj=4*((yh|0)*auxWidth+(xh|0));hu=xh-(xh|0);hv=yh-(yh|0);
-          hm*=detail[hj+3]/255;
+          if(hj<0||hj+4*auxWidth+7>=detail.length)hm=0;
         }
         for(let ch=0;ch<3;ch++){
           const o=6+ch,base=q*v[p+o]+s*v[b+o]+t*v[c+o],k=j+ch;
           const sample=!mix?base:((1-du)*source[k]+du*source[k+4])*(1-dv)+((1-du)*source[k+4*line]+du*source[k+4*line+4])*dv;
-          let value=base+(sample-base)*mix;
+          let value=base+(sample-base*coverage)*mix;
           if(hm){
             const l=hj+ch;
             const leather=((1-hu)*detail[l]+hu*detail[l+4])*(1-hv)+((1-hu)*detail[l+4*auxWidth]+hu*detail[l+4*auxWidth+4])*hv;
-            value+=(leather-value)*hm;
+            const opacity=(((1-hu)*detail[hj+3]+hu*detail[hj+7])*(1-hv)+
+              ((1-hu)*detail[hj+4*auxWidth+3]+hu*detail[hj+4*auxWidth+7])*hv)/255;
+            value+=(leather-value*opacity)*hm;
           }
-          out[4*pix+ch]=(value*light+spec+texture)*ao;
+          out[4*pix+ch]=(value*light+spec*(1-ch*.042)+texture)*ao*ambient;
         }
         if(cap){
           const d=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];
-          if(d>-6&&d<41)capThread(finish,out,pix*4,d,q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);
+          if(d>-6&&d<41)capThread(surface,out,pix*4,d,q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);
         }
         depth[pix]=z;out[4*pix+3]=255;
       }

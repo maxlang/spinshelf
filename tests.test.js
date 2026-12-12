@@ -866,7 +866,7 @@ test('a live fit crops native detail, fetches a grain swatch and releases each d
   };
   globalThis.document={createElement:()=>({getContext:()=>({
     drawImage:(_, ...coords)=>crops.push(coords),
-    getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})
+    getImageData:(x,y,w,h)=>({data:w===h&&w>=1200?fixtureSole(w):new Uint8ClampedArray(w*h*4)})
   })})};
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(active,0);seen.push([url,options.cache,options.credentials,options.referrerPolicy]);
@@ -875,7 +875,8 @@ test('a live fit crops native detail, fetches a grain swatch and releases each d
   await finishIron(m,()=>{},controller.signal);
   assert.deepEqual(seen,[gallery[0],gallery[6],rearView,gallery[4],gallery[7]].map(url=>[url,'no-store','omit','no-referrer']));
   assert.deepEqual(crops.slice(0,2),[[168,392,912,608,0,0,912,608],[304,340,368,556,0,0,368,556]]);
-  assert.deepEqual(m.textures.map(a=>a.length/4),[912*608,640*640,320*640,368*556]);
+  assert.deepEqual(m.textures.map(a=>(a.data||a).length/4),[912*608,373*961,320*640,368*556]);
+  assert.equal(m.textures[1].scale,1);
   assert.equal(m.finish.photoGrain,true);
   assert.equal(m.finish.grain.byteLength,65536);
   assert.deepEqual(crops.at(-1),[818,886,256,256,0,0,256,256]);
@@ -888,6 +889,12 @@ test('a live fit crops native detail, fetches a grain swatch and releases each d
   assert.equal(await seamDetail(m,controller.signal),false);
   assert.equal(seen.length,6);
   assert.deepEqual(seen.at(-1),[gallery[0].replace('1200x1200','2400x2400'),'no-store','omit','no-referrer']);
+  assert.ok(await soleDetail(m,controller.signal));
+  assert.equal(m.textures[1].scale,2);
+  assert.equal(m.textures[1].height,1921);
+  assert.equal(await soleDetail(m,controller.signal),false);
+  assert.equal(seen.length,7);
+  assert.deepEqual(seen.at(-1),[gallery[4].replace('1200x1200','2400x2400'),'no-store','omit','no-referrer']);
   releaseIron(m);
   assert.ok(!m.finish.photoGrain&&!m.finish.seams&&m.textures.every(t=>!t));
   assert.equal(m.finish.grain,m.finish.fallback);
@@ -1121,4 +1128,164 @@ test('a late high resolution response cannot attach a crop to a closed boot',asy
   });
   assert.equal(await seamDetail(m,controller.signal),false);
   assert.equal(m.finish.seams,null);
+});
+
+import {soleDetail,softenEdges} from './dist/iron.js';
+import {motionQuality,motionScale} from './dist/motion-quality.js';
+import {rows as seamRows,stitchPath,fold} from './dist/quarter.js';
+import {outsoleMap,soleLevel} from './dist/outsole.js';
+import {fitOutsole} from './dist/sole-fit.js';
+import {inputs as outsoleInputs} from './dist/sole-sources.js';
+import {bakeLight} from './tools/bake-light.mjs';
+
+function fixtureSole(size){
+  const pixels=new Uint8ClampedArray(4*size*size).fill(240);
+  for(let y=size*.1;y<=size*.9;y++){
+    const half=size*(y<size*.5?.15:.11)|0;
+    for(let x=size/2-half;x<=size/2+half;x++){
+      const k=4*(y*size+x);
+      const value=Math.abs(x-size/2)<4&&Math.abs(y-size/2)<4?253:52;
+      pixels[k]=pixels[k+1]=pixels[k+2]=value;pixels[k+3]=255;
+    }
+  }
+  return pixels;
+}
+test('outsole padding isolates the background while keeping white stitches inside the silhouette',()=>{
+  const chart=outsoleMap(fixtureSole(400),400);
+  const {left,top,width}=chart;
+  assert.equal(chart.data[(width*(200-top)+(200-left))*4],253);
+  assert.equal(chart.data[0],52);
+  const mip=soleLevel(chart,7);
+  assert.ok(mip.width<width*.4);
+  assert.equal(soleLevel(chart,7),mip);
+  assert.equal(mip.data[0],52);
+  assert.throws(()=>outsoleMap(new Uint8ClampedArray(400*400*4).fill(120),400),/cropped/);
+  const fit=fitOutsole(chart,s=>-.05*Math.cos(s*4));
+  assert.ok(fit.mesh.v.every(Number.isFinite));
+  assert.ok(fit.mesh.i.every(i=>12*i<fit.mesh.v.length));
+  const frame=new Uint8ClampedArray(320*320*4);
+  renderIron(fit,320,320,Math.PI/2,-Math.PI/2,170,frame);
+  assert.ok(frame[4*(160*320+160)]>210);
+});
+test('the outsole pilot uses each listing’s paired URLs and excludes the known invalid view',()=>{
+  const pilot=JSON.parse(readFileSync(new URL('./tools/toe-pilot.json',import.meta.url)));
+  assert.deepEqual(outsoleInputs.map(r=>r.id),['8111','8085','3345','875']);
+  for(const row of outsoleInputs){
+    const record=pilot.find(p=>p.id===row.id);
+    assert.equal(record.side.url,row.side);assert.equal(record.sole.url,row.sole);
+  }
+  assert.equal(new Set(pilot.filter(r=>r.id!=='9422').map(r=>r.sole.sha256)).size,3);
+});
+test('motion adjusts after sustained frame drops, ignores an isolated hitch and recovers gradually',()=>{
+  const quality=motionQuality('unknown');let t=0;
+  const run=(n,dt)=>{for(let i=0;i<n;i++)quality.observe(t+=dt);};
+  assert.equal(quality.mode,'auto');assert.equal(quality.tier,2);
+  run(10,16);run(1,190);run(30,16);
+  assert.equal(quality.tier,2);
+  quality.pause();run(1,3000);run(12,42);
+  assert.equal(quality.tier,1);
+  run(10,42);assert.equal(quality.tier,1);
+  run(23,42);assert.equal(quality.tier,0);
+  run(55,16);assert.equal(quality.tier,0);
+  run(370,16);assert.equal(quality.tier,2);
+  quality.set('high');run(180,55);assert.equal(quality.tier,2);
+  quality.set('smooth');run(350,16);assert.equal(quality.tier,0);
+  for(const area of [320*290,390*650,2024*1200]){
+    for(const gpu of [false,true]){
+      assert.ok(motionScale(area,3,2,gpu)>motionScale(area,3,0,gpu));
+      assert.ok(area*motionScale(area,3,2,gpu)**2<=(gpu?1650001:355001));
+    }
+    assert.equal(motionScale(area,3,0,true,true),motionScale(area,3,2,true,true));
+  }
+});
+test('silhouette coverage never drags transparent black through a thin light edge',()=>{
+  const n=18,pixels=new Uint8ClampedArray(n*n*4);
+  for(let y=1;y<n-1;y++)pixels.set([231,187,119,255],4*(n*y+Math.ceil(y*.5)));
+  softenEdges({},pixels,n,n);
+  let soft=0;
+  for(let i=0;i<pixels.length;i+=4){
+    if(!pixels[i+3])continue;
+    if(pixels[i+3]<255)soft++;
+    assert.deepEqual(Array.from(pixels.slice(i,i+3)),[231,187,119]);
+  }
+  assert.ok(soft>28);
+});
+test('both stitch paths turn around the lowest eyelet and stay inside the folded edge',()=>{
+  const m=fittedExample(),v=m.mesh.v;
+  for(const [j,row] of seamRows.entries()){
+    const path=stitchPath(row);
+    assert.ok(path.every(([x,y])=>x>5&&x<94&&y>6));
+    assert.ok(path.at(-1)[0]>85&&path.at(-1)[1]<20);
+    for(let k=1;k<path.length;k++)assert.ok(path[k][2]>path[k-1][2]);
+    if(!j)assert.ok(path.at(-1)[0]-path[0][0]>72);
+  }
+  for(const sign of [-1,1]){
+    let count=0;
+    for(let j=0;j<v.length;j+=12)if(v[j+9]===FACING&&v[j+2]*sign>0&&v[j+10]===fold)count++;
+    assert.equal(count,14);
+  }
+  for(let x=0;x<416;x++)assert.equal(m.finish.quarter[x*2],0);
+});
+test('the 140 rim stations meet the outer leather without cracks and the front has no pinholes',()=>{
+  const m=fittedExample(),{v}=m.mesh;
+  const seen=new Map();
+  for(let j=0;j<v.length;j+=12){
+    const id=v.slice(j,j+3).join(',');
+    seen.set(id,(seen.get(id)||0)+1);
+  }
+  let shared=0;
+  for(let j=0;j<v.length;j+=12)if(v[j+6]===116&&v[j+7]===63&&v[j+8]===43){
+    assert.ok(seen.get(v.slice(j,j+3).join(','))>=2);shared++;
+  }
+  assert.equal(shared,140);
+  const w=430,h=360,out=new Uint8ClampedArray(4*w*h);
+  for(const yaw of [1.42,1.516,1.66]){
+    renderIron(m,w,h,yaw,.34,306,out);
+    for(let x=190;x<=240;x++){
+      let started=false;
+      for(let y=0;y<=127;y++){
+        const a=out[(y*w+x)*4+3];
+        if(started)assert.equal(a,255);
+        if(a===255)started=true;
+      }
+      assert.ok(started);
+    }
+  }
+});
+test('the ambient map is regenerated from the current geometry and fits one byte per vertex',()=>{
+  const m=fittedExample(),bytes=readFileSync(new URL('./dist/assets/iron-light.bin',import.meta.url));
+  assert.equal(bytes.length,m.mesh.v.length/12);
+  assert.ok(bytes.equals(new Uint8Array(bakeLight(m.mesh).buffer)));
+  assert.ok(bytes.some(b=>b<190)&&bytes.some(b=>b>248));
+});
+
+import {removeMatte} from './dist/studio-light.js';
+test('the upper matte filter leaves a bright enclosed thread intact at every zoom',()=>{
+  const n=9,pixels=new Uint8ClampedArray(n*n*4).fill(255);
+  for(let x=1;x<n-1;x++)for(let y=1;y<n-1;y++){
+    if(y!==5||x<3||x>5)pixels.set([116,55,41,255],(n*y+x)*4);
+  }
+  removeMatte(pixels,n);
+  assert.deepEqual(Array.from(pixels.slice(0,4)),[0,0,0,0]);
+  assert.equal(pixels[(5*n+4)*4],255);assert.equal(pixels[(5*n+4)*4+3],255);
+});
+
+import {contour} from './dist/silhouette.js';
+test('fractional collar movement changes coverage even before a whole pixel is crossed',()=>{
+  const w=19,h=16;
+  const model={mesh:{i:new Uint16Array([0,1,2,1,3,2])},screen:new Float32Array(4*12)};
+  function sample(y){
+    const img=new Uint8ClampedArray(w*h*4);
+    for(let i=0;i<4;i++){
+      model.screen[12*i]=i%2?16:3;
+      model.screen[12*i+1]=i<2?y:13;
+    }
+    for(let j=5;j<13;j++)for(let x=3;x<16;x++)img.set([95,54,32,255],4*(w*j+x));
+    softenEdges(model,img,w,h);contour(model,img,w,h);
+    const k=4*(w*5+9);
+    assert.equal(img[k],95);
+    return img[k+3];
+  }
+  assert.ok(sample(5.1)>sample(5.23)+28);
+  assert.ok(sample(5.23)>sample(5.4)+36);
 });

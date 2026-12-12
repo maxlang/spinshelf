@@ -1,3 +1,4 @@
+import {fold} from './quarter.js';
 // Calibrated loft for a single Iron Ranger 8111. All distances are in pixels
 // of the manufacturer's 1200px side view. x runs from heel to toe, y down.
 // The last and shaft interpolate constraints. They are not a metric scan.
@@ -259,7 +260,17 @@ export function buildIron({plan,instep,colors}){
     const j=clamp(Math.floor(level),0,end-1);
     return mix(rows[j][0],rows[j+1][0],level-j);
   }
-  const skin=(u,v)=>ring(v*end,(2*u-1)*PI);
+  // Keep one periodic set of anchors at the cut. Smoothing around
+  // the ring, rather than across its diameter, preserves the opening.
+  const rim=Array.from({length:140},(_,i)=>ring(0,(2*i/140-1)*PI));
+  const smooth=arr=>arr.map((p,i)=>p.map((x,j)=>
+    (arr[(i+139)%140][j]+2*x+arr[(i+1)%140][j])*.25));
+  const lip=smooth(smooth(smooth(smooth(rim))));
+  function skin(u,v){
+    const i=Math.round(u*140)%140;
+    const p=ring(v*end,(2*u-1)*PI);
+    return plus(p,sub(lip[i],rim[i]),1-taper(0,1.25,v*end));
+  }
   grid(140,end*3,skin,([x,y,z],u,v)=>{
     const theta=abs((2*u-1)*PI),tongue=theta<.43&&v*end<8.6;
     const d=x-backAt(v*end),h=heelAt(y);
@@ -276,15 +287,20 @@ export function buildIron({plan,instep,colors}){
     const shade=1.15-.25*clamp((v-.77)/.24);
     return color(tongue?dark:leather,shade*contour*(1-.44*shadow),weight*(1-shadow),lining||rear);
   },true);
-  // Rolled collar, open well and progressively darker lining.
-  function inside(a,t){
-    const [x,y,z]=ring(0,a);
-    return [mix(x,388,.045+t*.23),y+192*t,mix(z,-22,.055+t*.28)];
-  }
-  grid(140,1,(u,v)=>v?inside((2*u-1)*PI,0):skin(u,0),color([169,97,57]),true);
-  grid(64,4,(u,t)=>inside((2*u-1)*PI,t),(_,u,t)=>color([104,58,37],1-.89*t),true);
-  grid(64,1,(u,t)=>t?[386,680,-22]:inside((2*u-1)*PI,1),color([16,9,8]),true);
-  tube(t=>skin(t,0),2.6,color([121,70,50]),64,5,true);
+  // One continuous rolled edge. The opening, outer leather and lining
+  // used to be sampled at different intervals (64 and 140). A shallow
+  // view could see the gaps and the chord edges of the separate tube.
+  const collar=V.length;
+  const stops=[[0,0,0],[.004,-1.85,.006],[.019,-2.6,.027],
+    [.038,-1.88,.047],[.052,.8,.061],[.275,192,.335]];
+  const palette=[[116,63,43],[142,82,52],[159,94,61],[138,78,48],[101,55,36],[17,10,8]];
+  grid(140,5,(u,t,i,j)=>{
+    const [x,y,z]=lip[i],[sx,dy,sz]=stops[j];
+    return [mix(x,388,sx),y+dy,mix(z,-22,sz)];
+  },(_,u,t)=>color(palette[Math.round(t*5)]),true);
+  const center=V.length;
+  V.push({p:[386,680,-22],n:[0,-1,0],c:color([16,9,8])});
+  for(let k=0;k<140;k++)I.push(collar+700+k,collar+700+(k+1)%140,center);
   // The two leather facings curl up off the vamp. The edge is furthest
   // forward beside the tongue and returns to the double seam on the side.
   // These rows give angle around the boot and the last ring under the edge.
@@ -308,11 +324,29 @@ export function buildIron({plan,instep,colors}){
       const a=arc[i],end=curve(lowerEdge,a);
       const level=j<13?j*.56:mix(6.72,end,[.24,.47,.67,.82,.94,1,1,.99][j-13]);
       const fold=[0,1.65,7][Math.max(0,j-18)];
-      return facing(level,a,s,fold);
+      const pos=facing(level,a,s,fold);
+      // Round the free corner around the last eyelet, then carry the
+      // point of the facing over the start of the three quarter seams.
+      const reach=taper(7.95,end,level)*taper(.60,.96,a);
+      const cut=[746,748,751,757,763,766,767,766,764,762,759,756,752,747];
+      const target=cut[i];
+      pos[0]+=taper(7.95,end,level)*(target-facing(end,a,s,0)[0]);
+      pos[1]+=4*reach*(1-taper(.95,1.08,a));
+      pos[2]+=s*reach*1.3;
+      return pos;
     };
-    grid(arc.length-1,20,(u,t,i,j)=>strip(i,j),([x,y,z],u,t)=>{
-      const a=arc[Math.round(u*(arc.length-1))];
-      return fabric(FACING,(y-390)*.81+(x-390)*.58,(a-.3)/.78);
+    // Measure along each column from the physical fold. A projected
+    // x/y stripe would cut through the curved front as the facing lifts.
+    const along=arc.map((a,i)=>{
+      const d=[];
+      d[18]=fold;
+      for(let j=17;j>=0;j--)d[j]=d[j+1]-hypot(...sub(strip(i,j),strip(i,j+1)));
+      for(let j=19;j<=20;j++)d[j]=d[j-1]+hypot(...sub(strip(i,j),strip(i,j-1)));
+      return d;
+    });
+    grid(arc.length-1,20,(u,t,i,j)=>strip(i,j),(_,u,t)=>{
+      const i=Math.round(u*(arc.length-1));
+      return fabric(FACING,along[i][Math.round(t*20)],(arc[i]-.3)/.78);
     });
     grid(20,2,(_,v,j)=>{const [x,y,z]=strip(0,j);return [x-6*v,y+4*v,z-s*5*v];},
       (_,u,t)=>color(dark,.98-.65*t));

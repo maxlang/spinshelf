@@ -1,3 +1,4 @@
+import {fold,quarterMap} from './quarter.js';
 import {CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js';
 const {abs,min,max,sqrt,sin,cos,PI}=Math;
 const tau=2*PI;
@@ -73,7 +74,7 @@ function materials(){
     thread[2*k]=255*sat(.6*ridge+.59*hole+.23*fiber);
     thread[2*k+1]=255*sat((.51+twist-.38*dy+random()*.4)*fiber);
   }
-  return atlas={nickel,braid,grain,thread};
+  return atlas={nickel,braid,grain,thread,quarter:quarterMap(thread)};
 }
 
 // A shallow projection onto the two facings and tongue. Paint the contact
@@ -171,10 +172,12 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
     green=(70+drift+grain)*tone+shine*.91;
     blue=(54+drift+grain)*tone+shine*.85;
     const dist=min(abs(w-9.7),abs(w-65.5));
-    if(dist<4){
-      const k=2*((64+(w<36?w-9.7:w-65.5)*16|0)*128+(u*17.75&127));
-      const indent=1-m.thread[k]/255;
-      const thread=m.thread[k+1]*.35;
+    const d=fold-u;
+    if((d>=128&&dist<4)||(d>=0&&d<128&&w<104)){
+      const map=d<128?m.quarter:m.thread;
+      const k=d<128?2*((d*4|0)*416+(w*4|0)):2*((64+(w<36?w-9.7:w-65.5)*16|0)*128+(u*17.75&127));
+      const indent=1-map[k]/320;
+      const thread=map[k+1]*.38;
       red=red*indent+thread;green=green*indent+thread;blue=blue*indent+thread;
     }
     red*=ao;green*=ao;blue*=ao;
@@ -207,4 +210,40 @@ export function capThread(m,out,p,d,across){
     glint=m.thread[a+1]*.334;
   }
   out[p]=out[p]*dim+glint;out[p+1]=out[p+1]*dim+glint;out[p+2]=out[p+2]*dim+glint;
+}
+
+// Low-pass the fine weave, thread and reflections for software motion.
+// Keep the identical UV grid and phase as the inspection pass so moving
+// from one to the other cannot shift an individual stitch.
+function filterMap(data,w,h,n,r){
+  const tmp=new Uint8ClampedArray(data.length),out=new Uint8ClampedArray(data.length);
+  for(let j=0;j<h;j++)for(let c=0;c<n;c++){
+    const first=j*w*n+c;
+    let sum=0;
+    for(let i=-r;i<=r;i++)sum+=data[first+((i+w)%w)*n];
+    for(let i=0;i<w;i++){
+      tmp[first+i*n]=sum/(2*r+1);
+      sum+=data[first+((i+r+1)%w)*n]-data[first+((i+w-r)%w)*n];
+    }
+  }
+  const row=w*n;
+  for(let i=0;i<row;i++){
+    let sum=0;
+    for(let j=-r;j<=r;j++)sum+=tmp[i+max(0,j)*row];
+    for(let j=0;j<h;j++){
+      out[i+j*row]=sum/(2*r+1);
+      sum+=tmp[i+min(h-1,j+r+1)*row]-tmp[i+max(0,j-r)*row];
+    }
+  }
+  return out;
+}
+let filtered;
+export function movingFinish(m){
+  filtered??={
+    braid:filterMap(m.braid,128,128,4,4),
+    nickel:filterMap(m.nickel,256,256,3,6),
+    thread:filterMap(m.thread,128,128,2,11),
+    quarter:filterMap(m.quarter,416,512,2,2)
+  };
+  return {...filtered,grain:m.grain};
 }

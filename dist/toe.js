@@ -1,5 +1,5 @@
 import {aim,closeups} from './iron-views.js';
-import {loadIron,finishIron,refineIron,seamDetail} from './iron.js?v=12';
+import {loadIron,finishIron,refineIron,seamDetail} from './iron.js?v=13';
 
 const el=id=>document.getElementById(id);
 const cams=Array.from(document.querySelectorAll('nav [role=group] button'));
@@ -10,7 +10,7 @@ const captions=[
   ['The turn around each hook','The lace curls under a folded metal lip. Rotate the boot in 3D to see the highlights travel across the curved surface.'],
   ['Two colors of yarn','Follow the dark and copper strands across the tongue. The weave turns with the cord as it passes through each rolled eyelet.'],
   ['Four rows of stitching','The threads follow the curve of the toe. Each stitch sits in a shallow channel, with a darker point where it enters the leather.'],
-  ['Where the panels meet','The original side photo supplies the contrasting thread. After you zoom in, a higher-resolution crop brings out the separate stitches.']
+  ['Where the panels meet','Look at how the stitches turn below the lowest eyelet. The 3D model estimates the curve from the product photos.']
 ];
 const poses=inspect?closeups:[
   [null,Math.PI/2-.055,.245,950,830,12,1.39],

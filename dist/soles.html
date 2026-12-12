@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f8f7f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'">
+  <title>Underfoot · Spinshelf</title>
+  <link rel="icon" href="assets/spin.svg">
+  <link rel="stylesheet" href="reconstruction.css">
+  <link rel="stylesheet" href="soles.css">
+  <script type="module" src="soles.js"></script>
+</head>
+<body>
+<header>
+  <a href="./#aisle"><img src="assets/spin.svg" width="32" height="32" alt="">Spinshelf</a>
+  <a class="action" href="./?boot=iron&amp;expand=1&amp;view=tread#aisle">Full boot</a>
+</header>
+<main>
+  <section class="intro">
+    <div class="product">Red Wing · Outsole study</div>
+    <h1>Underfoot</h1>
+    <p>Inspect the tread, tilt the sole and check it against the original photo.</p>
+  </section>
+  <nav aria-label="Boot" id="models">
+    <button data-id="8111">Iron Ranger<small>8111 · Amber</small></button>
+    <button data-id="8085">Iron Ranger<small>8085 · Copper</small></button>
+    <button data-id="3345">Blacksmith<small>3345 · Black</small></button>
+    <button data-id="875">Classic Moc<small>875 · Oro</small></button>
+  </nav>
+  <section aria-label="Outsole inspection">
+    <div id="stage">
+      <canvas tabindex="0" aria-label="Outsole. Drag or use the arrow keys to tilt the 3D estimate."></canvas>
+      <span id="type"></span>
+      <button id="compare">See photo</button>
+      <div id="loading" role="status">Measuring the sole…</div>
+    </div>
+    <nav id="places" aria-label="Section">
+      <button data-section="full" aria-pressed="true">Whole sole</button>
+      <button data-section="tread" aria-pressed="false">Tread</button>
+      <button data-section="middle" aria-pressed="false">Center</button>
+      <button data-section="heel" aria-pressed="false">Heel</button>
+    </nav>
+    <p id="status" role="status"></p>
+  </section>
+  <section class="finding">
+    <h2>What the model shows</h2>
+    <p>Each sole is fitted from two gallery images. The bottom view supplies the outline and surface details. The side view estimates how the toe and arch rise. The tread depth is photographic. These models show just the outsole.</p>
+    <p>Both Iron Ranger listings use the same outsole photo. The Blacksmith and Classic Moc each have a different one. <a id="source" rel="noreferrer">Check this pair on Red Wing</a>.</p>
+  </section>
+</main>
+</body>
+</html>

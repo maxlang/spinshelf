@@ -6,7 +6,7 @@ const photos=[
   [0,'Side profile'],[6,'Tongue and lining'],[3,'Inside quarter'],
   [4,'Outsole'],[1,'On foot']
 ];
-export function openPhotos(sym,link){
+export function openPhotos(sym,link,focus=null){
   const d=document.createElement('dialog');
   d.id='ironPhotos';d.setAttribute('aria-label','Red Wing Iron Ranger 8111 photos');
   d.innerHTML=`
@@ -34,7 +34,7 @@ export function openPhotos(sym,link){
     if(url)URL.revokeObjectURL(url);
     url=null;zoom.disabled=true;drag=base=null;fingers.clear();scale=1;x=y=0;paint();
   }
-  async function show(i){
+  async function show(i,target=null){
     reset();current=(i+photos.length)%photos.length;
     const [index,name]=photos[current];
     label.textContent=name;
@@ -45,12 +45,19 @@ export function openPhotos(sym,link){
     request=new AbortController();
     const {signal}=request;
     try{
-      const res=await fetch(gallery[index],{mode:'cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+      const get=url=>fetch(url,{mode:'cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+      let res=target?await get(gallery[index].replace('1200x1200','2400x2400')).catch(()=>null):null;
+      if(signal.aborted)return;
+      if(!res?.ok)res=await get(gallery[index]);
       if(!res.ok)throw Error('Photo unavailable');
       const blob=await res.blob();if(signal.aborted)return;
       img.src=url=URL.createObjectURL(blob);
       await img.decode();if(signal.aborted)return;
       status.textContent='';img.hidden=false;zoom.disabled=false;
+      if(target){
+        scale=target[3];x=(.5-target[1])*port.clientWidth*scale;y=(.5-target[2])*port.clientHeight*scale;
+        paint();
+      }
     }catch{
       if(!signal.aborted){
         status.textContent='Photo unavailable. ';
@@ -81,7 +88,7 @@ export function openPhotos(sym,link){
   port.onpointermove=e=>{
     if(!fingers.has(e.pointerId))return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(fingers.size>=2)scale=Math.max(1,Math.min(3,base*distance()));
+    if(fingers.size>=2)scale=Math.max(1,Math.min(6,base*distance()));
     else if(drag&&scale>1){x=drag.left+e.clientX-drag.x;y=drag.top+e.clientY-drag.y;}
     else return;
     paint();
@@ -97,5 +104,5 @@ export function openPhotos(sym,link){
     }
   };
   d.onclose=()=>{reset();d.remove();};
-  d.showModal();show(0);
+  d.showModal();show(focus?Math.max(0,photos.findIndex(p=>p[0]===focus[0])):0,focus);
 }

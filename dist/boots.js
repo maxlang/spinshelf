@@ -1,3 +1,5 @@
+import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
+import {turntable} from './turntable.js';
 import {nearestPhoto,photoLayer} from './iron-snap.js?v=11';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
@@ -7,10 +9,10 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=12';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=13';
 import {aim,closeups} from './iron-views.js';
-import {loadIron,finishIron,refineIron,seamDetail,releaseIron} from './iron.js?v=12';
-import {openPhotos} from './iron-photos.js?v=9';
+import {loadIron,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=13';
+import {openPhotos} from './iron-photos.js?v=13';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -837,17 +839,18 @@ function stopViewer(){
   if(viewer.model.fitted){
     releaseIron(viewer.model);
   }
-  viewer=null;
   const canvas=$('modelCanvas');
   if(canvas){
-    const ctx=canvas.getContext('2d');if(ctx)ctx.lastFrame=null;
+    if(!viewer.hardware){const ctx=canvas.getContext('2d');if(ctx)ctx.lastFrame=null;}
     canvas.width=0;
   }
+  viewer=null;
 }
 function startViewer(r,model){
   if(viewer?.r===r||!$('details').open)return;
   stopViewer();
-  const canvas=$('modelCanvas'),port=$('modelPort'),ctx=canvas.getContext('2d');
+  const port=$('modelPort');
+  let canvas=$('modelCanvas'),ctx,hardware;
   const dialog=$('details'),options=new URLSearchParams(location.search);
   const mobile=matchMedia('(max-width:760px), (max-height:540px) and (pointer:coarse)');
   const photo=model.fitted?photoLayer(port,$('photoBadge'),()=>tick()):null;
@@ -885,16 +888,48 @@ function startViewer(r,model){
   }
   const shadow=$('modelShadow');
   let dimensions=0,high=null,settled=false;
+  const selector=$('motionMode');
+  let preference=options.get('quality');
+  if(!modes.includes(preference))try{preference=localStorage.getItem('spinshelf-motion');}catch{}
+  const quality=motionQuality(preference);
+  if(selector&&full){
+    selector.value=quality.mode;selector.disabled=false;
+    selector.onchange=()=>{
+      quality.set(selector.value);
+      try{localStorage.setItem('spinshelf-motion',quality.mode);}catch{}
+      dirty=true;tick();
+    };
+  }else selector?.remove();
+  function software(){
+    if(v!==viewer)return;
+    hardware?.dispose();hardware=null;v.hardware=false;
+    const replacement=canvas.cloneNode(false);
+    canvas.replaceWith(replacement);canvas=replacement;
+    ctx=canvas.getContext('2d');
+    dirty=true;settled=false;quality.pause();tick();
+  }
+  if(full&&model.finish&&options.get('renderer')!=='cpu'){
+    try{hardware=turntable(canvas,model,software);v.hardware=!!hardware;}
+    catch(e){console.warn('Falling back to software rendering',e);software();}
+  }
+  if(!hardware)ctx=canvas.getContext('2d');
+  function paintGL(){
+    try{
+      if(hardware.render(angle,pitch,projection.size*dimensions,projection.x*dimensions,projection.y*dimensions))return true;
+    }catch(e){console.warn('Switching to software rendering',e);}
+    software();return false;
+  }
   // Keep motion and the final still on a single canvas. Finish one strip
   // per frame and present the entire sharper image at once, only if the
   // user is still inspecting the same pose. A new drag cancels the job.
-  function fitCanvas(){
-    const scale=full?Math.min(1.55,Math.sqrt(160000/(cw*ch))):
+  function fitCanvas(still=false){
+    const scale=full?motionScale(cw*ch,devicePixelRatio,quality.tier,hardware,still):
       compact?Math.min(1.55,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
-    const w=Math.round(cw*scale),h=Math.round(ch*scale);
+    const w=Math.max(1,Math.round(cw*scale)),h=Math.max(1,Math.round(ch*scale));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     dimensions=scale;
     canvas.style.width=cw+'px';canvas.style.height=ch+'px';
+    canvas.style.left=canvas.style.top='0px';
     shadow.style.width=s*.95+'px';
   }
   function cancelRefinement(){
@@ -903,26 +938,43 @@ function startViewer(r,model){
   // Opt-in timing on the device doing the drawing. No telemetry or
   // persistent state. Exclude idle gaps and report refinement separately.
   const meter=full&&options.get('perf')==='1'?document.createElement('span'):null;
-  const costs=[];
-  let lastCost=0,lastStill=0;
+  let lastStill=0,idleFrame=0;
   function updateMeter(){
-    const frame=costs.length?Math.round(costs.slice().sort((a,b)=>a-b)[costs.length>>1])+' ms/frame':'Drag to measure';
-    meter.textContent=frame+(lastStill?' · Sharp in '+lastStill+' ms':'');
+    if(!meter)return;
+    const path=hardware?'GPU'+(hardware.samples?' '+hardware.samples+'× MSAA':''):'CPU';
+    const frame=quality.fps?quality.fps+' fps':'Drag to measure';
+    meter.textContent=[path,tiers[quality.tier],frame,lastStill?'Sharp in '+lastStill+' ms':''].filter(Boolean).join(' · ');
   }
   if(meter){meter.id='renderMeter';port.append(meter);updateMeter();}
-  let baseReady=false,requestedSeam=false;
+  let baseReady=false,requestedSeam=false,requestedSole=false,loadingExtra=false;
   function extraDetail(){
-    if(!baseReady||requestedSeam||view.zoom<1.4||v!==viewer||snapMode)return;
-    requestedSeam=true;
-    seamDetail(model,v.abort.signal).then(loaded=>{
-      if(loaded&&v===viewer){
-        cancelRefinement();tick();
-      }
+    if(!baseReady||v!==viewer||snapMode||loadingExtra)return;
+    const bottom=pitch<-.42;
+    if(bottom?requestedSole:requestedSeam||view.zoom<1.4)return;
+    if(bottom)requestedSole=true;else requestedSeam=true;
+    loadingExtra=true;
+    (bottom?soleDetail:seamDetail)(model,v.abort.signal).then(loaded=>{
+      if(v!==viewer)return;
+      loadingExtra=false;
+      if(loaded){dirty=true;tick();}
+      else if(settled)extraDetail();
     });
   }
   function refine(){
-    const scale=Math.min(Math.max(2,devicePixelRatio,view.zoom),Math.sqrt((compact?640000:880000)/(cw*ch)));
-    const w=Math.floor(cw*scale),h=Math.floor(ch*scale);
+    if(hardware){
+      fitCanvas(true);
+      if(paintGL()){
+        settled=true;extraDetail();
+        if(meter){lastStill=0;updateMeter();}
+      }
+      return;
+    }
+    // At rest spend pixels on the projected boot, especially the narrow
+    // front view. Crop only the empty margins, keeping original scale.
+    const Wc=Math.min(cw,Math.ceil(frame.w*view.zoom+Math.abs(view.x)*2+8));
+    const Hc=Math.min(ch,Math.ceil(frame.h*view.zoom+Math.abs(view.y)*2+8));
+    const scale=Math.min(Math.max(2,devicePixelRatio,view.zoom),Math.sqrt((compact?640000:880000)/(Wc*Hc)));
+    const w=Math.floor(Wc*scale),h=Math.floor(Hc*scale);
     if(!high||high.width!==w||high.height!==h)high=ctx.createImageData(w,h);
     const started=meter?performance.now():0;
     const job=refineIron(model,w,h,angle,pitch,projection.size*scale,high.data,projection.x*scale,projection.y*scale);
@@ -931,6 +983,8 @@ function startViewer(r,model){
       if(viewer!==v||dirty||document.hidden)return;
       if(!job.next().done){v.refining=requestAnimationFrame(step);return;}
       canvas.width=w;canvas.height=h;ctx.putImageData(high,0,0);
+      canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';
+      canvas.style.left=(cw-Wc)/2+'px';canvas.style.top=(ch-Hc)/2+'px';
       if(meter){lastStill=Math.round(performance.now()-started);updateMeter();}
       settled=true;extraDetail();
     }
@@ -943,7 +997,23 @@ function startViewer(r,model){
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
   const firstView=full&&options.get('view');
   const heelFirst=firstView==='heel';
-  const focus=closeups.find(p=>p[0]===firstView);
+  const underfoot=firstView==='sole'||firstView==='tread';
+  const extraViews=[
+    ['tread',Math.PI/2,-Math.PI/2,548,945,-20,2.63],
+    ['eyelet',2.56,.31,699,756,-86,2.58],
+    ['collar',Math.PI/2-.055,.37,320,490,-22,1.69]
+  ];
+  const focus=[...extraViews,...closeups].find(p=>p[0]===firstView);
+  if(full)$('checkPhoto').onclick=()=>{
+    if(spin){spin=false;updatePlay();}velocity=0;
+    const close=focus&&view.zoom>1.4&&Math.cos(angle-focus[1])>.92&&Math.abs(pitch-focus[2])<.32;
+    const matched=pitch<-.78?[4,.48,.585,view.zoom>1.5?4.8:1.14]:
+      firstView==='eyelet'&&close?[2,.452,.615,5.4]:
+      firstView==='collar'&&close?[6,.29,.312,3.52]:
+      firstView==='quarter-seam'&&close?[0,.5,.678,3.8]:
+      view.zoom>1.5?[7,.5,.5,1]:[2,.5,.5,1];
+    openPhotos(sym,r.link,matched);
+  };
   if(focus){angle=focus[1];pitch=focus[2];}
   if(firstView==='laces'){angle=snapMode?Math.PI-.76:.8;pitch=.22;}
   if(heelFirst)[angle,pitch]=heel;
@@ -961,7 +1031,7 @@ function startViewer(r,model){
   function draw(t){
     if(v!==viewer)return;
     v.raf=0;
-    if(document.hidden)return;
+    if(document.hidden){quality.pause();return;}
     const dt=previous?clamp((t-previous)/1000,0,.06):1/60;previous=t;
     const moving=stepBody(b,dt,{size,floor,ceiling:Math.min(size*.52,floor),left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
     if(transition){
@@ -973,20 +1043,26 @@ function startViewer(r,model){
     }else if(spin){angle+=dt*.84;dirty=true;}
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
     const turning=spin||transition||Math.abs(velocity)>.025||fingers.size;
+    if(full&&turning&&dirty){
+      cancelAnimationFrame(idleFrame);
+      quality.observe(t);
+      if(!spin&&!transition&&fingers.size){
+        // A spare frame means the pointer slowed down. Don't treat
+        // the next input gap as time spent drawing a frame.
+        idleFrame=requestAnimationFrame(()=>{if(!v.raf)quality.pause();});
+      }
+      if(meter){lastStill=0;updateMeter();}
+    }else if(!turning)quality.pause();
     if(dirty){
-      const startDraw=meter?performance.now():0;
-      cancelRefinement();fitCanvas();
+      cancelRefinement();
+      if(!hardware||turning)fitCanvas();
       if(full){
         frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
         limitPan(view,frame,W,H);
         projection={size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
-        drawBoot(ctx,model,angle,pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
-        if(meter&&turning){
-          if(startDraw-lastCost>450)costs.length=0;
-          lastCost=performance.now();costs.push(lastCost-startDraw);
-          if(costs.length>31)costs.shift();
-          if(costs.length===1||Math.round(t/120)!==Math.round((t-dt*1000)/120))updateMeter();
-        }
+        if(hardware){
+          if(turning&&!paintGL())return;
+        }else drawBoot(ctx,model,angle,pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
       }else{
         const fit=1+.34*Math.abs(Math.sin(angle)*pitch);
         frame={w:s/fit,h:size/fit};limitPan(view,frame,W,H);
@@ -1066,8 +1142,9 @@ function startViewer(r,model){
     if(photo){
       toggle(photoButton,snapMode);
       $('photoBadge').hidden=!snapMode;
+      $('checkPhoto').hidden=snapMode;
     }
-    hint.textContent=zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
+    hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Release for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
       snapMode&&photo?'Drag to turn · Release for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
   }
   function changeZoom(next,anchor={x:0,y:0},from=view,point=anchor){
@@ -1091,7 +1168,7 @@ function startViewer(r,model){
   };
   if(photo)photoButton.onclick=()=>{
     snapMode=!snapMode;spin=false;updatePlay();free();syncControls();
-    if(snapMode)snap();else photo.dispose();
+    if(snapMode)snap();else{photo.dispose();extraDetail();}
     tick();
   };
   $('lessModel').onclick=()=>changeZoom(view.zoom/1.5);
@@ -1196,10 +1273,13 @@ function startViewer(r,model){
     else if(e.key==='+'||e.key==='=')$('moreModel').click();
     else if(e.key==='-')$('lessModel').click();
   };
-  v.cleanup=()=>{clearTimeout(held);photo?.dispose();high=null;};
+  v.cleanup=()=>{
+    clearTimeout(held);cancelAnimationFrame(idleFrame);photo?.dispose();hardware?.dispose();high=null;
+  };
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
-  if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();}
+  if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
   if(options.get('expand')==='1'&&full)focusView(true);
+  if(firstView==='sole'){angle=H>W?Math.PI/2:0;pitch=-Math.PI/2;}
   if(focus&&!snapMode){
     const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
     const zoom=clamp(W*focus[6]/box.scale,1,maxZoom);
@@ -1212,19 +1292,19 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=12').then(({timingPanel})=>{
+      import('./iron-timing.js?v=13').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
-          model.finish=rebuilt.finish;requestedSeam=false;
+          model.finish=rebuilt.finish;model.light=null;requestedSeam=false;
           model.screen=null;dirty=true;tick();
         });
       }).catch(()=>{if(v===viewer)$('ironBench').hidden=true;});
     }
-    finishIron(model,()=>{dirty=true;tick();},v.abort.signal,heelFirst).then(()=>{
+    finishIron(model,()=>{dirty=true;tick();},v.abort.signal,heelFirst,null,underfoot).then(()=>{
       if(v!==viewer)return;
       baseReady=true;if(settled)extraDetail();
-      $('fitCaption').textContent=model.textures.every(Boolean)?'Photo-textured 3D':'Approximate finish';
+      $('fitCaption').textContent=model.textures.every(Boolean)?'Photo-textured 3D estimate':'3D estimate · Partial finish';
     });
   }
 }
@@ -1268,8 +1348,11 @@ function detail(r){
       <button disabled id="expandModel" title="Expand viewer" aria-label="Expand viewer">${sym('Maximize')}</button>
     </div>
     <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${r.id==='iron'?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
-    <p id="gestureHint">Drag to turn · Hold to lift · Pinch to zoom</p>
-    ${r.id==='iron'?'<span id="photoBadge" role="status" hidden>3D</span>':''}
+    <div class="viewerLine">
+      <p id="gestureHint">Drag to turn · Hold to lift · Pinch to zoom</p>
+      ${r.id==='iron'?'<select id="motionMode" aria-label="Motion quality" title="Motion quality. Auto adapts while you turn. All settings sharpen at rest." disabled><option value="auto">Quality · Auto</option><option value="high">Quality · High</option><option value="smooth">Quality · Smooth</option></select>':''}
+    </div>
+    ${r.id==='iron'?'<button id="checkPhoto" title="Check against Red Wing’s original photography">3D estimate · Photos</button><span id="photoBadge" role="status" hidden>3D</span>':''}
     <div class="switchBoot"><button class="prevModel" aria-label="Previous boot">${sym('ChevronLeft')}</button>
     <span>${detailOrder.indexOf(r)+1} of ${detailOrder.length}</span><button class="nextModel" aria-label="Next boot">${sym('ChevronRight')}</button></div>
    </div>
@@ -1288,7 +1371,7 @@ function detail(r){
     <div class="specGroup"></div>
     <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
     <div class="source"></div>
-    ${r.id==='iron'?'<a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
+    ${r.id==='iron'?'<a class="compareFits" href="soles.html">Compare the outsoles '+sym('ChevronRight')+'</a><a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
    </div>
    `;
