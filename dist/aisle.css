@@ -186,3 +186,51 @@
  .walking #aisleCount{flex:none;font-size:.81rem;padding-left:8px}
  .walking #demoStatus{max-width:42%;font-size:.77rem}
 }
+
+/* Aisle navigation keeps each action in the same place during a turn. */
+#floorNext{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:56px;height:46px;display:grid;place-items:center;border-radius:30px;color:#17483c;background:#fffef3df;border:1px solid #fffdf4;box-shadow:0 3px 10px #4d371334;touch-action:none}
+#floorNext:active{background:#17483c;color:white}
+#walkNav.singleBay .walkControls,#walkNav.singleBay .walkMove{display:none}
+#fitCaption{font-size:.82rem;font-weight:700;color:#166551;margin:-5px 0 14px}
+#angleButtons:has(#soleBoot) button{padding-inline:10px}
+#angleButtons button,#walkNav button{touch-action:manipulation}
+@media(max-width:820px) and (min-height:541px),(max-width:820px) and (orientation:portrait){
+  .walking #walkNav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:7px clamp(8px,3vw,22px);background:#e8f0f5}
+  #walkNav .look{grid-area:1/1/2/4;background:#d5e1e9;padding:3px;border-radius:15px;gap:2px}
+  #walkNav .look button{flex:1 1 0;letter-spacing:-.01em;height:42px;padding-inline:4px;border-radius:12px}
+  #walkNav .look button:not([aria-pressed=true]){background:none;box-shadow:none;color:#294550}
+  #walkNav .walkMove{display:contents}
+  #walkPrev{grid-area:2/1}#walkNext{grid-area:2/3}
+  #walkNav .walkControls{grid-area:2/2/3/3;gap:8px}
+  #walkNav .walkMove button{height:44px;min-width:65px;padding:0 10px;border-radius:11px;font-size:.9rem}
+  #bayName{min-width:0;font-size:.82rem;font-weight:700}
+  #distance{height:38px;margin:0}
+  #walkNav.singleBay .look{grid-row:1}
+  #walkNav.singleBay{row-gap:0}
+  .walking .dragTip span{display:inline}
+  .walking .dragTip b,.walking .dragTip span{font-size:clamp(.73rem,3.55vw,.87rem)}
+}
+@media(max-width:740px){
+  #angleButtons:has(#soleBoot){width:96%;max-width:390px}
+  #angleButtons:has(#soleBoot) button{min-width:0;flex:1;padding:0;font-size:clamp(.76rem,3.5vw,.88rem);min-height:42px}
+  #angleButtons:has(#soleBoot) #spinBoot{flex:1.3}
+  #details .floating,.switchBoot button{width:40px;height:40px}
+  #modelPort{height:clamp(212px,34svh,315px)}
+  .visual p{font-size:clamp(.725rem,3.4vw,.85rem);text-align:center}
+}
+@media(max-width:355px){#angleButtons:has(#soleBoot) #spinBoot svg{display:none}.walking .dragTip i{display:none}}
+@media(max-height:540px) and (orientation:landscape){
+  #walkNav{display:flex;gap:6px}
+  #walkNav .walkControls{min-width:0;gap:6px}
+  #walkNav button{padding-inline:7px}
+  #floorNext{width:46px;height:38px;bottom:3%}
+}
+@media(max-width:740px){
+  #details .switchBoot{right:62px;width:auto}
+  #details{overflow-x:hidden}
+  #details .visual{padding-top:12px}
+}
+@media(max-width:365px){
+  #angleButtons:has(#soleBoot) button{font-size:.765rem}
+  #angleButtons:has(#soleBoot) #spinBoot svg{display:none}
+}

@@ -590,3 +590,116 @@ test('mobile walk reuses its canvas pool, skips image encodes and releases buffe
   assert.equal(elements.size,0);
   assert.ok(buffers.every(c=>c.width===0));
 });
+
+import {stopAt,beginSwipe,trackSwipe,destination} from './dist/wayfinding.js';
+import {readFileSync} from 'node:fs';
+import {decodeIron,renderIron,finishIron} from './dist/iron.js';
+import {gallery} from './dist/iron-sources.js';
+
+function swipe(here,points,time=220,cancel=false,count=100){
+  const g=beginSwipe(9,0);
+  let progress;
+  for(const [dx,dy] of points)progress=trackSwipe(g,dx,dy,393,460);
+  return destination(here,g,progress,count,time,cancel);
+}
+test('one finger chooses walk or turn once, even if its path bends',()=>{
+  const start=stopAt(1,0,100);
+  const forward=swipe(start,[[1,1],[4,-15],[220,-100]]);
+  assert.deepEqual(forward,stopAt(2,0,100));
+  const right=swipe(start,[[-21,5],[-90,-270]]);
+  assert.deepEqual(right,stopAt(1,1,100));
+  assert.deepEqual(swipe(right,[[150,4]]),start);
+  const left=swipe(start,[[150,-20]]);
+  assert.deepEqual(left,stopAt(1,-1,100));
+  assert.deepEqual(swipe(left,[[-115,-7]]),start);
+  assert.deepEqual(swipe(left,[[23,490]]),stopAt(0,-1,100));
+});
+test('short, reversed and canceled swipes recover their original camera, a flick advances once',()=>{
+  const here=stopAt(1,0,100);
+  assert.equal(swipe(here,[[-3,-2]],10),here);
+  assert.equal(swipe(here,[[-28,0]],125),here);
+  assert.equal(swipe(here,[[0,-110],[30,107]]),here);
+  assert.equal(swipe(here,[[-270,0]],120,true),here);
+  assert.deepEqual(swipe(here,[[-28,1]],45),stopAt(1,1,100));
+  assert.deepEqual(swipe(here,[[0,-2200]],70),stopAt(2,0,100));
+});
+test('walk endpoints stay in bounds and keep both walls accessible in the short last bay',()=>{
+  for(const count of [100,1000]){
+    for(const side of [-1,0,1]){
+      const first=stopAt(0,side,count),last=stopAt(999,side,count);
+      assert.equal(last.bay,bayCount(count)-1);
+      assert.equal(last.face,side);
+      assert.deepEqual(swipe(first,[[0,160]],220,false,count),first);
+      assert.deepEqual(swipe(last,[[0,-160]],220,false,count),last);
+      assert.deepEqual(swipe(stopAt(last.bay-1,side,count),[[0,-200]],180,false,count),last);
+    }
+  }
+  for(let count=1;count<=129;count++){
+    const set=Array.from({length:count},(_,i)=>slotOf(i,count));
+    assert.equal(new Set(set.map(a=>JSON.stringify(a))).size,count);
+    for(const s of set){
+      const here=stopAt(s.bay,s.side,count);
+      assert.equal(here.face,s.side);
+      assert.equal(here.pos,s.bay*BAY);
+      assert.equal(here.yaw,s.side*Math.PI/2);
+    }
+  }
+});
+const fittedExample=()=>decodeIron(Uint8Array.from(readFileSync(new URL('./dist/assets/iron.bin',import.meta.url))).buffer);
+test('the preprocessed mesh is valid, fits 16-bit indices and has distinct upper and sole materials',()=>{
+  const {mesh:{v,i},textures}=fittedExample();
+  assert.equal(new Set(gallery).size,8);
+  assert.equal(v.length%12,0);assert.equal(i.length%3,0);
+  assert.ok(v.every(Number.isFinite)&&i.every(idx=>idx*12<v.length));
+  assert.ok(v.some((n,j)=>j%12===9&&n<-.9));
+  assert.ok(v.some((n,j)=>j%12===9&&n>.9));
+  assert.deepEqual(textures,[null,null]);
+  assert.throws(()=>decodeIron(new ArrayBuffer(11)),/fit data/);
+});
+test('the untextured 8111 has a curved asymmetric outsole, a raised toe and a separate heel',()=>{
+  const m=fittedExample(),w=345,h=245,frame=new Uint8ClampedArray(w*h*4);
+  const section=x=>Array.from({length:h},(_,y)=>y).filter(y=>frame[4*(y*w+x)+3]);
+  renderIron(m,w,h,0,-Math.PI/2,179,frame);
+  const toe=section(55),ball=section(119),arch=section(227),heel=section(270);
+  assert.ok(arch.length<ball.length*.8&&heel.length>arch.length);
+  const center=row=>(row[0]+row.at(-1))/2;
+  assert.ok(center(arch)-center(toe)>10);
+  const scratch=m.screen,depth=m.depth;
+  renderIron(m,w,h,0,0,179,frame);
+  assert.ok(section(55).at(-1)+9<section(119).at(-1));
+  assert.ok(section(227).at(-1)+9<section(270).at(-1));
+  assert.equal(m.screen,scratch);assert.equal(m.depth,depth);
+  assert.ok(frame[3]===0);
+});
+test('a fitted boot tilts from its top to its sole with fixed material placement at every angle',()=>{
+  const model=fittedExample(),w=235,h=222,out=new Uint8ClampedArray(w*h*4);
+  assert.equal(viewAngle(0,0,0,-180,291,true).pitch,-Math.PI/2);
+  assert.equal(viewAngle(0,0,0,180,291,true).pitch,Math.PI/2);
+  const blue=new Uint8ClampedArray(640*640*4);
+  for(let i=2;i<blue.length;i+=4)blue[i]=246;
+  model.textures[1]=blue;
+  for(const [yaw,pitch] of [[0,-Math.PI/2],[0,Math.PI/2],[.67,.14],[Math.PI/2,0],[-Math.PI/2,0],[Math.PI,0]]){
+    renderIron(model,w,h,yaw,pitch,110,out);
+    let hits=0,sole=0;
+    for(let i=0;i<out.length;i+=4)if(out[i+3]){
+      hits++;if(out[i+2]>out[i]+65)sole++;
+    }
+    assert.ok(hits>4200);
+    if(pitch===-Math.PI/2)assert.ok(sole>hits*.86);
+    if(pitch===Math.PI/2)assert.equal(sole,0);
+  }
+});
+test('detail photos request no storage or credentials and closing a viewer cancels remaining work',async t=>{
+  const m=fittedExample(),controller=new AbortController(),seen=[];
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    seen.push([url,opts.cache,opts.credentials,opts.signal]);
+    return {ok:false};
+  });
+  await finishIron(m,()=>controller.abort(),controller.signal);
+  assert.deepEqual(seen,[[gallery[0],'no-store','omit',controller.signal]]);
+  assert.deepEqual(m.textures,[null,null]);
+  seen.length=0;
+  await finishIron(m,()=>{},new AbortController().signal);
+  assert.deepEqual(seen.map(x=>x[0]),[gallery[0],gallery[4]]);
+  assert.deepEqual(m.textures,[null,null]);
+});

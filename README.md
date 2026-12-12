@@ -1,6 +1,6 @@
 # Spinshelf
 
-A browser-only prototype that makes small, interactive 3D products from still images. It supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The samples are built in the browser on every visit.
+A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. One boot uses a separately fitted mesh.
 
 ## Compare leather boots
 
@@ -14,13 +14,23 @@ Hold for 225 ms to see the boot lift and swing, then drag to a shelf or a list i
 
 Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Select a preset or double-click the model to reset. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
 
+### Inspect the Iron Ranger
+
+Open [the Iron Ranger 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron#aisle) or tap the boot with a **3D** tag on a mobile aisle shelf. Select **Sole** to see the difference between the inner and outer curves. From **Side**, drag up to see the tread or down to look into the collar. **Front**, **Heel** and **Top** are fixed views of the same surface.
+
+The [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/iron-ranger/iron-ranger-08111.html) supplied eight references. The side silhouette and outsole outline constrain the shape. Views of the pair, the boot being worn and close-ups inform proportions, panel placement and finish. The model uses hand-placed seams, interpolated cross sections, modeled laces, an open collar, a separate heel block and raised tread. The unseen surfaces, including the opposite leather panel, are estimates. This fitting is specific to the 8111. It does not convert arbitrary UCP catalogs into scans.
+
+The viewer loads the 502 kB mesh on demand. It requests the profile and sole directly from the image host in sequence, with caching and credentials disabled. It samples each at 640 × 640 in memory. Closing the viewer cancels pending requests and releases those buffers. If those images fail, vertex colors and raised detail remain. The repository includes measurements, a mesh and source URLs. It omits the original photographs.
+
+Run `node tools/make-iron.mjs` to regenerate the mesh from the checked-in fit data. To repeat the source measurements, make `sharp` and `curl` available, then run `node tools/fit-iron.mjs` before rebuilding. This optional step reads the photos in memory. Recheck the landmarks if the gallery changes.
+
 ### Walk down the aisle
 
-Choose **Aisle** or open `#aisle`. Swipe up or down to move. Drag sideways to turn. Use the position slider to jump between bays, or select Left, Ahead and Right for quick turns. Arrow keys and WASD also work. Each bay has two sides, four levels and four positions per level. A 1,000-pair layout uses 32 bays.
+Choose **Aisle** or open `#aisle`. On mobile, tap a shelf to face it, then tap a boot to inspect it or hold to lift. Tap the floor arrows to go forward. Swipe up or down to move one bay, including while facing a shelf. Swipe left to bring the right shelf into view and right to bring the left shelf into view. A short or canceled swipe returns to the same stop. Select **Aisle** between the shelf buttons to face forward. Use **Prev**, **Next** or the position slider to move without swiping. On desktop, drag to move freely or use the arrow keys or WASD. Each bay has two sides, four levels and four positions per level. A 1,000-pair layout uses 32 bays.
 
 The 100 and 1,000 pair options repeat the filtered twelve models for layout testing. A saved model is marked everywhere it appears. **Actual models** shows only one of each. Distant bays reuse a simplified decorative texture. Move close to see their actual contents.
 
-Phones, touch devices, small windows and low-memory browsers render a perspective view into a single canvas. To test it in a desktop browser, open `?lite=1#aisle`. The drawing surface is capped at 640,000 pixels. The renderer reuses up to four 552 × 624 shelf images and two smaller background images. It releases those buffers when leaving the aisle. Desktop browsers with more capacity use CSS 3D with at most five detailed bays. Both paths share controls, catalog ordering, list updates and picking. Opening the aisle directly loads just the profile illustrations. The first 3D inspection or change of shelf angle loads the other views and starts the mesh worker.
+Phones, touch devices, small windows and low-memory browsers render a perspective view into a single canvas. To test it in a desktop browser, open `?lite=1#aisle`. The drawing surface is capped at 640,000 pixels. The renderer reuses up to four 552 × 624 shelf images and two smaller background images. It releases those buffers when leaving the aisle. Desktop browsers with more capacity use CSS 3D with at most five detailed bays. Both paths share controls, catalog ordering, list updates and picking. Opening the aisle directly loads just the profile illustrations. The extra views and mesh worker load when an illustrated model needs them.
 
 Use the catalog button next to Filters to select product photos, upload a UCP JSON file or paste a response. Up to 1,000 product and variant galleries are supported here. The first supported still represents each imported gallery. Prices and comparable sales are only supplied for the reference boots. The aisle shows an enlarged still for an imported product and a link when present. Its picks stay in memory until you leave this catalog. Remote hosts need to allow cross-origin reads. The mobile queue processes one image at a time and caches up to 72 small previews in memory. The desktop queue processes up to three images at a time and caches up to 260 previews. Closing the import aborts outstanding requests.
 
@@ -29,7 +39,7 @@ Use the catalog button next to Filters to select product photos, upload a UCP JS
 - This is a fixed sample of 66 sold Grailed listings reviewed on December 11, 2026. Tap a boot, then expand the sold listings to see the source, price and size for each observation. The retail link supplies the reference price for that model. This catalog is separate from the UCP importer in **Store**.
 - All listings were marked gently used by the seller. Prices are in USD. Listings marked as including shipping were excluded. Sizes, years, colors and wear vary. The detail panel flags exceptions and variants. Selection is manual, with two to eleven observations per model. Use **Filters** to set a minimum number of sales.
 - **Value kept** divides the median of the observed sale prices by the listed new price. A price paid years ago may differ from the reference price. This measure omits fees and taxes. **Price gap** is the new price less the median sale price. The shelf bands use the displayed, rounded percentages. Rankings use the unrounded ratios.
-- Each model has side, toe and heel illustrations generated for this demo. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
+- Apart from the fitted 8111, the eleven other models use generated side, toe and heel illustrations. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
 
 ## Pick up a product
 
@@ -112,7 +122,9 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | Module | Responsibility |
 | --- | --- |
 | boot-catalog.js, collections.js | Hold source references, calculate medians and group boot records |
-| aisle.js, aisle.css, walk-import.js | Project the aisle and stream local or remote catalog previews |
+| wayfinding.js, aisle-plan.js | Lock swipes to one axis and compute shelf and bay positions |
+| iron.js, iron-sources.js, tools/ | Build, texture and render the fitted 8111 |
+| aisle.js, aisle-canvas.js, aisle.css, walk-import.js | Project the aisle and stream local or remote catalog previews |
 | gestures.js | Resolve pickup, pan, tilt, list slots and compact rows |
 | boots.js, boots.css | Lay out the boot shelves, comparison and lists |
 | boot-model.js, boot-worker.js | Fit boot surfaces from the generated contact sheets on demand |

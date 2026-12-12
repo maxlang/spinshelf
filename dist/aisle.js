@@ -1,6 +1,7 @@
-import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js';
-import {createCanvasAisle} from './aisle-canvas.js';
-export * from './aisle-plan.js';
+import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js?v=7';
+import {createCanvasAisle} from './aisle-canvas.js?v=7';
+import {stopAt,beginSwipe,trackSwipe,destination} from './wayfinding.js';
+export * from './aisle-plan.js?v=7';
 const make=(tag,cls,text)=>{
   const x=document.createElement(tag);x.className=cls;
   if(text!=null)x.textContent=text;
@@ -14,9 +15,13 @@ export function createAisle(options){
   const panels=new Map(),ids=new Map();
   let slots=[],pos=-.60*BAY,goal=pos,yaw=0,angle=0,zoom=1,frame=0,last=0,active=false;
   let swipe=null,buttons=null,repeat=0;
+  let here=stopAt(0,0,0),trip=null,progress=null,wheelEnd=0;
+  const hint=document.querySelector('.dragTip b'),second=document.querySelector('.dragTip span');
   const getMax=()=>Math.max(0,bayCount(slots.length)-1);
   const light=options.compact?createCanvasAisle(world,options,schedule,(i,side)=>{
-    move(i*BAY);turn(side*Math.PI/2);
+    if(trip?.axis)return;
+    if(side)go(stopAt(i,side,slots.length));
+    else if(!here.face)advance(1);
   }):null;
   const plane=(cls,x,y,z,ry=0,rx=0)=>{
     const o=make('div',cls);
@@ -171,17 +176,25 @@ export function createAisle(options){
   }
   let lastState='';
   function front(){
-    const which=bound(Math.round(pos/BAY),0,getMax());
-    const state=[which,Math.sign(Math.sin(yaw)),Math.abs(Math.sin(yaw))<.5,angle,goal<1,goal>=getMax()*BAY-1].join();
+    const which=light?here.bay:bound(Math.round(pos/BAY),0,getMax());
+    const state=light?[which,here.face,here.right,!!trip?.axis,getMax()].join():[which,Math.sign(Math.sin(yaw)),Math.abs(Math.sin(yaw))<.5,angle,goal<1,goal>=getMax()*BAY-1].join();
     if(state===lastState)return;
     lastState=state;
+    if(light){
+      const more=which<getMax();
+      hint.textContent=here.face?'Tap a boot to inspect':'Tap a shelf to turn';
+      second.textContent=here.face?'Hold to lift':more?'Swipe up to walk':which?'Swipe down to go back':'Swipe to turn';
+      el('walkNav').classList.toggle('singleBay',getMax()===0);
+      el('floorNext').hidden=!!here.face||!more||!!trip?.axis;
+    }
     heading.textContent='Bay '+(which+1)+' / '+(getMax()+1);
     rail.value=String(which+1);
     rail.setAttribute('aria-valuetext',heading.textContent);
-    el('walkNext').disabled=goal>=getMax()*BAY-1;
-    el('walkPrev').disabled=goal<=-.60*BAY+1||(goal<=0&&Math.abs(Math.sin(angle))>.85);
+    el('walkNext').disabled=light?which===getMax():goal>=getMax()*BAY-1;
+    el('walkPrev').disabled=light?which===0:goal<=-.60*BAY+1||(goal<=0&&Math.abs(Math.sin(angle))>.85);
     for(const b of buttons){
-      const delta=angle-Number(b.dataset.face)*deg;
+      b.disabled=!!light&&!here.right&&b.dataset.face==='90';
+      const delta=(light?here.yaw:angle)-Number(b.dataset.face)*deg;
       b.setAttribute('aria-pressed',String(Math.cos(delta)>.92));
     }
     for(const [i,{b}] of ids){
@@ -193,7 +206,7 @@ export function createAisle(options){
   function draw(t){
     frame=0;if(!active)return;
     const dt=last?bound((t-last)/1000,.001,.07):1/60;last=t;
-    const rate=reduced()?1:1-Math.exp(-13*dt);
+    const rate=reduced()?1:1-Math.exp(-(trip?.axis?34:light?17:13)*dt);
     pos+=(goal-pos)*rate;yaw+=(angle-yaw)*rate;
     if(Math.abs(pos-goal)<.32)pos=goal;
     if(Math.abs(yaw-angle)<.001)yaw=angle;
@@ -201,6 +214,13 @@ export function createAisle(options){
     if(goal!==pos||angle!==yaw)schedule();else last=0;
   }
   function schedule(){if(active&&!frame)frame=requestAnimationFrame(draw);}
+  function go(next,instant=false){
+    trip=progress=null;here=next;
+    goal=next.pos;angle=next.yaw;
+    if(instant||Math.abs(goal-pos)>BAY*2.4)pos=goal;
+    if(instant)yaw=angle;
+    schedule();
+  }
   function move(v){
     if(!active)return;
     const start=Math.abs(Math.sin(angle))>.85?0:-.60*BAY;
@@ -209,18 +229,31 @@ export function createAisle(options){
     schedule();
   }
   function advance(sign){
+    if(light)return go(stopAt(here.bay+sign,here.face,slots.length));
     const next=sign>0?Math.floor(goal/BAY+.04)+1:Math.ceil(goal/BAY-.04)-1;
     if(sign<0&&next<0&&Math.abs(Math.sin(angle))>.85)return;
     move(next*BAY);
   }
   function turn(theta){
     if(!active)return;
+    if(light)return go(stopAt(here.bay,Math.round(theta/(Math.PI/2)),slots.length));
     const nearest=Math.round(goal/BAY);
     angle+=Math.atan2(Math.sin(theta-angle),Math.cos(theta-angle));
     if(Math.abs(Math.sin(theta))>.96)move(bound(nearest,0,getMax())*BAY);
     schedule();
   }
-  function pan(dx,dy){
+  function pan(dx,dy,id){
+    if(light){
+      if(!trip)trip=beginSwipe(id,performance.now());
+      if(trip.id!==id)return;
+      progress=trackSwipe(trip,dx,dy,view.clientWidth,view.clientHeight);
+      if(!trip.axis||reduced())return;
+      const target=destination(here,trip,progress,slots.length);
+      const fraction=Math.abs(progress.delta);
+      goal=here.pos+(target.pos-here.pos)*fraction;
+      angle=here.yaw+(target.yaw-here.yaw)*fraction;
+      schedule();return;
+    }
     if(Math.abs(dx)>Math.abs(dy)*.53)angle-=dx*2.45/Math.max(270,view.clientWidth);
     if(Math.abs(dy)>Math.abs(dx)*.65)move(goal-dy*3.8);
     schedule();
@@ -244,21 +277,40 @@ export function createAisle(options){
       for(const side of [-1,1])world.append(plane('endSide',side*WIDTH/2,HEIGHT/2,k*BAY,side===1?-90:90));
     }
   }
+  el('floorNext').onclick=e=>{if(!e.detail)advance(1);};
   buttons=[...document.querySelectorAll('[data-face]')];
   for(const b of buttons)b.onclick=()=>turn(Number(b.dataset.face)*deg);
   for(const [btn,s] of [[el('walkPrev'),-1],[el('walkNext'),1]]){
     btn.onclick=()=>advance(s);
+    if(light)continue;
     btn.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       clearInterval(repeat);repeat=setInterval(()=>advance(s),370);
     };
   }
-  function stop(){clearInterval(repeat);swipe=null;}
+  function stop(e){
+    clearInterval(repeat);
+    if(swipe?.floor&&e?.type==='pointerup'&&e.pointerId===swipe.id&&!trip?.axis){
+      advance(1);
+    }
+    if(!e||e.pointerId==null||swipe?.id===e.pointerId)swipe=null;
+    if(trip&&(!e||e.pointerId==null||trip.id===e.pointerId)){
+      go(destination(here,trip,progress,slots.length,performance.now()-trip.time,e?.type!=='pointerup'));
+    }
+  }
   for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,stop);
-  rail.oninput=()=>move((Number(rail.value)-1)*BAY);
+  rail.oninput=()=>light?go(stopAt(Number(rail.value)-1,here.face,slots.length)):move((Number(rail.value)-1)*BAY);
   view.onwheel=e=>{
     e.preventDefault();
     if(e.ctrlKey){zoom=bound(zoom*Math.exp(-.002*e.deltaY),.65,1.7);schedule();return;}
+    if(light){
+      const now=performance.now(),rolling=now<wheelEnd;
+      wheelEnd=now+145;
+      if(rolling)return;
+      if(Math.abs(e.deltaX)>Math.abs(e.deltaY))turn((here.face+Math.sign(e.deltaX))*Math.PI/2);
+      else advance(Math.sign(e.deltaY));
+      return;
+    }
     const scale=e.deltaMode===1?14:e.deltaMode===2?400:1;
     if(Math.abs(e.deltaX)>Math.abs(e.deltaY))angle+=e.deltaX*scale*.003;
     else move(goal+e.deltaY*scale*2.25);
@@ -267,23 +319,23 @@ export function createAisle(options){
   view.oncontextmenu=e=>e.preventDefault();
   view.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
-    if(e.target.closest('.farPanel'))return;
+    if(e.target.closest('.farPanel,#emptyWalk'))return;
     view.setPointerCapture(e.pointerId);
-    swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+    swipe={x:e.clientX,y:e.clientY,id:e.pointerId,floor:!!e.target.closest('#floorNext')};
   };
   view.onpointermove=e=>{
     if(!swipe||e.pointerId!==swipe.id)return;
-    pan(e.clientX-swipe.x,e.clientY-swipe.y);swipe.x=e.clientX;swipe.y=e.clientY;
+    pan(e.clientX-swipe.x,e.clientY-swipe.y,e.pointerId);swipe.x=e.clientX;swipe.y=e.clientY;
   };
   window.addEventListener('keydown',e=>{
     if(!active||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('dialog,input,select,textarea')||document.querySelector('dialog[open]'))return;
     const key=e.key.toLowerCase();
-    if(key==='w'||key==='arrowup')move(goal+BAY*.32);
-    else if(key==='s'||key==='arrowdown')move(goal-BAY*.32);
-    else if(key==='a'||key==='arrowleft')turn(angle-Math.PI/8);
-    else if(key==='d'||key==='arrowright')turn(angle+Math.PI/8);
-    else if(key==='home')move(-.60*BAY);
-    else if(key==='end')move(getMax()*BAY);
+    if(key==='w'||key==='arrowup')light?advance(1):move(goal+BAY*.32);
+    else if(key==='s'||key==='arrowdown')light?advance(-1):move(goal-BAY*.32);
+    else if(key==='a'||key==='arrowleft')turn(light?here.yaw-Math.PI/2:angle-Math.PI/8);
+    else if(key==='d'||key==='arrowright')turn(light?here.yaw+Math.PI/2:angle+Math.PI/8);
+    else if(key==='home')light?go(stopAt(0,here.face,slots.length)):move(-.60*BAY);
+    else if(key==='end')light?go(stopAt(getMax(),here.face,slots.length)):move(getMax()*BAY);
     else if(key==='0')turn(0);
     else if(key==='+'||key==='-'){zoom=bound(zoom*(key==='+'?1.15:1/1.15),.65,1.7);schedule();}
     else return;
@@ -296,6 +348,10 @@ export function createAisle(options){
       if(reset){pos=goal=-.60*BAY;yaw=angle=0;zoom=1;}
       if(slots.length&&slots.length<=16&&reset){yaw=angle=-Math.PI/2;pos=goal=0;}
       goal=bound(goal,-.60*BAY,getMax()*BAY);pos=bound(pos,-.60*BAY,getMax()*BAY);
+      if(light){
+        const first=slots.length<=16?-1:0;
+        go(stopAt(reset?0:here.bay,reset?first:here.face,slots.length),true);
+      }
       rail.max=String(getMax()+1);rail.disabled=getMax()===0;
       resetPanels();schedule();
     },
@@ -304,6 +360,12 @@ export function createAisle(options){
       light?.close();panels.clear();farSet.clear();ids.clear();slots=[];world.replaceChildren();
     },
     refresh,pan,
+    faceSlot(index){
+      if(!light)return false;
+      const {bay,side}=slotOf(index,slots.length);
+      if(here.face===side&&here.bay===bay)return false;
+      go(stopAt(bay,side,slots.length));return true;
+    },
     setZoom(v){zoom=v;schedule();},
     load(r,url){
       if(light)return light.load(r,url);

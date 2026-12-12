@@ -1,11 +1,12 @@
-import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=6';
-import {createAisle,displaySequence} from './aisle.js?v=6';
-import {compactAisle} from './aisle-canvas.js';
-import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js';
+import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
+import {createAisle,displaySequence} from './aisle.js?v=7';
+import {compactAisle} from './aisle-canvas.js?v=7';
+import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=7';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
 import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=6';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=7';
+import {loadIron,finishIron} from './iron.js';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -200,15 +201,29 @@ function pump(){
     haveModel(tile,result);
   },0);
 }
+// The pre-fitted boot is requested only on inspection or on a tilted shelf.
+// A missing fit falls through to the same local three-view path as its peers.
+let fitting=null,fitFailed=false;
 function requestModel(tile,priority=false){
   if(models.has(tile))return models.get(tile);
   if(building===tile||!ready)return;
+  if(records[tile].id==='iron'&&!fitFailed){
+    if(!fitting)fitting=loadIron().then(model=>{
+      fitting=null;displayModel(tile,model);
+    },()=>{
+      fitting=null;fitFailed=true;requestModel(tile,priority);
+    });
+    return;
+  }
   waiting=waiting.filter(k=>k!==tile);
   if(priority)waiting.unshift(tile);else waiting.push(tile);
   pump();
 }
 function haveModel(tile,model){
   working=false;building=null;
+  displayModel(tile,model);pump();
+}
+function displayModel(tile,model){
   if(model){
     if(!compact||!focusBoot||focusBoot.tile===tile)models.set(tile,model);
     if(models.size>(compact?1:3)){
@@ -219,7 +234,6 @@ function haveModel(tile,model){
     if(!walking&&item&&camera&&item.el.hidden===false)renderTile(item,model);
     if(focusBoot?.tile===tile)startViewer(focusBoot,model);
   }else if(focusBoot?.tile===tile)note('Only the side illustration is available.');
-  pump();
 }
 function paintCamera(item,c){
   const ctx=item.canvas.getContext('2d');
@@ -758,7 +772,10 @@ function moveDrag(e){
   if(mode==='pending')return;
   clearTimeout(g.hold);ring.hidden=true;
   if(mode==='carry'){lift(g);return;}
-  if(mode==='pan'){aisle.pan(-dx,-dy);return;}
+  if(mode==='pan'){
+    aisle.pan(g.panning?-dx:g.x-g.sx,g.panning?-dy:g.y-g.sy,e.pointerId);
+    g.panning=true;return;
+  }
   if(mode==='lane'){g.lane.scrollLeft+=dx;return;}
   rack.scrollTop+=dy;
   g.speed=.45*g.speed+.55*clamp(dy/Math.max(e.timeStamp-g.lastMove,5),-2.8,2.8);
@@ -776,6 +793,7 @@ function endDrag(e){
   const mode=g.pointer.mode;
   if(mode==='scroll'){if(e.timeStamp-g.lastMove<80)coast(g.speed);return;}
   if(mode==='pan'||mode==='lane')return;
+  if(!g.started&&g.pick&&aisle.faceSlot(g.pick.index))return;
   if(!g.started){if(r.temporary)inspectImported(r);else detail(r);return;}
   const dest=at?.dataset.drop;
   const target=dest?at.getBoundingClientRect():g.rect;
@@ -808,7 +826,13 @@ window.addEventListener('keydown',e=>{
 let viewer=null,detailOrder=[];
 function stopViewer(){
   if(!viewer)return;
-  cancelAnimationFrame(viewer.raf);viewer=null;
+  cancelAnimationFrame(viewer.raf);
+  viewer.abort?.abort();viewer.resize?.disconnect();
+  if(viewer.model.fitted){
+    viewer.model.textures.fill(null);
+    viewer.model.depth=viewer.model.screen=null;
+  }
+  viewer=null;
   const canvas=$('modelCanvas');
   if(canvas){
     const ctx=canvas.getContext('2d');if(ctx)ctx.lastFrame=null;
@@ -819,20 +843,31 @@ function startViewer(r,model){
   if(viewer?.r===r||!$('details').open)return;
   stopViewer();
   const canvas=$('modelCanvas'),port=$('modelPort'),ctx=canvas.getContext('2d');
-  const W=port.clientWidth,H=port.clientHeight;
-  const s=Math.min(.87*W,model.mesh.rx*H*.72);
-  const size=s/model.mesh.rx;
-  const floor=H*.874-size*.515;
+  let W=port.clientWidth,H=port.clientHeight;
+  let s=Math.min(.87*W,model.mesh.rx*H*.72);
+  let size=s/model.mesh.rx;
+  const full=!!model.fitted;
+  let floor=full?H*.5:H*.874-size*.515;
   const b=body('boot',W/2,floor);
-  const v=viewer={r,raf:0};
-  const cw=s*1.19,ch=size*1.34;
-  const dimensions=compact?Math.min(1.55,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
-  canvas.width=Math.round(cw*dimensions);canvas.height=Math.round(ch*dimensions);
-  canvas.style.width=cw+'px';canvas.style.height=ch+'px';
-  const shadow=$('modelShadow');shadow.style.width=s*.95+'px';
-  let angle=orientation[camera]||.38,spin=false,previous=0,dirty=true,hand=null,velocity=0;
+  const v=viewer={r,model,raf:0};
+  let cw=s*1.19,ch=size*1.34;
+  const shadow=$('modelShadow');
+  let dimensions=0;
+  function fitCanvas(interactive){
+    const quality=full?(interactive?1.15:2):1.55;
+    const scale=compact?Math.min(quality,devicePixelRatio,Math.sqrt(420000/(cw*ch))):clamp(devicePixelRatio,1.32,2);
+    if(scale===dimensions)return;
+    dimensions=scale;
+    canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
+    canvas.style.width=cw+'px';canvas.style.height=ch+'px';
+    shadow.style.width=s*.95+'px';
+    dirty=true;
+  }
+  let angle=full?.68:orientation[camera]||.38,spin=false,previous=0,dirty=true,hand=null,velocity=0;
   const spinButton=$('spinBoot');
-  let pitch=.054,zoom=1,held=0,pinch=0,initialZoom=1;
+  let pitch=full?.16:.054,zoom=1,held=0,pinch=0,initialZoom=1;
+  const presets=[['sideBoot',0,.045],['frontBoot',Math.PI/2,.045],['backBoot',-Math.PI/2,.045]];
+  if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
     spinButton.innerHTML=sym(spin?'Pause':'Orbit')+(spin?'Pause':'Spin');
@@ -846,20 +881,43 @@ function startViewer(r,model){
     const moving=stepBody(b,dt,{size,floor,ceiling:size*.52,left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
     if(spin){angle+=dt*.84;dirty=true;}
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
+    // Keep one bounded canvas. Resolve fine detail once motion stops.
+    fitCanvas(spin||Math.abs(velocity)>.025||hand?.intent.mode==='turn');
     // Keep enough room for the pitch of a long toe at the front and rear.
-    if(dirty){drawBoot(ctx,model,angle,pitch,s*dimensions/(1+.34*Math.abs(Math.sin(angle)*pitch)));dirty=false;}
+    if(dirty){
+      const fit=full?Math.max(1,(Math.abs(Math.cos(pitch))+Math.abs(Math.sin(pitch))*(.70+Math.abs(Math.sin(angle))))/1.24)
+        :1+.34*Math.abs(Math.sin(angle)*pitch);
+      drawBoot(ctx,model,angle,pitch,s*dimensions/fit);
+      for(const [id,y,p] of presets){
+        const selected=!spin&&Math.cos(angle-y)>.999&&Math.abs(pitch-p)<.035;
+        if($(id).getAttribute('aria-pressed')!==String(selected))toggle($(id),selected);
+      }
+      dirty=false;
+    }
     canvas.style.transform='translate3d('+(b.x-cw/2)+'px,'+(b.y-ch/2)+'px,0) rotate('+b.roll+'rad) scale('+zoom+')';
-    shadow.style.opacity=String(clamp(1-(floor-b.y)/size,.2,1));
+    shadow.style.opacity=String(clamp(1-(floor-b.y)/size,.2,1)*(full?Math.cos(pitch)**2:1));
     shadow.style.left=b.x+'px';
     if(moving||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
   }
   function tick(){if(v===viewer&&!v.raf)v.raf=requestAnimationFrame(draw);}
   v.redraw=tick;
+  v.resize=new ResizeObserver(()=>{
+    if(v!==viewer||!port.clientWidth||!port.clientHeight)return;
+    if(W===port.clientWidth&&H===port.clientHeight)return;
+    W=port.clientWidth;H=port.clientHeight;
+    s=Math.min(.87*W,model.mesh.rx*H*.72);size=s/model.mesh.rx;
+    floor=full?H*.5:H*.874-size*.515;
+    cw=s*1.19;ch=size*1.34;dimensions=0;
+    b.x=W/2;b.y=floor;tick();
+  });
+  v.resize.observe(port);
   const setAngle=(a,p=.045)=>{velocity=0;spin=false;angle=a;pitch=p;zoom=1;dirty=true;updatePlay();tick();};
   spinButton.onclick=()=>{spin=!spin;velocity=0;updatePlay();tick();};
-  $('frontBoot').onclick=()=>setAngle(Math.PI/2);
-  $('backBoot').onclick=()=>setAngle(-Math.PI/2);
-  $('sideBoot').onclick=()=>setAngle(0);
+  for(const [id,y,p] of presets)$(id).onclick=()=>setAngle(y,p);
+  if($('soleBoot')&&!full){
+    $('topBoot').remove();$('soleBoot').remove();
+    $('fitCaption').textContent='Illustrated preview';
+  }
   function liftModel(){
     if(!hand||v!==viewer||fingers.size>1)return;
     hand.intent.mode='carry';
@@ -893,7 +951,7 @@ function startViewer(r,model){
       if(!b.grip)liftModel();
       b.grip.x=x;b.grip.y=y-27;
     }else{
-      const pose=viewAngle(hand.a,hand.p,x-hand.x,y-hand.y,s);
+      const pose=viewAngle(hand.a,hand.p,x-hand.x,y-hand.y,s,full);
       angle=pose.yaw;pitch=pose.pitch;
       velocity=clamp((e.clientX-hand.prev)*4.35/s*1000/Math.max(12,e.timeStamp-hand.t),-6,6);
       hand.t=e.timeStamp;hand.prev=e.clientX;dirty=true;
@@ -915,11 +973,18 @@ function startViewer(r,model){
     if(e.key===' '){e.preventDefault();spinButton.click();}
     else if(e.key.startsWith('Arrow')){
       e.preventDefault();e.stopPropagation();
-      setAngle(angle+(e.key==='ArrowRight'?.20:e.key==='ArrowLeft'?-.20:0),clamp(pitch+(e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0),-.5,.65));
+      setAngle(angle+(e.key==='ArrowRight'?.20:e.key==='ArrowLeft'?-.20:0),clamp(pitch+(e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0),full?-Math.PI/2:-.5,full?Math.PI/2:.65));
     }else if(e.key==='0')setAngle(.43);
   };
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   for(const el of document.querySelectorAll('#angleButtons button'))el.disabled=false;
+  if(full){
+    v.abort=new AbortController();
+    finishIron(model,()=>{dirty=true;tick();},v.abort.signal).then(()=>{
+      if(v!==viewer)return;
+      $('fitCaption').textContent='8-view fit · '+(model.textures.every(Boolean)?'Live leather and tread detail':'Approximate finish');
+    });
+  }
 }
 document.addEventListener('visibilitychange',()=>viewer?.redraw());
 function refreshDetails(){
@@ -950,13 +1015,14 @@ function detail(r){
     <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate. Hold to lift.">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
-    <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button><button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
+    <div id="angleButtons"><button disabled id="sideBoot">Side</button><button disabled id="frontBoot">Front</button><button disabled id="backBoot">Heel</button>${r.id==='iron'?'<button disabled id="topBoot">Top</button><button disabled id="soleBoot">Sole</button>':''}<button disabled id="spinBoot">${sym('Orbit')}Spin</button></div>
     <p>Drag to turn or tilt · Hold to lift · Pinch to zoom</p>
     <div class="switchBoot"><button class="prevModel" aria-label="Previous boot">${sym('ChevronLeft')}</button>
     <span>${detailOrder.indexOf(r)+1} of ${detailOrder.length}</span><button class="nextModel" aria-label="Next boot">${sym('ChevronRight')}</button></div>
    </div>
    <div class="facts">
     <div class="maker"></div><h2 id="detailTitle"></h2><p class="variant"></p>
+    ${r.id==='iron'?'<p id="fitCaption">8-view fit · Red Wing 8111</p>':''}
     <div class="stats"><div><span>Value kept</span><strong>${percent(r.kept)}</strong></div><div><span>Median sale</span><strong>${money(r.sold)}</strong></div><div><span>New price</span><strong>${money(r.retail)}</strong></div></div>
     <div class="retentionLine"><span style="width:${r.kept*100}%"></span></div>
     <p class="range">${r.sales.length} gently used sales · ${money(r.min)} to ${money(r.max)}</p>
@@ -985,6 +1051,10 @@ function detail(r){
   const m=requestModel(r.tile,true);if(m)startViewer(r,m);
 }
 $('details').onclose=()=>{
+  const current=new URL(location.href);
+  if(current.searchParams.get('boot')==='iron'){
+    current.searchParams.delete('boot');window.history.replaceState(window.history.state,'',current);
+  }
   stopViewer();focusBoot=null;$('detailContents').replaceChildren();
   if($('compareSheet').open)renderComparison();
 };
@@ -1038,7 +1108,6 @@ new ResizeObserver(()=>{
   resizeFrame=requestAnimationFrame(()=>{
     if(!ready)return;
     if(!walking)layout(false);
-    if(focusBoot&&models.has(focusBoot.tile)){stopViewer();startViewer(focusBoot,models.get(focusBoot.tile));}
   });
 }).observe(rack);
 async function setup(){
@@ -1046,5 +1115,6 @@ async function setup(){
   for(const r of records)sprites.push(preview(profiles[r.tile]));
   initWalk();
   ready=true;$('bootLoad').hidden=true;repaint();
+  if(new URLSearchParams(location.search).get('boot')==='iron')detail(catalog.get('iron'));
 }
 setup().catch(()=>{$('bootLoad').textContent='The boots did not load. Refresh the shelf to try again.';});

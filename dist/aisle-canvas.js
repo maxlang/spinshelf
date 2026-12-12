@@ -1,6 +1,6 @@
 // Small-screen camera. Project vertical faces into a single viewport rather
 // than putting a full-size compositing surface behind every rack and wall.
-import {BAY,HEIGHT,SLOTS,bayCount,bound,slotOf} from './aisle-plan.js';
+import {BAY,HEIGHT,SLOTS,bayCount,bound,slotOf} from './aisle-plan.js?v=7';
 
 export const FACE_LIMIT=4;
 export const FACE_W=552, FACE_H=624, PIXELS=640000;
@@ -154,6 +154,10 @@ function cabinet(ctx,title,items){
     ctx.fillStyle='#271e18';ctx.font='bold 22px DM,sans-serif';
     ctx.fillText(label,center-(number?29:0),base+36,number?135:193);
     if(number){ctx.fillStyle='#0a6953';ctx.fillText(number,center+66,base+36,61);}
+    if(it.r?.id==='iron'){
+      ctx.fillStyle='#17483c';ctx.fillRect(center+44,base-133,53,34);
+      ctx.fillStyle='#fffdf4';ctx.fillText('3D',center+70,base-108);
+    }
     if(pin){
       ctx.fillStyle=pin==='wish'?'#c7294c':'#116396';ctx.beginPath();
       ctx.arc(center-76,base-111,21,0,Math.PI*2);ctx.fill();
@@ -235,7 +239,7 @@ export function createCanvasAisle(world,{photo,select,hold,badge,metric,caption,
       b.onpointerdown=e=>{
         if(!e.isPrimary||e.button!==0)return;
         if(!it.img){
-          tap={x:e.clientX,y:e.clientY,record:r};
+          tap={x:e.clientX,y:e.clientY,record:r,id:e.pointerId};
           return;
         }
         const box=b.getBoundingClientRect(),src=it.img,ratio=(src.naturalWidth||src.width)/(src.naturalHeight||src.height);
@@ -281,10 +285,9 @@ export function createCanvasAisle(world,{photo,select,hold,badge,metric,caption,
         ctx.lineTo(face.right,y1);ctx.lineTo(face.right,height-y1);ctx.lineTo(face.left,height-y0);
         ctx.closePath();ctx.fill();
       }else projectTexture(ctx,face,texture,height,moving);
-      if(!bin){
-        if(face.rack)targets.push({left:face.left/width,right:face.right/width,bay:face.bay,side:face.side});
-        continue;
-      }
+      if(face.rack)targets.push({left:face.left/width,right:face.right/width,
+        start:MID*face.start/height,end:MID*face.end/height,bay:face.bay,side:face.side});
+      if(!bin)continue;
       for(const {button:b,row,col} of bin.items){
         const box=cellBox(face,row,col,width,height);
         if(!box){b.hidden=true;continue;}
@@ -297,16 +300,21 @@ export function createCanvasAisle(world,{photo,select,hold,badge,metric,caption,
   function load(r,url){
     for(const bin of pool)for(const it of bin.items)if(it.r===r)setImage(bin,it,url);
   }
-  screen.onpointerdown=e=>{tap={x:e.clientX,y:e.clientY};};
-  // The hall captures pointer gestures. Only a tap on a small distant
-  // cabinet jumps to it. Swiping on that same cabinet still walks.
+  screen.onpointerdown=e=>{
+    if(e.isPrimary&&e.button===0)tap={x:e.clientX,y:e.clientY,id:e.pointerId};
+  };
+  // Match the projected trapezoid, including its sloping top and bottom.
+  // Empty floor below the horizon is also a forward target.
   world.parentElement.addEventListener('pointerup',e=>{
+    if(e.pointerId!==tap?.id)return;
     const start=tap;tap=null;
     if(!start||!ctx||Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)return;
     if(start.record){select(start.record);return;}
     const box=screen.getBoundingClientRect(),p=(e.clientX-box.left)/box.width;
     const target=targets.find(f=>p>=f.left&&p<f.right);
-    if(target&&Math.abs((e.clientY-box.top)/box.height-.5)<.12)jump(target.bay,target.side);
+    const dy=(e.clientY-box.top)/box.height-.5;
+    if(target&&Math.abs(dy)<=target.start+(target.end-target.start)*(p-target.left)/(target.right-target.left))jump(target.bay,target.side);
+    else if(dy>.06)jump(null,0);
   });
   world.parentElement.addEventListener('pointercancel',()=>{tap=null;});
   return {reset,draw,refresh,load,close};

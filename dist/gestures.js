@@ -15,8 +15,9 @@ export function decide(g,x,y,t,context='shelf'){
   if(g.touch&&context!=='fixed'&&Math.abs(dy)>Math.abs(dx))return g.mode='scroll';
   return g.mode='carry';
 }
-export function viewAngle(yaw,pitch,dx,dy,size){
-  return {yaw:yaw+dx*4.35/size,pitch:Math.min(.65,Math.max(-.5,pitch+dy*2.2/size))};
+export function viewAngle(yaw,pitch,dx,dy,size,full=false){
+  const min=full?-Math.PI/2:-.5,max=full?Math.PI/2:.65;
+  return {yaw:yaw+dx*4.35/size,pitch:Math.min(max,Math.max(min,pitch+dy*(full?3.6:2.2)/size))};
 }
 // For normal shelves, adjacent small groups share a row. A continued
 // group keeps its own header, so the order stays legible at any width.

@@ -12,8 +12,8 @@
   <link rel="preload" href="assets/boot-profile.webp" as="image">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="boots.css">
-  <link rel="stylesheet" href="aisle.css?v=6">
-  <script type="module" src="boots.js?v=6"></script>
+  <link rel="stylesheet" href="aisle.css?v=7">
+  <script type="module" src="boots.js?v=7"></script>
 </head>
 <body class="boots">
 <header>
@@ -63,22 +63,23 @@
     <div id="bootLoad" role="status">Setting out the boots…</div>
   </div>
   <section id="walk" hidden aria-label="Walk down the boot aisle">
-    <div id="hall" tabindex="0" aria-label="Drag up to walk and sideways to turn. Arrow keys move and turn. Hold a boot to pick it up.">
+    <div id="hall" tabindex="0" aria-label="Swipe up to walk and sideways to turn. Arrow keys move and turn. Hold a boot to pick it up.">
       <div id="world"></div>
+      <button hidden id="floorNext" title="Walk forward" aria-label="Walk forward one bay"><svg viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 7-6 7 6M5 19l7-6 7 6"/></svg></button>
       <div id="emptyWalk" hidden><button class="primary" id="clearWalk">No matching pairs · Reset filters</button></div>
     </div>
     <div id="walkNav">
       <div class="walkMove">
-        <button id="walkPrev" title="Previous bay">Back</button>
-        <button id="walkNext" title="Next bay">Forward</button>
+        <button id="walkPrev" aria-label="Previous bay" title="Previous bay">‹ Prev</button>
+        <button id="walkNext" aria-label="Next bay" title="Next bay">Next ›</button>
       </div>
       <div class="walkControls"><output id="bayName" for="distance">Bay 1</output>
         <input type="range" id="distance" aria-label="Go to bay" min="1" max="4" step="1" value="1">
       </div>
       <div class="look" role="group" aria-label="Look toward">
-        <button data-face="-90" title="Face left shelf">Left</button>
-        <button data-face="0" title="Look down aisle" aria-pressed="true">Ahead</button>
-        <button data-face="90" title="Face right shelf">Right</button>
+        <button data-face="-90" title="Face left shelf">Left shelf</button>
+        <button data-face="0" title="Look down aisle" aria-pressed="true">Aisle</button>
+        <button data-face="90" title="Face right shelf">Right shelf</button>
       </div>
     </div>
   </section>
@@ -99,7 +100,7 @@
   <p>Group the boots by a feature. Each shelf sorts independently. Choose <b>All together</b> to rank every pair, or <b>My lists</b> to move boots between your own shelves.</p>
   <p>On long shelves, swipe to scroll or hold a boot to pick it up. Drag a boot to a list or tap it to see prices and choose a list. Tap a list to see just those pairs. Compare shows your picks when you have two or more. On a keyboard, focus a boot and press M for Maybe or W for Wishlist.</p>
   <h3>Walk the aisle</h3>
-  <p>Swipe up or down to walk and sideways to look around. You can also scroll, use the arrow keys, or select Left and Right to face a shelf. The slider jumps to a bay. Hold a boot to pick it up, then drag to a list.</p>
+  <p>On a phone, tap a shelf to face it, then tap a boot to inspect it. Swipe up or down to move one bay, or swipe sideways to turn. Aisle turns you back toward the path. Tap the floor arrows to move forward. Use the slider to jump to a bay, or the arrow keys to walk and turn. Hold a boot to pick it up, then drag to a list.</p>
   <p>The 100 and 1,000 pair demos repeat the visible models to test a full store. Saving a pair marks every copy. Choose Actual models to show each just once.</p>
   <p>Use the catalog button next to Filters to load up to 1,000 product photos or a UCP file. These use one still per listing. The browser requests remote images directly from their hosts. Names, photos and picks from this catalog last only while it is open.</p>
   <h3>What does the percentage mean?</h3>
@@ -107,7 +108,7 @@
   <p>These are 66 selected Grailed sales of men’s boots labeled gently used, checked December 11, 2026. Sales come from different years, sizes and sometimes finishes. Each boot links to its listings and a US retail price. Prices are in USD. Listings marked as including shipping were excluded.</p>
   <p>Small samples can swing widely. The calculation uses current reference prices, excludes selling fees and taxes, and makes no forecast of what your pair will fetch. Use Filters to hide models with few sales.</p>
   <h3>3D and privacy</h3>
-  <p>The browser fits each boot from three generated illustrations of the side, front and heel. The other side mirrors the first. The depth, tread and interior are approximate. Check the retailer’s photos for the exact finish. Only list names and selections are saved in this browser.</p>
+  <p>The Iron Ranger 8111 uses a mesh pre-fitted from Red Wing’s gallery. The outsole and side profile guide its shape. Opening it requests two photos directly for leather and tread detail, released when you close the viewer. The other boots use three generated illustrations each. All models are approximations. Only list names and selections are saved in this browser.</p>
   <a class="downloadBoot" href="spinshelf-source.zip" download>Download prototype source</a>
 </dialog>
 <dialog id="filters" aria-labelledby="filtersTitle">

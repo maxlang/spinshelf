@@ -13,6 +13,12 @@ export function windowBays(n,position,heading){
 export function slotOf(index,n){
   const bay=Math.floor(index/SLOTS),local=index%SLOTS;
   const count=Math.min(SLOTS,n-bay*SLOTS);
+  // Share a short final bay across both walls. Walking down either side
+  // should never trigger a half-turn at the end of the 100-pair demo.
+  if(bay>0&&count<=4){
+    const split=Math.ceil(count/2),left=local<split;
+    return {bay,side:left?-1:1,row:1,col:1+(left?local:local-split)};
+  }
   const side=local%8<4?-1:1;
   const row=Math.floor(local/8)+Math.floor((4-Math.ceil(count/8))/2);
   return {bay,side,row,col:local%4};
