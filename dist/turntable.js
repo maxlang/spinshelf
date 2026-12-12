@@ -144,6 +144,7 @@ void main(){
         float level=(40.+pores*.26+2.2*sin(.081*w+.03*u)+1.1*sin(.181*u))*diffuse*roll;
         float raw=max(sat(1.-w*.36),sat((u-699.55)*1.26)*sat((707.2-u)*.26));
         rgb=level+vec3(0.,-2.,1.)+spec*.73+vec3(88.+pores,34.+pores*.62,9.)*raw;
+        rgb+=(base-vec3(131.,66.,48.))*diffuse*roll;
       }
       float d=w-(w<36.?9.7:65.5);
       vec2 st=texture(threadMap,vec2(u*17.75,64.+d*16.)/128.).rg;

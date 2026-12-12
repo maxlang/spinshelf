@@ -10,8 +10,8 @@ const profile={source:gallery[0],box:[199,424,886,556],
   clip:'M195 410H1090V910L1007 933 Q865 979 740 973 Q685 976 638 965 Q531 929 454 930 L454 963 440 966 440 978 Q273 977 206 958Z'};
 const quarter={source:gallery[2],box:[180,422,721,553],
   clip:'M178 410H405 Q418 445 421 458 L427 471.5 C452.5 469.5 470 472 471.5 484 L473 495 Q478.5 495.5 475.5 512 Q476.5 520.5 464.5 522 C470.5 529.5 474 538.5 476 549 Q484.5 546 485 557.5 L484.5 566.5 Q490 572 491 591 Q502.5 589.5 499 611 L513.5 630.5 Q522.5 623.5 522 636.5 L542.5 655.5 Q559 650 556.5 664.5 L586 684 Q597.5 677.5 598 688 L612.5 693.5 Q630 691 632.5 703.5 Q659 727.5 657.5 752.5 L703.5 774.5 L730 783 C804 755 864 792 870 873 L891 874 899 910 Q845 936 763 949 Q662 978 470 972 Q411 968 368 937 Q329 915 282 911 L282 956 Q220 951 185 937Z'};
-const rearQuarter={source:gallery[3],box:[96,425,748,558],
-  clip:'M82 410 H823 L811 468 Q800 590 799 640 C806 733 847 816 823 881 L835 884 839 962 Q732 984 572 975 L571 931 Q506 921 423 943 Q306 980 226 953 Q127 932 103 899Z'};
+const rearQuarter={source:gallery[3],box:[99,428,744,553],scale:1.027,
+  clip:'M82 410H817L811 468C807 537 793 610 800 677C809 741 844 827 822 881L835 884L839 962Q742 984 572 975L571 932Q511 923 417 945Q330 974 222 949Q139 931 103 900Z'};
 const heel={source:rearView,box:[483,218,358,701],format:[960,960],alpha:true};
 const front={source:frontView,box:[214,0,202,368],format:[416,400],
   clip:'M213 0H416V359 Q349 375 220 361Z'};
@@ -23,9 +23,9 @@ export const photoPoses=[
   {label:'Front',yaw:half-.055,pitch:.245,crop:front},
   {label:'Quarter',yaw:Math.PI-.76,pitch:.052,crop:quarter},
   {label:'Side',yaw:Math.PI,pitch:.045,crop:profile},
-  {label:'Back quarter',yaw:-Math.PI+.7,pitch:.026,crop:rearQuarter,mirror:true},
+  {label:'Back quarter',yaw:-Math.PI+.594,pitch:-.018,crop:rearQuarter,mirror:true},
   {label:'Heel',yaw:-half-.044,pitch:.112,crop:heel},
-  {label:'Back quarter',yaw:-.59,pitch:.026,crop:rearQuarter},
+  {label:'Back quarter',yaw:-.594,pitch:-.018,crop:rearQuarter},
   {label:'Top',pitch:half,crop:top},
   {label:'Sole',pitch:-half,crop:sole}
 ];
@@ -70,9 +70,13 @@ export function maskSurround(a,w,h,alpha){
 
 // Only one cropped photograph survives decoding. The backing store is
 // independent of screen magnification. Retry at catalog size on failure.
-async function download(crop,signal){
+async function download(crop,signal,preview){
   const get=source=>fetch(source,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});
-  if(!crop.format){
+  if(preview&&crop.source.includes('1200x1200')){
+    const small=await get(crop.source.replace('1200x1200','300x300')).catch(()=>null);
+    if(small?.ok)return small.blob();
+    signal.throwIfAborted();
+  }else if(!preview&&!crop.format){
     const big=await get(crop.source.replace('1200x1200','2400x2400')).catch(()=>null);
     if(big?.ok)return big.blob();
     signal.throwIfAborted();
@@ -81,26 +85,38 @@ async function download(crop,signal){
   if(!res.ok)throw Error('Photo unavailable');
   return res.blob();
 }
-export async function cropPhoto(crop,signal){
-  const blob=await download(crop,signal);
+export async function cropPhoto(crop,signal,preview=false,downloads){
+  const request=downloads?.get(crop.source)??download(crop,signal,preview);
+  downloads?.set(crop.source,request);
+  const blob=await request;
   signal.throwIfAborted();
   const url=URL.createObjectURL(blob),img=new Image();
   try{
     img.src=url;await img.decode();signal.throwIfAborted();
     const [w,h]=crop.format??[1200,1200],[x,y,cw,ch]=crop.box;
     if(Math.abs(img.naturalWidth/img.naturalHeight-w/h)>.01)throw Error('Unexpected photo format');
-    const scale=Math.min(2,img.naturalWidth/w);
+    const scale=Math.min(preview?144/Math.max(cw,ch):2,img.naturalWidth/w);
     const c=document.createElement('canvas');
     c.width=Math.round(cw*scale);c.height=Math.round(ch*scale);
     const ctx=c.getContext('2d',{willReadFrequently:true});
     ctx.scale(scale,scale);ctx.translate(-x,-y);
     if(crop.clip)ctx.clip(new Path2D(crop.clip));
     ctx.drawImage(img,0,0,w,h);
+    if(crop.detail||crop.scene)return c;
     const frame=ctx.getImageData(0,0,c.width,c.height);
     maskSurround(frame.data,c.width,c.height,crop.alpha);
     ctx.putImageData(frame,0,0);
     return c;
   }finally{URL.revokeObjectURL(url);img.removeAttribute('src');}
+}
+
+// Use one pan/zoom window for the photograph and its 3D comparison.
+export function detailWindow(start,view,w,h,aspect=1){
+  const ratio=Math.max(1,view.zoom/start.zoom);
+  const size=.974*Math.min(w/aspect,h);
+  const edge=(ratio-1)*size/2;
+  const clamp=t=>Math.max(-edge,Math.min(edge,t));
+  return {x:clamp(view.x-start.x*ratio),y:clamp(view.y-start.y*ratio),size:size*ratio};
 }
 
 // A pending image must never replace a newer pose. A short return drag
@@ -111,6 +127,7 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     request?.abort();current=request=ready=null;
     badge.textContent='3D';
     port.classList.remove('photographic');
+    port.classList.remove('macroPhoto');
   }
   function dispose(){
     hide();
@@ -121,7 +138,7 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     dispose();current=target;
     request=new AbortController();
     const {signal}=request;
-    badge.textContent='3D · Loading photo';
+    badge.textContent='Loading · '+target.label;
     try{
       const c=await decode(target.crop,signal);
       if(signal.aborted||current!==target){c.width=0;return;}
@@ -129,23 +146,39 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
       port.append(c);ready=target;redraw();
     }catch{if(!signal.aborted)badge.textContent='3D · Photo unavailable';}
   }
-  function show(x,y,w,h){
+  function show(x,y,w,h,view){
     if(!ready)return;
     const {yaw,crop,mirror}=ready;
+    if(crop.detail||crop.scene){
+      const start=ready.start??view;
+      const aspect=photo.width/photo.height;
+      const win=detailWindow(start,view,port.clientWidth,port.clientHeight,aspect);
+      if(crop.detail){
+        const x=(port.clientWidth-win.size)/2,y=(port.clientHeight-win.size)/2;
+        const inset=[y+win.y,x-win.x,y-win.y,x+win.x].map(a=>Math.max(0,a)+'px').join(' ');
+        port.style?.setProperty('--detail-window','inset('+inset+' round 10px)');
+      }
+      photo.style.width=win.size*aspect+'px';photo.style.height=win.size+'px';
+      photo.style.transform='translate3d('+(port.clientWidth/2+win.x)+'px,'+(port.clientHeight/2+win.y)+'px,0) translate(-50%,-50%)';
+      const text='Photo · '+ready.label+(ready.pair?' · '+ready.pair:'');
+      if(badge.textContent!==text)badge.textContent=text;
+      port.classList.add('macroPhoto');port.classList.add('photographic');
+      return;
+    }
     const rotation=crop.polar?-half-yaw*crop.polar:0;
     const a=Math.abs(Math.cos(rotation)),b=Math.abs(Math.sin(rotation));
-    const scale=Math.min(w/(photo.width*a+photo.height*b),h/(photo.width*b+photo.height*a));
+    const scale=(crop.scale??1)*Math.min(w/(photo.width*a+photo.height*b),h/(photo.width*b+photo.height*a));
     photo.style.width=photo.width*scale+'px';
     photo.style.height=photo.height*scale+'px';
     photo.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) rotate('+rotation+'rad) scaleX('+(mirror?-1:1)+')';
-    const text='Photo · '+ready.label+(mirror?' · Mirrored':'');
+    const text='Photo · '+ready.label+(mirror?' · Mirrored':ready.pair?' · '+ready.pair:'');
     if(badge.textContent!==text)badge.textContent=text;
     port.classList.add('photographic');
     if(!crop.polar){
       // Keep the shadow in contact with the photographed heel or ball.
       const width=photo.width*scale,height=photo.height*scale;
       const rise=crop.roll??(crop===rearQuarter?.025:crop===quarter?-.02:0);
-      return {x,y:y+height*.485,w:width*.92,roll:rise*(mirror?-1:1)};
+      return {x,y:y+height*.478,w:width*1.04,roll:rise*(mirror?-1:1)};
     }
   }
   return {hide,load,show,dispose};

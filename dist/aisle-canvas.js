@@ -1,4 +1,4 @@
-import {hasFit} from './boot-fits.js?v=16';
+import {hasFit} from './boot-fits.js?v=17';
 // Small-screen camera. Project vertical faces into a single viewport rather
 // than putting a full-size compositing surface behind every rack and wall.
 import {BAY,HEIGHT,SLOTS,bayCount,bound,slotOf} from './aisle-plan.js?v=7';
@@ -146,7 +146,9 @@ function cabinet(ctx,title,items){
     const w=img?.naturalWidth||img?.width,h=img?.naturalHeight||img?.height;
     if(w&&h){
       const s=Math.min(187/w,139/h);
+      if(it.button?.classList?.contains('lifted'))ctx.globalAlpha=.15;
       ctx.drawImage(img,center-w*s/2,base-h*s,w*s,h*s);
+      ctx.globalAlpha=1;
     }else{
       ctx.fillStyle='#997356';ctx.fillRect(center-63,base-53,126,49);
       ctx.fillStyle='#cca885';ctx.fillRect(center-67,base-57,134,11);
@@ -158,6 +160,14 @@ function cabinet(ctx,title,items){
     if(hasFit(it.r?.id)){
       ctx.fillStyle='#17483c';ctx.fillRect(center+44,base-133,53,34);
       ctx.fillStyle='#fffdf4';ctx.fillText('3D',center+70,base-108);
+      if(it.r.id==='black'){
+        for(const [j,color] of ['#202025','#b06c3f','#683330'].entries()){
+          ctx.beginPath();ctx.arc(center+54+j*16,base-85,9,0,Math.PI*2);
+          ctx.fillStyle='#fffaf1';ctx.fill();
+          ctx.beginPath();ctx.arc(center+54+j*16,base-85,7,0,Math.PI*2);
+          ctx.fillStyle=color;ctx.fill();
+        }
+      }
     }
     if(pin){
       ctx.fillStyle=pin==='wish'?'#c7294c':'#116396';ctx.beginPath();
@@ -232,7 +242,8 @@ export function createCanvasAisle(world,{photo,select,hold,badge,metric,caption,
       const {r,family}=rows[i];names.add(family);
       const b=document.createElement('button');
       b.type='button';b.className='walkHit';b.hidden=true;
-      b.setAttribute('aria-label',r.name+' · '+caption(r));world.append(b);
+      b.setAttribute('data-boot',r.id);
+      b.setAttribute('aria-label',r.name+(r.id==='black'?' · Three leathers':'')+' · '+caption(r));world.append(b);
       const it={...at,r,label:r.name,number:metric(r),button:b};
       bin.items.push(it);
       if(r.temporary)setImage(bin,it,photo(r));else it.img=mini(r);

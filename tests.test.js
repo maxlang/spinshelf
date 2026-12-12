@@ -1478,7 +1478,7 @@ test('3345 short nap is a fixed tile restricted to the inside of the tongue',()=
   const cap=readFileSync(new URL('./dist/assets/iron.bin',import.meta.url));
   assert.equal(decodeIron(Uint8Array.from(cap).buffer).finish.nap,null);
 });
-test('tied reference pairs have explicit detail views and never enter photo snap',()=>{
+test('tied references stay separate from the original four fit poses',()=>{
   const {details,poses,views,references,inspectionPhoto,gallery}=fits.black;
   assert.equal(references.length,2);
   for(const [key] of details)assert.ok(views.some(view=>view[0]===key));
@@ -1518,4 +1518,162 @@ test('both lower facings sit above the vamp with continuous contact shading',()=
     flanks[Number(z>0)]++;
   }
   assert.ok(fade>20&&flanks.every(n=>n>=5));
+});
+
+import {photoTour,destination as snapDestination,targetAtAngle} from './dist/photo-tour.js';
+import {sources as seriesSources} from './tools/fit-series.mjs';
+
+test('the two added Blacksmiths are independent measured products outside the resale sample',()=>{
+  const a=fits.copper,b=fits.briar;
+  assert.equal(a.sku,'3343');assert.equal(b.sku,'3340');
+  assert.notDeepEqual(a.frame.mounts,b.frame.mounts);
+  assert.notDeepEqual(a.frame.tint,b.frame.tint);
+  const assets=(id,suffix='')=>readFileSync(new URL('./dist/assets/'+id+suffix+'.bin',import.meta.url));
+  assert.ok(!assets(a.id).equals(assets(b.id)));
+  for(const spec of [a,b]){
+    assert.ok(!boots.some(r=>r.id===spec.id));
+    const model=decodeIron(Uint8Array.from(assets(spec.id)).buffer,false,spec.id);
+    const {mesh,plain,finish}=model;
+    assert.ok(plain&&finish.plain&&!finish.nap);
+    assert.equal(assets(spec.id,'-light').length,mesh.v.length/12);
+    assert.equal(spec.frame.mounts.length,7);
+    assert.ok(mesh.v.every(Number.isFinite)&&mesh.i.every(i=>12*i<mesh.v.length));
+    assert.equal(spec.frame.sku,spec.sku);
+    assert.ok(spec.gallery.every(u=>u.includes('RW0'+spec.sku)));
+    assert.ok([spec.rear,spec.front,spec.grain].every(u=>spec.gallery.includes(u)&&u!==spec.gallery[2]));
+    assert.deepEqual(spec.photos.map(p=>p[0]).sort(),[0,1,2,3,4,5,6,7]);
+    const html=spec.gallery.map(q=>'<img src="'+q.replaceAll('&','&amp;')+'">').join('');
+    assert.deepEqual(seriesSources(html+html,spec.sku),spec.gallery);
+    assert.throws(()=>seriesSources(html,'3345'),/gallery/);
+    assert.throws(()=>seriesSources(html.replace('_N6_','_N2_'),spec.sku),/gallery/);
+    const frame=frameBounds(projectedBounds(mesh.v,-.568,-.012),320,250);
+    const pixels=new Uint8ClampedArray(320*250*4);
+    renderIron(model,320,250,-.568,-.012,frame.scale,pixels,'still',frame.x,frame.y);
+    assert.ok(pixels.filter((v,k)=>k%4===3&&v===255).length>20000);
+  }
+});
+test('every full and zoomed destination is selectable without spinning backwards across the wrap',()=>{
+  for(const spec of Object.values(fits)){
+    const tour=photoTour(spec);
+    assert.ok(tour.length>=19&&tour.filter(t=>t.crop.detail).length>=12);
+    assert.equal(new Set(tour.map(t=>t.key)).size,tour.length);
+    for(const t of tour){
+      const {box,source,format=[1200,1200]}=t.crop,[x,y,w,h]=box;
+      assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=format[0]&&y+h<=format[1],spec.id+' '+t.key);
+      if(t.crop.detail)assert.equal(w,h);
+      if(spec.frame&&!spec.gallery.includes(source))assert.ok(t.pair&&t.credit&&source.includes(spec.sku));
+      const yaw=(t.yaw??.17)+Math.PI*8;
+      const selected=targetAtAngle(t,yaw);
+      const released=snapDestination(tour,yaw,t.pitch,{zoom:t.crop.detail?2.35:1},null,t.key);
+      assert.equal(released.crop,selected.crop);
+      assert.ok(Math.abs(selected.yaw-yaw)<1e-6);
+      if(t.focus)assert.equal(selected.focus[1],selected.yaw);
+    }
+  }
+});
+test('back quarter, heel stitching and sole inspections each have a live photo match',()=>{
+  for(const f of Object.values(fits)){
+    const tour=photoTour(f);
+    const rear=tour.find(t=>t.key==='back-quarter');
+    assert.equal(snapDestination(tour,rear.yaw,rear.pitch).key,'back-quarter');
+    assert.equal(rear.crop.source,f.gallery[3]);
+    assert.equal(snapDestination(tour,-.96,.22).key,'heel-seam');
+    assert.equal(snapDestination(tour,-1.13,-.27,{zoom:2}).key,'heel-stack');
+    assert.equal(snapDestination(tour,1.1,-Math.PI/2).key,'sole');
+    assert.equal(snapDestination(tour,1.1,-Math.PI/2,{zoom:2}).key,'tread');
+    assert.equal(snapDestination(tour,1.1,-1.22,{zoom:2}).key,'mark');
+    for(const key of ['front','heel','toe','hardware','eyelet','braid','welt'])
+      assert.ok(tour.some(t=>t.key===key));
+    if(f.frame)assert.ok(tour.every(t=>!t.mirror));
+    assert.equal(snapDestination([],0,0),null);
+  }
+});
+test('photo close-ups preserve the original aspect, permit zooming and clear the shadow override',async()=>{
+  const port={clientWidth:360,clientHeight:420,append(){},classList:new Set()};
+  port.classList.remove=port.classList.delete;
+  const img={style:{},width:450,height:450,remove(){},setAttribute(){}},badge={};
+  const layer=photoLayer(port,badge,()=>{},async()=>img);
+  const target=photoTour(fits.briar).find(t=>t.key==='heel-seam');
+  target.start={zoom:2,x:0,y:0};
+  await layer.load(target);
+  layer.show(120,160,720,420,target.start);
+  const base=parseFloat(img.style.width);
+  assert.ok(base>340&&base<=360&&img.style.width===img.style.height);
+  assert.equal(badge.textContent,'Photo · Heel seam');
+  assert.ok(port.classList.has('macroPhoto'));
+  layer.show(120,160,720,420,{zoom:3,x:15,y:20});
+  assert.equal(parseFloat(img.style.width),base*1.5);
+  layer.dispose();assert.equal(port.classList.size,0);
+});
+
+import {arrange,manualLayout,shelfRows,swapSlots as swapPairs} from './dist/collections.js';
+import {backstayArc,registerCounter} from './dist/iron-heel.js';
+import {detailProjection} from './dist/photo-tour.js';
+
+test('a direct touch drag carries the boot across the rack and onto a list immediately',()=>{
+  for(const touch of [true,false]){
+    const g=gesture(touch,130,107,120);
+    assert.equal(decide(g,131,110,135,'product'),'pending');
+    assert.equal(decide(g,131,143,152,'product'),'carry');
+    assert.equal(decide(g,212,700,301,'product'),'carry');
+  }
+});
+test('manual swaps survive reload, leave other slots and sale metrics alone, and permit ranked sort',()=>{
+  const state=bootDefaults(),before=moveTo(emptyLists(),'black','wish');
+  const rows=c=>shelfRows(bootSort(state,c),state,c);
+  const all=c=>rows(c).flatMap(g=>g.items.map(r=>r.id));
+  const prior=all(before),order=swapPairs(prior,prior[0],prior[1]);
+  const within=arrange(state,before,prior[0],prior[1]);
+  assert.deepEqual(all(within),order);assert.equal(manualLayout(state,within).mixed,false);
+  const last=prior.at(-1),after=arrange(state,within,order[0],last);
+  assert.ok(rows(after).every(g=>g.title.startsWith('Shelf ')));
+  assert.deepEqual(after.saved,before.saved);
+  assert.deepEqual(all(after),swapPairs(order,order[0],last));
+  assert.deepEqual(all(before),prior);
+  assert.deepEqual(readLists(JSON.stringify(after)),after);
+  assert.deepEqual(all({...after,layout:{...after.layout,active:false}}),prior);
+  assert.equal(readLists(JSON.stringify({...after,layout:{...after.layout,order:prior.map(()=>last)}})).layout,undefined);
+  const filter={...state,color:'Brown'};
+  const row=bootSort(filter,after);
+  assert.deepEqual(row.map(r=>r.id),all(after).filter(id=>boots.find(r=>r.id===id).color==='Brown'));
+  assert.deepEqual(arrange({...state,group:'list'},before,'iron','black').saved,{black:'wish',iron:'wish'});
+});
+test('the two heel charts meet at the 8111 thread and the plain boot stay fans out',()=>{
+  const left=registerCounter(276,707,68,.6),right=registerCounter(276,707,-106,.6);
+  assert.equal(276+left.u,283);assert.equal(707+left.v,705);
+  assert.ok(Math.abs(481.5+left.row-482)<1);
+  assert.ok(Math.abs(481.5+right.row-490)<1);
+  assert.ok(left.weight>.35&&left.weight<.9);
+  assert.equal(registerCounter(276,831,68,.6),undefined);
+  const widths=[510,650,715,845].map(backstayArc);
+  assert.ok(widths.every((w,i)=>!i||w>widths[i-1])&&widths[3]>2.4*widths[0]);
+});
+test('forefoot mini-lugs share shallow relief and the underside stays textured on every fit',()=>{
+  for(const id of Object.keys(fits)){
+    const bytes=readFileSync(new URL('./dist/assets/'+id+'.bin',import.meta.url));
+    const {mesh:{v}}=decodeIron(Uint8Array.from(bytes).buffer,false,id);
+    const pads=[];
+    for(let j=0;j<v.length;j+=12)if(Math.abs(v[j+9]+.9)<.02&&642-550*v[j]>515)pads.push(703+550*v[j+1]);
+    assert.ok(pads.length>1200);
+    assert.ok(Math.max(...pads)<976&&Math.max(...pads)>960);
+  }
+});
+test('a held macro uses its original camera and scales with the same zoom and pan as its photo',()=>{
+  const view={zoom:1,x:0,y:0},vertices=fittedExample().mesh.v;
+  for(const spec of Object.values(fits)){
+    const tour=photoTour(spec);
+    for(const entry of tour.filter(t=>t.crop.detail)){
+      const target=targetAtAngle(entry,1.23);
+      target.start={...view};
+      const normal=detailProjection(target,vertices,view,390,612);
+      assert.ok(Object.values(normal).every(Number.isFinite));
+      const zoom=detailProjection(target,vertices,{zoom:2,x:12,y:-18},390,612);
+      assert.ok(Math.abs(zoom.size/normal.size-2)<1e-6);
+      assert.ok(Math.abs(zoom.x-2*normal.x-12)<.001&&Math.abs(zoom.y-2*normal.y+18)<.001);
+      if(entry.key==='heel-seam'){
+        const parent=tour.find(t=>t.key==='back-quarter');
+        assert.equal(normal.yaw,parent.yaw);assert.equal(normal.pitch,parent.pitch);
+      }
+    }
+  }
 });

@@ -1,11 +1,11 @@
 import {LINING,liningSample,liningColors} from './iron-lining.js';
-import {fold} from './quarter.js?v=16';
+import {fold} from './quarter.js?v=17';
 // Shared loft for a round-toe service boot. The original 8111 frame is
 // in side-photo units. Later profiles register to the same length. x runs from heel to toe, y down.
 // The last and shaft interpolate constraints. They are not a metric scan.
-import {fabric,CORD,NICKEL,THROAT,FACING,WELT,INSET,NAP} from './iron-trim.js?v=16';
+import {fabric,CORD,NICKEL,THROAT,FACING,WELT,INSET,NAP} from './iron-trim.js?v=17';
 import {fitForefoot,roundOutline} from './forefoot.js';
-import {heelAt,taper} from './iron-heel.js';
+import {heelAt,taper,backstayArc} from './iron-heel.js?v=17';
 
 export function buildIron({plan,instep,colors,shape}){
   const V=[],I=[];
@@ -26,7 +26,7 @@ export function buildIron({plan,instep,colors,shape}){
   // Pool the five full-upper views, with extra weight on the single profile.
   // The close-ups supply the seam and tongue tones.
   const leather=colors[0].map((c,j)=>(c*3+colors[1][j]+colors[2][j]+colors[3][j]+colors[6][j])/7);
-  const dark=colors[7],rubber=shape?[37,33,34]:[66,43,37],welt=shape?[173,104,69]:[175,96,56];
+  const dark=colors[7],rubber=shape?.rubber??(shape?[37,33,34]:[66,43,37]),welt=shape?[173,104,69]:[175,96,56];
   function grid(n,m,point,paint,closed=false,wrap=false){
     const idx=V.length,N=closed?n:n+1,M=wrap?m:m+1;
     const at=(i,j)=>idx+(wrap?(j+M)%M:clamp(j,0,m))*N+(closed?(i+N)%N:clamp(i,0,n));
@@ -111,7 +111,7 @@ export function buildIron({plan,instep,colors,shape}){
     const h=p[1]+8,baseY=heelBottom(p[0]);
     p[1]=[h,h+3,h+11,mix(h,baseY,.56),baseY-10,baseY-3,baseY][j];
     return heelTaper(p,v);
-  },(p,u,v)=>color(shape?[34,30,30]:[75,49,43],.85+.16*sin(v*PI),.82*edgeFinish(p)*taper(.068,.10,abs(.5-u))*(shape?1-taper(402,439,p[0]):1),.83*(1-taper(245,331,p[0]))),true);
+  },(p,u,v)=>color(shape?.rubber??(shape?[34,30,30]:[75,49,43]),.85+.16*sin(v*PI),.82*edgeFinish(p)*taper(.068,.10,abs(.5-u))*(shape?1-taper(402,439,p[0]):1),.83*(1-taper(245,331,p[0]))),true);
   // Curved ground-facing tread and separate heel. The stitched welt stays
   // level across its width and rises independently along the length.
   for(const [a,b,y,c] of [[0,1,x=>ySole(x)-3,color(welt)],[heelEnd,1,lower,color(rubber,1,-1)],[0,heelEnd,heelBottom,color(rubber,1,-1)]]){
@@ -124,6 +124,9 @@ export function buildIron({plan,instep,colors,shape}){
   // texture is unavailable. The 8111 uses a rotated 1000×420 crop
   // whose origin lies at (809,100) in the fifth gallery image.
   const relief=shape?.tread;
+  // The photographed side shows only a shallow lip below the forefoot.
+  // Keep the traced footprint and the heels' inset fasteners independent.
+  const lugHeight=4.5;
   function pad(points,height,heel=false){
     const center=[0,1].map(i=>points.reduce((s,p)=>s+p[i],0)/points.length);
     grid(points.length,3,(_,v,i,j)=>{
@@ -150,18 +153,18 @@ export function buildIron({plan,instep,colors,shape}){
     if(relief){
       // Each traced sole lug has its own four corners and inset waist.
       const edge=[[0,0],[1,0],[1,.43],[.83,.57],[1,.68],[1,1],[0,1],[0,.68],[.17,.57],[0,.43]];
-      pad(edge.map(([u,t])=>cut(u,t)),8);
+      pad(edge.map(([u,t])=>cut(u,t)),lugHeight);
       continue;
     }
     for(const o of [0,.54]){
-      pad([[0,0],[.46,0],[.46,.48],[.36,.61],[.46,.72],[.46,1],[0,1],[0,.72],[.1,.61],[0,.48]].map(([u,t])=>cut(u+o,t)),8);
+      pad([[0,0],[.46,0],[.46,.48],[.36,.61],[.46,.72],[.46,1],[0,1],[0,.72],[.1,.61],[0,.48]].map(([u,t])=>cut(u+o,t)),lugHeight);
     }
   }
   for(const [a,b] of relief?.centers??[[203,205],[249,219],[282,201],[303,236],[339,224],[376,247],[422,247]]){
     pad(Array.from({length:16},(_,i)=>{
       const t=TAU*i/16,r=i%4===0?22:i%2?17:11;
       return [a+r*cos(t),b+r*sin(t)];
-    }),8);
+    }),lugHeight);
   }
   if(!shape)for(const [a,b] of [[754,169],[797,165],[841,166],[884,175],[921,201],[938,241],[923,282],[890,309],[848,320],[803,324],[760,324]]){
     pad(Array.from({length:8},(_,i)=>[a+5*cos(i*PI/4),b+5*sin(i*PI/4)]),3,true);
@@ -253,7 +256,7 @@ export function buildIron({plan,instep,colors,shape}){
   function edgeDistance(y,z,d,h){
     const half=abs(z-h.center);
     const arc=h.width*Math.atan2(half,max(0,h.width-d))+max(0,d-h.width);
-    if(shape)return arc-34;
+    if(shape)return arc-backstayArc(y);
     if(y<482)return hypot(arc,y-482)-49;
     if(y<621)return arc-49;
     let minDist=1e6;
@@ -342,7 +345,8 @@ export function buildIron({plan,instep,colors,shape}){
     const distance=d<300?edgeDistance(y,z,d,h):100;
     const contour=shape?1:1-.24*(1-taper(1.8,6,abs(distance)))+.12*(1-taper(2,7,abs(distance+10)));
     const rim=taper(0,shape?.012:.025,v),hem=taper(1,15,ySole(x)-y);
-    const rear=(1-taper(20,83,d))*taper(-.006,.007,v);
+    const spread=shape?backstayArc(y)-35:0;
+    const rear=(1-taper(20+.49*spread,83+.52*spread,d))*taper(-.006,.007,v);
     const lining=(1-taper(.22,.42,theta))*(1-taper(7.8,8.65,v*end))*(.73+.15*(1-taper(0,1,v*end)));
     const zone=1-taper(8.5,9.6,v*end);
     const front=taper(765,808,x);
@@ -383,7 +387,7 @@ export function buildIron({plan,instep,colors,shape}){
         tint.id=NAP;return tint;
       }
       if(!shape.tongueBack&&offset<6.72&&row>=2)return color([148,77,45],row<6?.91:row===6?.53:.23);
-      return color(blackRim[row]);
+      return shape.rubber?color(leather,[.92,1.1,1.3,1.02,.76,.68,.58,.41,.21][row]):color(blackRim[row]);
     }
     return liningSample(x,z,row)||color(liningColors[row],row&&abs(u-.5)<.061?.61:1);
   },true);

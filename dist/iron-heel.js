@@ -23,3 +23,32 @@ export function taper(lo,hi,x){
   const t=Math.min(1,Math.max(0,(x-lo)/(hi-lo)));
   return t*t*(3-2*t);
 }
+
+// Half-width measured along the curved surface. Straight-on Blacksmith
+// pairs show a narrow stay at the collar and a fan across the counter.
+export function backstayArc(y){
+  return 35+61*taper(558,889,y);
+}
+
+// The two sides of the 8111 heel sit at different heights in the rear
+// photograph. Register the turn of the thread before blending exposures.
+// Each station gives model x, corresponding side-photo x, side row offset,
+// and rear row offsets on the left and right of the London image.
+const join=[
+  [245,245,0,0,0],[254,261,-4,2,4],[263,272,-5,3,7],
+  [268,276,-5,2,8],[276,283,-2,.8,8.6],[285,292,1,0,9],
+  [296,301,2,-1,8],[310,312,1,-2,6],[327,327,0,0,0]
+];
+export function registerCounter(x,y,z,weight){
+  const band=taper(612,676,y)*(1-taper(745,798,y));
+  if(!band||x<=245||x>=327)return;
+  let i=1;
+  while(x>join[i][0])i++;
+  const a=join[i-1],b=join[i],t=(x-a[0])/(b[0]-a[0]);
+  const at=k=>a[k]+(b[k]-a[k])*t;
+  // Carry the higher-resolution side picture around to the point at
+  // which both the light thread and its two dark borders agree.
+  const feather=taper(254,267,x)*(1-taper(307,325,x))*band;
+  return {u:(at(1)-x)*band,v:at(2)*band,row:at(z>0?3:4)*band,
+    weight:weight+feather*(1-taper(270,290,x)-weight)};
+}

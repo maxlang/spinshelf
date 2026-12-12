@@ -4,11 +4,11 @@ import {contour} from './silhouette.js';
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
 import {loadOutsole,soleLevel} from './outsole.js';
 import {studioLight,removeMatte} from './studio-light.js';
-import {FACING,NAP} from './iron-trim.js?v=16';
-import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=16';
-import {fits,hasFit} from './boot-fits.js?v=16';
-import {projectRound} from './round-charts.js';
-import {heelAt,taper} from './iron-heel.js';
+import {FACING,NAP} from './iron-trim.js?v=17';
+import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=17';
+import {fits,hasFit} from './boot-fits.js?v=17';
+import {projectRound} from './round-charts.js?v=17';
+import {heelAt,taper,registerCounter} from './iron-heel.js?v=17';
 const W=640,HEELS=W/2;
 // Keep the full resolution of the upper without keeping its white margins.
 const seam={x:228,y:602,w:552,h:310};
@@ -54,6 +54,8 @@ export function decodeIron(buffer,baseline=false,id='iron'){
       v[a+6]=v[a+9]===FACING?131:47;
       v[a+7]=v[a+9]===FACING?66:36;
       v[a+8]=v[a+9]===FACING?48:33;
+      if(v[a+9]===FACING&&spec.frame?.tint)
+        for(let k=0;k<3;k++)v[a+6+k]+=spec.frame.tint[k];
       continue;
     }
     const t=v[a+9]=d.getInt8(b+12)/127;
@@ -91,10 +93,14 @@ export function decodeIron(buffer,baseline=false,id='iron'){
     const mix=d.getUint8(b+13)/255;
     if(x<420){
       const h=heelAt(y);
-      rear[j*3]=mix;
+      const join=!baseline&&mix>0&&registerCounter(x,y,z,mix);
+      if(join){
+        v[a+10]+=join.u;v[a+11]+=join.v;
+      }
+      rear[j*3]=join?join.weight:mix;
       const offset=z-h.center,edge=taper(44,94,Math.abs(offset));
       rear[j*3+1]=(h.col-offset*(1-.105*edge)-crop.x)*HEELS/crop.w;
-      rear[j*3+2]=(h.row-crop.y)*W/crop.h;
+      rear[j*3+2]=(h.row+(join?join.row:0)-crop.y)*W/crop.h;
     }else if(x>448&&x<=812){
       // Transfer only the bare leather of the open tongue. Stop above
       // the loose cords, which have a different route in this photo.
@@ -114,7 +120,9 @@ export function decodeIron(buffer,baseline=false,id='iron'){
       frontUV[j*3+2]=start+(end-start)*f-frontCrop.y;
     }
   }
-  return {kind:'boot',fitted:true,spec,plain,finish:trimmed?makeFinish(v,plain,nap):null,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
+  const finish=trimmed?makeFinish(v,plain,nap):null;
+  if(finish)finish.tint=spec.frame?.tint;
+  return {kind:'boot',fitted:true,spec,plain,finish,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
 async function material(urlIn,slot,signal,plain=false){
   if(slot===1)return loadOutsole(urlIn,signal);
@@ -156,12 +164,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=16',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=17',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=16',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=17',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.

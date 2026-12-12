@@ -1,5 +1,5 @@
 import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js?v=7';
-import {createCanvasAisle} from './aisle-canvas.js?v=7';
+import {createCanvasAisle} from './aisle-canvas.js?v=17';
 import {stopAt,beginSwipe,trackSwipe,destination} from './wayfinding.js';
 export * from './aisle-plan.js?v=7';
 const make=(tag,cls,text)=>{
@@ -118,18 +118,20 @@ export function createAisle(options){
         const left=41+at.col*211;
         const base=298+at.row*188;
         const b=make('button','aisleBoot');
-        b.type='button';b.dataset.index=j;b.tabIndex=-1;
+        b.type='button';b.dataset.index=j;b.dataset.boot=r.id;b.tabIndex=-1;
         b.style.cssText='left:'+left+'px;top:'+(base-151)+'px;';
         const img=make('img','displayPair');
         img.alt='';img.draggable=false;
         const tag=make('div','priceRail');
+        tag.dataset.boot=r.id;
         tag.style.cssText='left:'+left+'px;top:'+(base+3)+'px;';
         tag.append(make('span','',r.name),make('b','',metric(r)));
+        if(r.id==='black'&&!r.temporary)b.classList.add('leathers');
         const pin=make('span','aisleStamp');
         b.append(make('span','cast'),img,pin);
         shoes.append(b);cards.append(tag);
         ids.set(j,{b,r,img,pin,tag});
-        b.ariaLabel=r.name+' · '+caption(r);
+        b.ariaLabel=r.name+(r.id==='black'?' · Three leathers':'')+' · '+caption(r);
         b.onclick=e=>{if(e.detail===0)select(r,j);};
         tag.onpointerdown=e=>b.onpointerdown(e);
         b.onpointerdown=e=>{
@@ -183,7 +185,7 @@ export function createAisle(options){
     if(light){
       const more=which<getMax();
       hint.textContent=here.face?'Tap a boot to inspect':'Tap a shelf to turn';
-      second.textContent=here.face?'Hold to lift':more?'Swipe up to walk':which?'Swipe down to go back':'Swipe to turn';
+      second.textContent=here.face?'Drag to swap or save':more?'Swipe up to walk':which?'Swipe down to go back':'Swipe to turn';
       el('walkNav').classList.toggle('singleBay',getMax()===0);
       el('floorNext').hidden=!!here.face||!more||!!trip?.axis;
     }

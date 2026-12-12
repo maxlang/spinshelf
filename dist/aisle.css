@@ -178,6 +178,11 @@
 .flatWorld .walkScene{inset:0;width:100%;height:100%;display:block;touch-action:none}
 .flatWorld .walkHit{background:transparent;touch-action:none;cursor:grab;transition:none;transform:none!important}
 .flatWorld .walkHit.lifted{background:#fff7dc99;border-radius:9px}
+.carrying #world [data-boot].over,.carrying #rack .boot.over{outline:3px solid #0b7666;outline-offset:-3px;border-radius:11px;background:#d5fff346}
+.carrying #world .walkHit.lifted,.carrying #rack .boot.lifted{outline:none}
+.carrying #floatBoot{z-index:60;pointer-events:none}
+.carrying #floatBoot *{pointer-events:none}
+.carrying .tray.over{box-shadow:0 0 0 3px white,0 0 0 5px var(--tint,#0b7666)}
 .flatWorld .walkHit:focus-visible{outline:3px solid #ff6227;outline-offset:-2px}
 .compactBoots dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:#17232f80}
 .compactBoots .bootArt canvas,.compactBoots #modelPort.held canvas,.compactBoots #floatBoot{filter:none}
@@ -245,6 +250,12 @@
 .photographic #modelPhoto,.photographic #modelCanvas{transition:opacity .15s ease-out}
 .photographic #modelCanvas{opacity:0}
 .photographic #modelPhoto{opacity:1}
+#modelPort.held #modelCanvas{opacity:1;filter:none}
+#modelPort.held #modelPhoto{opacity:0;filter:none}
+@media(prefers-reduced-motion:no-preference){
+  #modelPort:not(.photographic) #modelCanvas{transition:translate .12s ease-out}
+  #modelPort.held:not(.photographic) #modelCanvas{translate:0 -2px}
+}
 #photoBadge{position:absolute;top:17px;left:16px;pointer-events:none;color:#58493d;background:#fff9;border-radius:28px;padding:6px 12px;font-size:.8rem;font-weight:700}
 #inspectTools{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px 0 10px;font-size:.85rem;flex:none;touch-action:manipulation}
 #inspectTools button,.zoomControls{background:#fffc;border-radius:22px}
@@ -343,3 +354,79 @@
   #details.inspecting #checkPhoto{left:105px;top:5px;right:auto;transform:none}
   #details.inspecting .viewerLine{right:62px}
 }
+
+/* Leather choices and the photo strip stay outside the drag surface. */
+#details .visual.iron{min-width:0;max-width:100%}
+#finishBar{display:flex;align-items:center;justify-content:center;gap:4px;padding:3px;border:1px solid #57422a18;background:#fffa;border-radius:25px;flex:none;margin:2px auto}
+#finishBar .leather{font-size:.78rem;min-height:33px;gap:6px;padding:0 12px;color:#554d46;border-radius:23px}
+#finishBar .leather:before{content:"";height:14px;width:14px;border-radius:50%;background:linear-gradient(125deg,#494749,#141417);box-shadow:inset 0 0 0 1px #0002}
+#finishBar [data-leather=copper]:before{background:linear-gradient(125deg,#ce8a52,#804428)}
+#finishBar [data-leather=briar]:before{background:linear-gradient(125deg,#875348,#49272a)}
+#finishBar .leather[aria-pressed=true]{background:#293f3e;color:white}
+#finishBar .leather[aria-pressed=true]:before{box-shadow:0 0 0 1px #fffa}
+#snapRail{position:relative;display:flex;align-items:center;justify-content:safe center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#89766968 transparent;gap:6px;padding:4px 13px;flex:none;width:100%;max-width:1060px}
+#snapRail[hidden]{display:none}
+#snapRail button{display:flex;flex:none;position:relative;flex-direction:column;justify-content:flex-end;align-items:center;width:80px;height:72px;gap:3px;padding:3px 0 4px;background:#fff9;color:#4d453d;border:1px solid #53402b1c;border-radius:11px;font-size:11px;letter-spacing:-.02em;line-height:14px;white-space:nowrap;overflow:hidden}
+#snapRail button:hover{background:#fffe}
+#snapRail button[aria-pressed=true]{background:white;border-color:#194f48;box-shadow:0 0 0 1.5px #194f48;color:#144c43}
+#snapRail canvas{width:calc(100% - 6px);flex:1;height:0;object-fit:contain;border-radius:7px}
+#snapRail .closeShot canvas{object-fit:cover}
+#snapRail button[data-note]:after{content:attr(data-note);position:absolute;right:2px;top:2px;background:#263d3cee;color:white;padding:0 4px;border-radius:6px;font-size:9px}
+#snapRail button:not(:has(canvas)):before{content:'';flex:1;width:calc(100% - 8px);background:linear-gradient(125deg,#ebe9e3,#f9f7f4);border-radius:7px}
+#snapRail button.noThumb:before{content:'Retry';display:grid;place-items:center}
+#modelPort.macroPhoto #modelShadow{display:none}
+#modelPort.macroPhoto #modelPhoto{border-radius:10px}
+#modelPort.macroPhoto #modelCanvas{clip-path:var(--detail-window,none)}
+@media(min-width:500px){
+  #modelPort.photographic:not(.held) ~ #photoBadge::after{content:' · Hold for 3D';font-weight:500}
+}
+@media(max-width:499px) and (min-height:600px){
+  #details.inspecting #modelPort.photographic:not(.held) ~ #photoBadge::after{content:'Hold for 3D';display:block;text-align:center;font-weight:500;line-height:1.3}
+}
+#details #photoBadge{z-index:2;background:#fffffff2;max-width:calc(100% - 150px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#details .visual:has(#snapRail:not([hidden])) #gestureHint{display:none}
+#details .visual:has(#snapRail:not([hidden])) .viewerLine{display:flex}
+@media(min-width:761px){
+  #details:not(.inspecting) .visual.iron{padding-top:55px}
+  #details:not(.inspecting) .visual.iron:has(#finishBar){min-height:560px}
+  #details:not(.inspecting) .visual.iron:has(#snapRail:not([hidden])){min-height:626px}
+  #details:not(.inspecting) #snapRail{gap:4px;padding-inline:9px}
+  #details:not(.inspecting) #snapRail button{width:71px;height:63px}
+}
+@media(max-width:760px){
+  #snapRail{gap:5px;padding:5px 10px;scrollbar-width:none}
+  #snapRail button{height:66px;width:73px;font-size:10.5px}
+  #finishBar .leather{min-height:34px}
+  #details:not(.inspecting) .visual.iron{max-height:none}
+  #details .visual.iron:has(#snapRail:not([hidden])) .viewerLine{margin-top:6px}
+  #details .visual.iron:has(#snapRail:not([hidden])) #inspectTools{margin:3px 0 6px}
+}
+@media(max-width:400px){
+  #details #photoBadge,#details.inspecting #photoBadge{max-width:calc(100% - 202px);font-size:.68rem}
+}
+@media(max-width:360px){
+  #details #photoBadge,#details.inspecting #photoBadge{max-width:calc(100% - 153px)}
+  #finishBar .leather{padding:0 9px}
+}
+@media(max-height:620px){
+  #details.inspecting #snapRail button{height:52px;width:64px;font-size:10px;padding-bottom:1px;gap:0}
+  #details.inspecting #snapRail{scrollbar-width:none}
+}
+@media(max-height:540px){
+  #details.inspecting .visual.iron{padding-top:43px}
+  #details.inspecting #finishBar{position:absolute;left:103px;top:4px;border:0;padding:0;background:transparent;gap:3px}
+  #details.inspecting #finishBar button{font-size:0;width:27px;min-height:30px;padding:0;gap:0}
+  #details.inspecting #finishBar button:before{width:19px;height:19px}
+  #details.inspecting .visual:has(#finishBar) :is(#checkPhoto,#photoBadge){left:201px;right:auto;top:7px;font-size:11px;padding:4px 8px}
+  #details.inspecting .visual #inspectPart{display:none}
+  #details.inspecting .visual #motionMode{min-height:32px}
+  #details.inspecting #snapRail{padding-block:3px}
+  #details.inspecting #modelPort{max-width:100%}
+}
+@media(max-height:540px) and (max-width:573px){
+  #details.inspecting .visual .viewerLine{display:none!important}
+  #details.inspecting .visual:has(#finishBar) :is(#checkPhoto,#photoBadge){max-width:calc(100% - 264px)}
+}
+#details .source{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.boot[data-boot=black] .bootArt:after,.aisleBoot.leathers:after{content:"";position:absolute;top:6%;right:22%;background:#232228;width:9px;height:9px;border-radius:50%;border:1px solid #fff8e9;box-shadow:11px 0 0 -1px #b46e42,11px 0 0 #fff8e9,22px 0 0 -1px #623336,22px 0 0 #fff8e9;pointer-events:none}
+.aisleBoot.leathers:after{width:15px;height:15px;right:25%;box-shadow:17px 0 0 -1px #b46e42,17px 0 0 #fff8e9,34px 0 0 -1px #623336,34px 0 0 #fff8e9}

@@ -12,8 +12,8 @@
   <link rel="preload" href="assets/boot-profile.webp" as="image">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="boots.css?v=12">
-  <link rel="stylesheet" href="aisle.css?v=16">
-  <script type="module" src="boots.js?v=16"></script>
+  <link rel="stylesheet" href="aisle.css?v=17">
+  <script type="module" src="boots.js?v=17"></script>
 </head>
 <body class="boots">
 <header>
@@ -49,7 +49,7 @@
         <i data-icon="Sort"></i><span>Sort by</span><b id="metricText">Resale %</b><i data-icon="ChevronDown"></i>
         <select aria-label="Sort by" id="metric"></select>
       </div>
-      <select id="sortFile" aria-label="Imported product order" hidden><option value="original">File order</option><option value="name">Name A–Z</option></select>
+      <select id="sortFile" aria-label="Imported product order" hidden><option value="original">File order</option><option value="name">Name A–Z</option><option id="fileManual" value="manual" disabled>My order</option></select>
       <button id="exitUpload" class="tool" hidden>Close catalog</button>
       <button id="importButton" class="tool" hidden title="Load a catalog" aria-label="Load a catalog"><i data-icon="PlusList"></i></button>
       <button id="filter" class="tool" aria-label="Filters" title="Filter the collection"><i data-icon="Sliders"></i><span class="signal" hidden></span></button>
@@ -63,7 +63,7 @@
     <div id="bootLoad" role="status">Setting out the boots…</div>
   </div>
   <section id="walk" hidden aria-label="Walk down the boot aisle">
-    <div id="hall" tabindex="0" aria-label="Swipe up to walk and sideways to turn. Arrow keys move and turn. Hold a boot to pick it up.">
+    <div id="hall" tabindex="0" aria-label="Swipe up to walk and sideways to turn. Arrow keys move and turn. Drag a boot to swap or save.">
       <div id="world"></div>
       <button hidden id="floorNext" title="Walk forward" aria-label="Walk forward one bay"><svg viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 7-6 7 6M5 19l7-6 7 6"/></svg></button>
       <div id="emptyWalk" hidden><button class="primary" id="clearWalk">No matching pairs · Reset filters</button></div>
@@ -98,9 +98,9 @@
 <dialog id="methods" aria-labelledby="methodHeading">
   <div class="modalHead"><h2 id="methodHeading">How this shelf works</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <p>Group the boots by a feature. Each shelf sorts independently. Choose <b>All together</b> to rank every pair, or <b>My lists</b> to move boots between your own shelves.</p>
-  <p>On long shelves, swipe to scroll or hold a boot to pick it up. Drag a boot to a list or tap it to see prices and choose a list. Tap a list to see just those pairs. Compare shows your picks when you have two or more. On a keyboard, focus a boot and press M for Maybe or W for Wishlist.</p>
+  <p>Drag a boot onto another boot to swap places or onto Wishlist to save it. My order remembers the arrangement. Pick a price or resale sort to rank again. Swipe the labels or empty space to scroll. Tap a boot for details or a list to see its pairs. With a boot focused, use M for Maybe or W for Wishlist.</p>
   <h3>Walk the aisle</h3>
-  <p>On a phone, tap a shelf to face it, then tap a boot to inspect it. Swipe up or down to move one bay, or swipe sideways to turn. Aisle turns you back toward the path. Tap the floor arrows to move forward. Use the slider to jump to a bay, or the arrow keys to walk and turn. Hold a boot to pick it up, then drag to a list.</p>
+  <p>On a phone, tap a shelf to face it, then tap a boot to inspect it. Swipe the aisle to move or turn. Tap the floor arrows to move forward. Use the slider to jump to a bay, or the arrow keys to walk and turn. Repeated display pairs share their order and list membership.</p>
   <p>The 100 and 1,000 pair demos repeat the visible models to test a full store. Saving a pair marks every copy. Choose Actual models to show each just once.</p>
   <p>Use the catalog button next to Filters to load up to 1,000 product photos or a UCP file. These use one still per listing. The browser requests remote images directly from their hosts. Names, photos and picks from this catalog last only while it is open.</p>
   <h3>What does the percentage mean?</h3>
@@ -108,7 +108,7 @@
   <p>These are 66 selected Grailed sales of men’s boots labeled gently used, checked December 11, 2026. Sales come from different years, sizes and sometimes finishes. Each boot links to its listings and a US retail price. Prices are in USD. Listings marked as including shipping were excluded.</p>
   <p>Small samples can swing widely. The calculation uses current reference prices, excludes selling fees and taxes, and makes no forecast of what your pair will fetch. Use Filters to hide models with few sales.</p>
   <h3>3D and privacy</h3>
-  <p>The Iron Ranger 8111 and Blacksmith 3345 have 3D models fitted to product photos. The other boots use three illustrations each. All models are estimates. Open Photos to check construction details. Photo snap shows a labeled original at supported angles and flags mirrored views.</p>
+  <p>The Iron Ranger 8111 and Blacksmith 3345, 3343 and 3340 have 3D models fitted to product photos. Open the Blacksmith to change leathers. Copper and Briar are outside the resale sample. The other boots use three illustrations each. All models are estimates. Open Photos to check construction details. With Photo snap on, turn to highlight the photo you’ll see on release. Tap a thumbnail to jump to a detail. Tied pairs and mirrored views are labeled.</p>
   <p>Opening a fitted boot requests photos for leather, hardware and tread directly from the image hosts. Closing the viewer releases those textures. The optional Iron Ranger benchmark reads eight gallery photos in sequence. The browser saves your lists, selections and motion quality preference.</p>
   <a class="downloadBoot" href="spinshelf-source.zip" download>Download prototype source</a>
 </dialog>

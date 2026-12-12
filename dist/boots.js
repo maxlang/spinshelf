@@ -1,19 +1,21 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
-import {turntable} from './turntable.js?v=16';
-import {nearestPhoto,photoLayer} from './iron-snap.js?v=16';
+import {turntable} from './turntable.js?v=17';
+import {photoLayer} from './iron-snap.js?v=17';
+import {photoTour,photoRail,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=17';
+import {series} from './series.js';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
-import {createAisle,displaySequence} from './aisle.js?v=7';
-import {compactAisle} from './aisle-canvas.js?v=16';
-import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=7';
+import {createAisle,displaySequence} from './aisle.js?v=17';
+import {compactAisle} from './aisle-canvas.js?v=17';
+import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=17';
 import {paths} from './icons.js';
-import {defaults,records,initial,readLists,groups,metrics,sorted,grouped,moveTo,removeList,money,percent} from './collections.js';
-import {body,grabBody,stepBody,release,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=16';
-import {aim,closeups,inspecting} from './iron-views.js?v=16';
-import {fits,hasFit} from './boot-fits.js?v=16';
-import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=16';
-import {openPhotos} from './iron-photos.js?v=16';
+import {defaults,records,initial,readLists,groups,metrics,sorted,shelfRows,manualLayout,arrange,swapSlots,moveTo,removeList,money,percent} from './collections.js?v=17';
+import {body,grabBody,stepBody,clamp} from './dynamics.js';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=17';
+import {aim,closeups,inspecting} from './iron-views.js?v=17';
+import {fits,hasFit} from './boot-fits.js?v=17';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=17';
+import {openPhotos} from './iron-photos.js?v=17';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -65,10 +67,19 @@ for(const dialog of document.querySelectorAll('dialog')){
     }
   });
 }
-const rack=$('rack'),catalog=new Map(records.map(r=>[r.id,r])),tiles=new Map();
+// Keep the resale sample and sprite sheet stable. Extra leathers have
+// their own galleries and estimates but no qualifying sales in the sample.
+const extraBoots=series.map(({id,sku,finish,upper},i)=>({
+  id,tile:records.length+i,unranked:true,brand:'Red Wing',name:'Blacksmith',
+  variant:sku+' · '+finish,material:upper,toe:'Plain toe',sole:'Mini-lug',closure:'Lace-up',
+  link:'https://www.redwingshoes.com/mens/heritage/blacksmith-0'+sku+'.html',sales:[]
+}));
+const viewProducts=[...records,...extraBoots];
+const rack=$('rack'),catalog=new Map(viewProducts.map(r=>[r.id,r])),tiles=new Map();
 const storage='spinshelf.lists.v1';
 let collection=initial(),state=defaults(),history=[],enlarged=false,camera=0,ready=false,focusBoot=null;
 try{collection=readLists(localStorage.getItem(storage));}catch{}
+if(collection.layout?.active)state.group=collection.layout.group;
 const savedList=id=>collection.lists.find(l=>l.id===collection.saved[id]);
 const shown=()=>sorted(state,collection);
 let views,profiles,heels,models=new Map(),builder=null,building,waiting=[],working=false;
@@ -82,9 +93,16 @@ function commit(next){
   history.push(collection);if(history.length>40)history.shift();
   collection=next;
   if(state.list&&!collection.lists.some(l=>l.id===state.list))state.list='';
-  refreshPicks();saveState();
+  refreshPicks(history.at(-1));saveState();
 }
-function refreshPicks(){
+function refreshPicks(previous){
+  if(previous&&previous.layout!==collection.layout){
+    lanes=null;repaint();return;
+  }
+  if(temporary&&previous&&previous.fileOrder!==collection.fileOrder){
+    $('sortFile').value=collection.fileOrder?'manual':previous.sortBefore??'original';
+    trayButtons();importedWalk();return;
+  }
   // A save only changes badges. Keep shelf and camera positions intact.
   if(temporary){
     if(keepFilter&&!collection.lists.some(l=>l.id===keepFilter))keepFilter='';
@@ -99,8 +117,9 @@ function refreshPicks(){
 }
 function undo(){
   if(!history.length)return;
+  const previous=collection;
   collection=history.pop();if(!collection.lists.some(l=>l.id===state.list))state.list='';
-  refreshPicks();saveState();note('Last change undone');
+  refreshPicks(previous);saveState();note('Last change undone');
 }
 function assign(id,to,notify=true){
   const r=catalog.get(id);if(!r)return;
@@ -214,7 +233,7 @@ const fitting=new Set(),fitFailed=new Set();
 function requestModel(tile,priority=false){
   if(models.has(tile))return models.get(tile);
   if(building===tile||!ready)return;
-  const id=records[tile].id;
+  const id=viewProducts[tile].id;
   if(hasFit(id)&&!fitFailed.has(id)){
     if(fitting.has(id))return;
     fitting.add(id);
@@ -223,6 +242,15 @@ function requestModel(tile,priority=false){
     },()=>{
       fitting.delete(id);fitFailed.add(id);requestModel(tile,priority);
     });
+    return;
+  }
+  if(viewProducts[tile].unranked){
+    if(focusBoot?.tile===tile){
+      $('modelPoster').textContent='3D unavailable. Open Photos to inspect this pair.';
+      $('fitCaption').textContent='Original photos only';
+      $('checkPhoto').onclick=()=>$('seePhotos').click();
+      $('checkPhoto').textContent='Open photos';
+    }
     return;
   }
   waiting=waiting.filter(k=>k!==tile);
@@ -240,7 +268,7 @@ function displayModel(tile,model){
       const old=[...models.keys()].find(n=>n!==focusBoot?.tile&&n!==tile);
       if(old!==undefined)models.delete(old);
     }
-    const item=tiles.get(records[tile].id);
+    const item=tiles.get(viewProducts[tile].id);
     if(!walking&&item&&camera&&item.el.hidden===false)renderTile(item,model);
     if(focusBoot?.tile===tile)startViewer(focusBoot,model);
   }else if(focusBoot?.tile===tile)note('Only the side illustration is available.');
@@ -344,12 +372,12 @@ function decorate(it){
   }
   it.score.textContent=metrics[state.metric].show(r);
   it.score.classList.toggle('price',state.metric!=='kept');
-  el.ariaLabel='Explore '+r.brand+' '+r.name+', '+it.score.textContent+' '+metrics[state.metric].name.toLowerCase()+(tag?', in '+tag.title:'');
+  el.ariaLabel='Explore '+r.brand+' '+r.name+(r.id==='black'?', three leathers':'')+', '+it.score.textContent+' '+metrics[state.metric].name.toLowerCase()+(tag?', in '+tag.title:'');
   el.title=r.brand+' '+r.name+' · '+money(r.retail)+' new · '+money(r.sold)+' median sale'+(tag?' · '+tag.title:'');
 }
 function layout(animate=true){
   if(!ready||drag)return;
-  const list=shown(),shelves=grouped(list,state.group,collection);
+  const list=shown(),shelves=shelfRows(list,state,collection);
   if(walking){updateWalk();return;}
   if(!tiles.size){
     setUpWood();
@@ -456,8 +484,8 @@ function layout(animate=true){
   }
   if(active&&!tiles.get(active)?.el.hidden)tiles.get(active).el.focus({preventScroll:true});
   rack.scrollTop=scroll;
-  document.querySelector('.dragTip b').textContent='Hold to pick up';
-  document.querySelector('.dragTip span').textContent=board?'Swipe a shelf to see more':'Tap for prices · Drag to a list';
+  document.querySelector('.dragTip b').textContent='Drag to swap or save';
+  document.querySelector('.dragTip span').textContent=board?'Swipe labels to scroll':'Tap for details';
   for(const it of tiles.values())if(!it.el.hidden&&compactNames[it.r.id]&&it.title.scrollWidth>it.title.clientWidth)
     it.title.textContent=compactNames[it.r.id];
   if(animate&&!reduced.matches&&!board)for(const [id,it] of tiles)if(!it.el.hidden){
@@ -476,8 +504,10 @@ function repaint(){
   if(!ready)return;
   const a=shown(),n=a.reduce((sum,r)=>sum+r.sales.length,0);
   $('totals').textContent=a.length+(a.length===1?' pair':' pairs')+' · '+n+' sold listings';
-  $('groupText').textContent=groups[state.group];$('group').value=state.group;
-  $('metricText').textContent=metrics[state.metric].label;$('metric').value=state.metric;
+  const manual=manualLayout(state,collection);
+  $('groupText').textContent=manual?.mixed?'Custom':groups[state.group];$('group').value=manual?.mixed?'custom':state.group;
+  $('manualSort').disabled=!collection.layout;
+  $('metricText').textContent=manual?'My order':metrics[state.metric].label;$('metric').value=manual?'manual':state.metric;
   const chips=$('activeFilters');chips.replaceChildren();
   function chip(key,title){
     const b=button('chip',title,'X');b.ariaLabel='Clear '+title;
@@ -494,9 +524,21 @@ function repaint(){
   trayButtons();layout();repaintFilters();
 }
 for(const [k,v] of Object.entries(groups))$('group').add(new Option(v,k));
+const customGroup=new Option('Custom','custom');customGroup.disabled=customGroup.hidden=true;$('group').add(customGroup);
 for(const [k,v] of Object.entries(metrics))$('metric').add(new Option(v.label+(v.dir===1?' · low first':' · high first'),k));
-$('metric').onchange=e=>{state.metric=e.target.value;state.direction=metrics[state.metric].dir;goTop();repaint();};
-$('group').onchange=e=>{state.group=e.target.value;if(state.group==='list')state.list='';goTop();repaint();};
+const manualSort=new Option('My order','manual');manualSort.id='manualSort';$('metric').add(manualSort);
+function setManual(active){
+  if(!collection.layout)return;
+  collection={...collection,layout:{...collection.layout,active}};
+  if(active)state.group=collection.layout.group;
+  saveState();
+}
+$('metric').onchange=e=>{
+  const manual=e.target.value==='manual';
+  if(!manual){state.metric=e.target.value;state.direction=metrics[state.metric].dir;}
+  setManual(manual);goTop();repaint();
+};
+$('group').onchange=e=>{setManual(false);state.group=e.target.value;if(state.group==='list')state.list='';goTop();repaint();};
 $('perspective').onclick=()=>{
   camera=(camera+1)%orientation.length;
   const msg=['Side view','Three-quarter view','Front view','Heel view'][camera];
@@ -528,7 +570,7 @@ function removeImported(){
   for(const r of incoming)catalog.delete(r.id);
   incoming=[];inspected=null;
   collection=readLists(JSON.stringify(collection));
-  history=[];keepFilter='';
+  history=[];keepFilter='';$('sortFile').value='original';
   $('fileItems').value='';$('walkJson').value='';
   $('incomingImg').removeAttribute('src');
   $('incomingLink').replaceChildren();
@@ -554,9 +596,15 @@ function inspectImported(r){
   }
   if(!d.open)d.showModal();
 }
-function importedWalk(){
-  const set=incoming.filter(r=>!keepFilter||collection.saved[r.id]===keepFilter);
+function fileRows(){
+  const set=incoming.slice();
   if($('sortFile').value==='name')set.sort((a,b)=>a.name.localeCompare(b.name));
+  if($('sortFile').value==='manual'&&collection.fileOrder)return collection.fileOrder.map(id=>catalog.get(id));
+  return set;
+}
+function importedWalk(){
+  $('fileManual').disabled=!collection.fileOrder;
+  const set=fileRows().filter(r=>!keepFilter||collection.saved[r.id]===keepFilter);
   $('demoStatus').textContent=set.length+' imported · This visit';
   $('emptyWalk').hidden=set.length>0;
   $('clearWalk').textContent='Show all imported pairs';
@@ -591,12 +639,12 @@ function updateWalk(){
   if(temporary){importedWalk();return;}
   $('clearWalk').textContent='No matching pairs · Reset filters';
   const items=shown();
-  const rows=grouped(items,state.group,collection);
+  const rows=shelfRows(items,state,collection);
   const slots=displaySequence(rows,walkSize);
   $('emptyWalk').hidden=items.length>0;
   $('demoStatus').textContent=walkSize?items.length+(items.length===1?' model':' models')+' repeated for scale':items.length+' pairs · '+items.reduce((n,r)=>n+r.n,0)+' sales';
-  document.querySelector('.dragTip b').textContent='Swipe up to walk';
-  document.querySelector('.dragTip span').textContent='Drag sideways to turn';
+  document.querySelector('.dragTip b').textContent='Drag boots to swap or save';
+  document.querySelector('.dragTip span').textContent='Swipe the aisle to move';
   aisle.show(slots,resetWalk);
   resetWalk=false;
 }
@@ -723,7 +771,12 @@ function startDrag(item,e,pick=null){
   if(drag||e.button!==0||!e.isPrimary)return;
   const rect=pick?.rect||item.canvas.getBoundingClientRect(),x=e.clientX,y=e.clientY;
   const lane=item.el.closest('.lane');
-  const context=pick?'walk':lane&&lane.scrollWidth>lane.clientWidth+1?'lane':rack.scrollHeight>rack.clientHeight+3?'shelf':'fixed';
+  // Product art is draggable immediately. Labels and the wood between
+  // products remain swipe surfaces on a crowded phone.
+  const label=e.target.closest('.bootTag,.priceRail')||
+    (pick?.canvas.classList.contains('walkHit')&&y>pick.canvas.getBoundingClientRect().top+pick.canvas.clientHeight*.82);
+  const context=!label||e.pointerType!=='touch'?'product':pick?'walk':
+    lane&&lane.scrollWidth>lane.clientWidth+1?'lane':rack.scrollHeight>rack.clientHeight+3?'shelf':'fixed';
   const pointer=gesture(e.pointerType==='touch',x,y,e.timeStamp);
   const g=drag={item,id:e.pointerId,sx:x,sy:y,x,y,rect,pointer,context,lane,pick,started:false,lastMove:e.timeStamp,speed:0,
     b:body('boot',rect.x+rect.width/2,rect.y+rect.height/2)};
@@ -744,15 +797,45 @@ function lift(g){
   ghost.replaceChildren(c);
   ghost.style.width=rect.width+'px';ghost.style.height=rect.height+'px';
   ghost.hidden=false;document.body.classList.add('carrying');(pick?.canvas||item.el).classList.add('lifted');
-  g.rise=clamp(rect.height*.43,28,74)+(pointer.touch?26:0);
-  const dx=clamp((g.sx-b.x)*.5+rect.width*.12,-rect.width*.23,rect.width*.26);
+  if(pick)aisle.refresh();
+  g.rise=clamp(rect.height*.25,12,32)+(pointer.touch?12:0);
+  const dx=clamp((g.sx-b.x)*.6+rect.width*.06,-rect.width*.23,rect.width*.26);
   grabBody(b,g.sx,g.sy-g.rise,dx,-rect.height*.16);
   if(!reduced.matches)b.omega=1.95;
   last=0;carry(performance.now());
 }
-function targetAt(x,y){return document.elementFromPoint(x,y)?.closest('[data-drop]');}
+function targetAt(x,y){
+  const hit=document.elementFromPoint(x,y);
+  const target=hit?.closest('[data-boot],[data-drop]');
+  if(target)return target;
+  // Include the padded area around the list buttons on small screens.
+  const strip=$('trays').getBoundingClientRect();
+  if(x>=strip.left&&x<=strip.right&&y>=strip.top-8&&y<=strip.bottom+8)
+    return [...$('trays').querySelectorAll('[data-drop]')].find(el=>{
+      const box=el.getBoundingClientRect();return x>=box.left-3&&x<=box.right+3;
+    });
+  if(walking||!hit?.closest('#rack'))return null;
+  // A drop on the shelf just above a short boot counts as that slot.
+  for(const {el} of tiles.values())if(!el.hidden){
+    const box=el.getBoundingClientRect();
+    if(x>=box.left&&x<box.right&&y>=box.top-23&&y<box.bottom)return el;
+  }
+  return null;
+}
+function swapBoots(from,to){
+  if(temporary){
+    const fileOrder=swapSlots(fileRows().map(r=>r.id),from,to);
+    commit({...collection,fileOrder,sortBefore:$('sortFile').value});
+  }else{
+    const next=arrange(state,collection,from,to);
+    if(next===collection)return;
+    commit(next);
+  }
+  note('Positions swapped · My order');
+}
 function highlightDrop(){
-  const to=targetAt(drag.x,drag.y);
+  let to=targetAt(drag.x,drag.y);
+  if(to?.dataset.boot===drag.item.r.id)to=null;
   if(drag.to!==to){
     drag.to?.classList.remove('over');drag.to=to;to?.classList.add('over');
   }
@@ -769,8 +852,14 @@ function carry(t){
   if(Math.hypot(g.x-g.sx,g.y-g.sy)>15){
     if(g.y>tray.top-15&&g.x>=tray.left&&g.x<=tray.right)
       $('trays').scrollLeft+=edge(g.x,tray.left,tray.right)*dt*260;
-    else if(!walking&&state.group==='list'&&g.y>v.top&&g.y<v.bottom)
+    else if(!walking&&g.y>v.top&&g.y<v.bottom){
       rack.scrollTop+=edge(g.y,v.top,v.bottom)*dt*220;
+      const lane=targetAt(g.x,g.y)?.closest('.lane');
+      if(lane){
+        const box=lane.getBoundingClientRect();
+        lane.scrollLeft+=edge(g.x,box.left,box.right)*dt*230;
+      }
+    }
   }
   highlightDrop();dragFrame=requestAnimationFrame(carry);
 }
@@ -799,14 +888,19 @@ function endDrag(e){
   const end=g.started?ghost.getBoundingClientRect():null;
   drag=null;cancelAnimationFrame(dragFrame);g.to?.classList.remove('over');ghost.hidden=true;
   document.body.classList.remove('carrying');(g.pick?.canvas||el).classList.remove('lifted');
+  if(g.started&&g.pick)aisle.refresh();
   if(e.type!=='pointerup')return;
   const mode=g.pointer.mode;
   if(mode==='scroll'){if(e.timeStamp-g.lastMove<80)coast(g.speed);return;}
   if(mode==='pan'||mode==='lane')return;
   if(!g.started&&g.pick&&aisle.faceSlot(g.pick.index))return;
   if(!g.started){if(r.temporary)inspectImported(r);else detail(r);return;}
-  const dest=at?.dataset.drop;
-  const target=dest?at.getBoundingClientRect():g.rect;
+  const other=at?.dataset.boot;
+  const differentList=state.group==='list'&&!temporary&&other&&collection.saved[other]!==collection.saved[r.id];
+  const swap=other&&other!==r.id&&!differentList;
+  const dest=differentList?(collection.saved[other]||'none'):at?.dataset.drop;
+  const target=dest||swap?at.getBoundingClientRect():g.rect;
+  if(swap){swapBoots(r.id,other);return;}
   if(dest==='create')editList(null,r.id);
   else if(dest)assign(r.id,dest);
   if(!reduced.matches){
@@ -833,7 +927,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 
-let viewer=null,detailOrder=[],snapMode=new URLSearchParams(location.search).get('snap')==='1';
+let viewer=null,detailOrder=[],resume=null,snapMode=new URLSearchParams(location.search).get('snap')==='1';
 function stopViewer(){
   $('details').classList.remove('inspecting');
   if(!viewer)return;
@@ -862,8 +956,10 @@ function startViewer(r,model){
   let s=Math.min(.91*W,model.mesh.rx*H*.74);
   let size=s/model.mesh.rx;
   const full=!!model.fitted;
+  const tour=full?photoTour(model.spec):[];
+  const rail=full?photoRail($('snapRail'),tour,jumpPhoto):null;
+  let locked=null,zoomTimer=0;
   let floor=full?H*.5:H*.874-size*.515;
-  const b=body('boot',W/2,floor);
   const v=viewer={r,model,raf:0,refining:0};
   let cw=full?W:s*1.19,ch=full?H:size*1.34;
   let frame,projection,transition=null,manualCompact=false;
@@ -919,7 +1015,7 @@ function startViewer(r,model){
   if(!hardware)ctx=canvas.getContext('2d');
   function paintGL(){
     try{
-      if(hardware.render(angle,pitch,projection.size*dimensions,projection.x*dimensions,projection.y*dimensions))return true;
+      if(hardware.render(projection.yaw,projection.pitch,projection.size*dimensions,projection.x*dimensions,projection.y*dimensions))return true;
     }catch(e){console.warn('Switching to software rendering',e);}
     software();return false;
   }
@@ -952,9 +1048,9 @@ function startViewer(r,model){
   if(meter){meter.id='renderMeter';port.append(meter);updateMeter();}
   let baseReady=false,requestedSeam=false,requestedSole=false,loadingExtra=false;
   function extraDetail(){
-    if(!baseReady||v!==viewer||snapMode||loadingExtra)return;
-    const bottom=pitch<-.42;
-    if(bottom?requestedSole:requestedSeam||view.zoom<1.4)return;
+    if(!baseReady||v!==viewer||(snapMode&&!locked?.crop.detail)||loadingExtra)return;
+    const bottom=projection.pitch<-.42;
+    if(bottom?requestedSole:requestedSeam||view.zoom<1.4&&!locked?.crop.detail)return;
     if(bottom)requestedSole=true;else requestedSeam=true;
     loadingExtra=true;
     (bottom?soleDetail:seamDetail)(model,v.abort.signal).then(loaded=>{
@@ -975,13 +1071,13 @@ function startViewer(r,model){
     }
     // At rest spend pixels on the projected boot, especially the narrow
     // front view. Crop only the empty margins, keeping original scale.
-    const Wc=Math.min(cw,Math.ceil(frame.w*view.zoom+Math.abs(view.x)*2+8));
-    const Hc=Math.min(ch,Math.ceil(frame.h*view.zoom+Math.abs(view.y)*2+8));
+    const Wc=locked?.crop.detail?cw:Math.min(cw,Math.ceil(frame.w*view.zoom+Math.abs(view.x)*2+8));
+    const Hc=locked?.crop.detail?ch:Math.min(ch,Math.ceil(frame.h*view.zoom+Math.abs(view.y)*2+8));
     const scale=Math.min(Math.max(2,devicePixelRatio,view.zoom),Math.sqrt((compact?640000:880000)/(Wc*Hc)));
     const w=Math.floor(Wc*scale),h=Math.floor(Hc*scale);
     if(!high||high.width!==w||high.height!==h)high=ctx.createImageData(w,h);
     const started=meter?performance.now():0;
-    const job=refineIron(model,w,h,angle,pitch,projection.size*scale,high.data,projection.x*scale,projection.y*scale);
+    const job=refineIron(model,w,h,projection.yaw,projection.pitch,projection.size*scale,high.data,projection.x*scale,projection.y*scale);
     function step(){
       v.refining=0;
       if(viewer!==v||dirty||document.hidden)return;
@@ -999,7 +1095,7 @@ function startViewer(r,model){
   let pitch=full?.16:.054,held=0,pinch=null,tap=null;
   // Align the heel camera with the long axis of the asymmetric last.
   const heel=full?[-Math.PI/2-.044,.112]:[-Math.PI/2,.045];
-  const firstView=full&&options.get('boot')===r.id&&options.get('view');
+  const firstView=full&&!resume&&options.get('boot')===r.id&&options.get('view');
   const quarter=model.spec?.poses?.find(p=>p.label==='Quarter');
   const side=model.spec?.poses?.find(p=>p.label==='Side');
   if(quarter){angle=quarter.yaw;pitch=quarter.pitch;}
@@ -1011,7 +1107,7 @@ function startViewer(r,model){
     ['eyelet',2.56,.31,699,756,-86,2.58],
     ['collar',Math.PI/2-.055,.37,320,490,-22,1.69]
   ];
-  const poses=[...(model.spec?.views??closeups),...extraViews];
+  const poses=[...(model.spec?.views??closeups),...extraViews,...tour.filter(t=>t.focus).map(t=>targetAtAngle(t,Math.PI/2).focus)];
   let focus=poses.find(p=>p[0]===firstView);
   if(full)$('checkPhoto').onclick=()=>{
     if(spin){spin=false;updatePlay();}velocity=0;
@@ -1030,7 +1126,12 @@ function startViewer(r,model){
   const front=full?[Math.PI/2-.055,.245]:[Math.PI/2,.045];
   if(firstView==='front')[angle,pitch]=front;
   if(firstView==='side'){angle=side?.yaw??0;pitch=side?.pitch??.045;}
+  const initialTarget=tour.find(t=>t.key===firstView);
+  if(initialTarget&&!focus){
+    angle=initialTarget.yaw??(H>W?-initialTarget.pitch:0);pitch=initialTarget.pitch;
+  }
   const presets=[['sideBoot',side?.yaw??0,side?.pitch??.045],['frontBoot',...front],['backBoot',...heel]];
+  const presetKey={sideBoot:'side',frontBoot:'front',backBoot:'heel',topBoot:'top',soleBoot:'sole'};
   if(full)presets.push(['soleBoot',0,-Math.PI/2],['topBoot',0,Math.PI/2]);
   const fingers=new Map();
   const updatePlay=()=>{
@@ -1044,7 +1145,6 @@ function startViewer(r,model){
     v.raf=0;
     if(document.hidden){quality.pause();return;}
     const dt=previous?clamp((t-previous)/1000,0,.06):1/60;previous=t;
-    const moving=stepBody(b,dt,{size,floor,ceiling:Math.min(size*.52,floor),left:W*.5-s*.1,right:W*.5+s*.1,home:hand?null:W/2,soft:reduced.matches});
     if(transition){
       const {a,p,to,start}=transition;
       const q=clamp((t-start)/195,0,1),k=1-(1-q)**3;
@@ -1070,26 +1170,33 @@ function startViewer(r,model){
       if(full){
         frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
         limitPan(view,frame,W,H);
-        projection={size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
+        if(snapMode&&!transition&&(spin||hand?.intent.mode==='turn'||pinch||zoomTimer)){
+          const next=predict(frame);
+          rail.select(next);
+          const text=next?(spin?'Stop':'Release')+' · '+next.label+(next.mirror?' · Mirrored':next.pair?' · '+next.pair:''):'3D · No matching photo';
+          if($('photoBadge').textContent!==text)$('photoBadge').textContent=text;
+        }
+        projection=locked?.crop.detail&&!transition?detailProjection(locked,model.mesh.v,view,W,H):
+          {yaw:angle,pitch,size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
         if(hardware){
           if(turning&&!paintGL())return;
-        }else drawBoot(ctx,model,angle,pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
+        }else drawBoot(ctx,model,projection.yaw,projection.pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
       }else{
         const fit=1+.34*Math.abs(Math.sin(angle)*pitch);
         frame={w:s/fit,h:size/fit};limitPan(view,frame,W,H);
         drawBoot(ctx,model,angle,pitch,s*dimensions/fit);
       }
       for(const [id,y,p] of presets){
-        const selected=!spin&&(Math.abs(p)===Math.PI/2||Math.cos(angle-y)>.999)&&Math.abs(pitch-p)<.035;
+        const selected=!spin&&(locked?locked.key===presetKey[id]:(Math.abs(p)===Math.PI/2||Math.cos(angle-y)>.999)&&Math.abs(pitch-p)<.035);
         if($(id).getAttribute('aria-pressed')!==String(selected))toggle($(id),selected);
       }
       dirty=false;
     }
     if(full&&!turning&&!settled&&!v.refining)refine();
-    const left=b.x-cw/2+(full?0:view.x),top=b.y-ch/2+(full?0:view.y);
-    canvas.style.transform='translate3d('+left+'px,'+top+'px,0) rotate('+b.roll+'rad) scale('+(full?1:view.zoom)+')';
-    shadow.style.opacity=String(clamp(1-(floor-b.y)/size,.2,1)*(full?Math.cos(pitch)**2:1));
-    shadow.style.left=b.x+view.x+'px';
+    const left=(W-cw)/2+(full?0:view.x),top=floor-ch/2+(full?0:view.y);
+    canvas.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(full?1:view.zoom)+')';
+    shadow.style.opacity=String(full?Math.cos(pitch)**2:1);
+    shadow.style.left=W/2+view.x+'px';
     if(full){
       const sin=Math.sin(angle),cos=Math.cos(angle);
       const base=projection.size/(1+.059*sin*sin);
@@ -1098,12 +1205,13 @@ function startViewer(r,model){
         return [k*x*cos,k*(.49*Math.cos(pitch)+z*Math.sin(pitch))];
       };
       const [hx,hy]=contact(.57),[tx,ty]=contact(-.31);
-      shadow.style.left=b.x+projection.x+(tx+hx)/2+'px';
+      shadow.style.left=W/2+projection.x+(tx+hx)/2+'px';
       shadow.style.top=floor+projection.y+(hy+ty)/2+'px';
       shadow.style.width=Math.abs(tx-hx)+base*.64+'px';
       shadow.style.transform='translate(-50%,-50%) rotate('+Math.atan((hy-ty)*(hx-tx)/((hx-tx)**2+base*base*.044))+'rad)';
-      if(!transition&&!moving&&!b.grip){
-        const ground=photo.show(b.x+view.x,b.y+view.y,frame.w*view.zoom,frame.h*view.zoom);
+      if(!transition){
+        const ground=photo.show(W/2+view.x,floor+view.y,frame.w*view.zoom,frame.h*view.zoom,view);
+        if(hand?.intent.mode==='carry'&&port.classList.contains('photographic'))$('photoBadge').textContent='3D · Release for photo';
         if(ground){
           shadow.style.left=ground.x+'px';shadow.style.top=ground.y+'px';
           shadow.style.width=ground.w+'px';
@@ -1111,7 +1219,7 @@ function startViewer(r,model){
         }
       }
     }
-    if(transition||moving||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
+    if(transition||spin||Math.abs(velocity)>.025&&!hand)tick();else previous=0;
   }
   function tick(){if(v===viewer&&!v.raf)v.raf=requestAnimationFrame(draw);}
   v.redraw=tick;
@@ -1127,21 +1235,37 @@ function startViewer(r,model){
       const next=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
       view.x*=next.scale/old.scale;view.y*=next.scale/old.scale;
     }
-    b.x=W/2;b.y=floor;tick();
+    tick();
   }
   v.resize=new ResizeObserver(resize);v.resize.observe(port);
   function free(){
-    transition=null;velocity=0;photo?.hide();
+    clearTimeout(zoomTimer);zoomTimer=0;locked=null;
+    transition=null;velocity=0;dirty=true;photo?.hide();
   }
-  function snap(immediate=false){
+  function predict(box){
+    return destination(tour,angle,pitch,view,box,inspecting(focus,view.zoom,angle,pitch)?focus[0]:'');
+  }
+  function jumpPhoto(target){
+    free();spin=false;updatePlay();autoFocus();
+    const to=targetAtAngle(target,target.yaw==null?(H>W?-target.pitch:0):angle);
+    angle=to.yaw;pitch=to.pitch;focus=to.focus;
+    if(focus){centerDetail();panning=false;}
+    else{view={zoom:1,x:0,y:0};panning=false;}
+    syncControls();snap(true,to);
+  }
+  function snap(immediate=false,explicit=null){
+    clearTimeout(zoomTimer);zoomTimer=0;
     if(!photo||!snapMode||spin)return;
-    const to=nearestPhoto(angle,pitch,model.spec.poses);
+    const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+    limitPan(view,box,W,H);
+    const to=explicit??predict(box);
+    rail.select(to);locked=to;
     if(!to){
       velocity=0;transition=null;photo.hide();
       $('photoBadge').textContent='3D · No matching photo';
       dirty=true;tick();return;
     }
-    velocity=0;photo.load(to);
+    velocity=0;to.start={...view};photo.load(to);
     if(immediate||reduced.matches||Math.hypot(to.yaw-angle,to.pitch-pitch)<.006){
       transition=null;angle=to.yaw;pitch=to.pitch;
     }else transition={a:angle,p:pitch,to,start:performance.now()};
@@ -1157,11 +1281,12 @@ function startViewer(r,model){
     $('panModel').title=panning?'Switch to rotation':'Pan when zoomed';
     if(photo){
       toggle(photoButton,snapMode);
+      rail.enable(snapMode);
       $('photoBadge').hidden=!snapMode;
       $('checkPhoto').hidden=snapMode;
     }
-    if(snapMode&&quarter&&!zoomed){
-      hint.textContent='Photo snap · Side, quarter and sole views';
+    if(snapMode&&photo){
+      hint.textContent=zoomed&&panning?'Drag to pan · Hold to compare':'Turn and release or tap a photo';
       return;
     }
     hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Release for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
@@ -1172,18 +1297,25 @@ function startViewer(r,model){
     const wasZoomed=view.zoom>1;
     view=magnify(from,next,anchor,point);
     if(!wasZoomed||view.zoom===1)panning=view.zoom>1;
+    if(view.zoom===1)focus=null;
+    if(photo&&snapMode&&!spin&&(!locked?.crop.detail||view.zoom===1)){
+      free();
+      if(!fingers.size)zoomTimer=setTimeout(()=>snap(),150);
+    }
     syncControls();dirty=true;tick();
   }
   const setAngle=(a,p=.045)=>{
     free();focus=null;spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
   };
   spinButton.onclick=()=>{
-    if(!spin){free();autoFocus();if(view.zoom>1)changeZoom(1);}
+    if(!spin){free();autoFocus();if(view.zoom>1){changeZoom(1);free();}}
     spin=!spin;velocity=0;updatePlay();if(!spin)snap();tick();
   };
   for(const [id,y,p] of presets)$(id).onclick=()=>{
     const polar=Math.abs(p)===Math.PI/2;
     if(polar||id==='frontBoot'||id==='backBoot')autoFocus();
+    const specific=tour.find(t=>t.key===presetKey[id]);
+    if(snapMode&&specific){jumpPhoto(specific);return;}
     setAngle(polar&&H>W?-p:y,p);
   };
   if(photo)photoButton.onclick=()=>{
@@ -1201,10 +1333,10 @@ function startViewer(r,model){
     $('fitCaption').textContent='Illustrated preview';$('ironBench')?.remove();
   }
   function liftModel(){
-    if(!hand||v!==viewer||fingers.size>1||view.zoom>1)return;
-    free();hand.intent.mode='carry';
-    grabBody(b,hand.x,hand.y-27);
-    b.grip.dy+=27;b.omega=1.5;port.classList.add('held');tick();
+    if(!hand||v!==viewer||fingers.size>1||port.classList.contains('held'))return;
+    // Keep the decoded photograph and its exact registration. Long presses
+    // never feed the shelf spring, including when the finger drifts.
+    hand.intent.mode='carry';tap=null;port.classList.add('held');tick();
   }
   function local(x,y){
     const r=port.getBoundingClientRect();
@@ -1221,14 +1353,12 @@ function startViewer(r,model){
     clearTimeout(held);spin=false;velocity=0;updatePlay();
     if(transition)free();
     if(fingers.size===2){
-      if(b.grip)release(b);
       hand=tap=null;autoFocus();
       pinch={...pair(),view:{...view}};port.classList.remove('held');tick();return;
     }
-    const rect=port.getBoundingClientRect();
-    hand={x:e.clientX-rect.x,y:e.clientY-rect.y,rect,prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
+    hand={prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
       origin:{...view},span:s,intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
-    if(view.zoom===1)held=setTimeout(liftModel,HOLD_MS);
+    if(view.zoom===1||snapMode&&photo)held=setTimeout(liftModel,HOLD_MS);
   };
   port.onpointermove=e=>{
     if(!fingers.has(e.pointerId))return;
@@ -1245,8 +1375,7 @@ function startViewer(r,model){
     if(mode==='pending')return;
     clearTimeout(held);tap=null;
     if(mode==='carry'){
-      if(!b.grip)liftModel();
-      b.grip.x=hand.x+dx;b.grip.y=hand.y+dy-27;
+      liftModel();return;
     }else if(mode==='pan'){
       changeZoom(view.zoom,{x:0,y:0},hand.origin,{x:dx,y:dy});
     }else{
@@ -1270,12 +1399,11 @@ function startViewer(r,model){
     clearTimeout(held);tick();
     if(fingers.size)return;
     const mode=hand?.intent.mode;
-    if(b.grip)release(b);
     port.classList.remove('held');
     if(reduced.matches||!hand||e.timeStamp-hand.t>75||e.type!=='pointerup')velocity=0;
     if(mode==='pending'&&e.type==='pointerup')doubleTap(e);
     hand=pinch=null;
-    if((mode==='turn'||mode==='carry'||!port.classList.contains('photographic'))&&!transition)snap();
+    if((mode==='turn'||mode==='carry'||!port.classList.contains('photographic'))&&!transition&&!locked)snap();
   };
   port.onwheel=e=>{e.preventDefault();changeZoom(view.zoom*Math.exp(-e.deltaY*.002),local(e.clientX,e.clientY));};
   port.onkeydown=e=>{
@@ -1294,11 +1422,12 @@ function startViewer(r,model){
     else if(e.key==='-')$('lessModel').click();
   };
   v.cleanup=()=>{
-    clearTimeout(held);cancelAnimationFrame(idleFrame);photo?.dispose();hardware?.dispose();high=null;
+    clearTimeout(held);clearTimeout(zoomTimer);cancelAnimationFrame(idleFrame);rail?.dispose();photo?.dispose();hardware?.dispose();high=null;
   };
+  v.capture=()=>({angle,pitch,view:{...view},focus:focus?.[0],photo:locked?.key,expanded:expanded()});
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
-  if(options.get('expand')==='1'&&full)focusView(true);
+  if((resume?.expanded??(options.get('expand')==='1'))&&full)focusView(true);
   if(firstView==='sole'){angle=H>W?Math.PI/2:0;pitch=-Math.PI/2;}
   function centerDetail(){
     const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
@@ -1307,7 +1436,11 @@ function startViewer(r,model){
     view={zoom,x:(center.x-box.x)*zoom,y:(center.y-box.y)*zoom};
     panning=zoom>1;
   }
-  if(focus&&!snapMode)centerDetail();
+  if(resume&&full){
+    ({angle,pitch,view}=resume);
+    focus=poses.find(p=>p[0]===resume.focus);
+    panning=false;
+  }else if(focus)centerDetail();
   const inspect=$('inspectPart');
   if(inspect&&full){
     inspect.disabled=false;
@@ -1315,17 +1448,24 @@ function startViewer(r,model){
       const target=poses.find(p=>p[0]===inspect.value);
       inspect.value='';
       if(!target)return;
-      free();spin=false;updatePlay();snapMode=false;photo?.dispose();
+      free();spin=false;updatePlay();
       focus=target;angle=focus[1];pitch=focus[2];
-      focusView(true);centerDetail();syncControls();dirty=true;tick();
+      focusView(true);centerDetail();syncControls();dirty=true;
+      snap(true,targetAtAngle(tour.find(t=>t.key===focus[0]),angle));tick();
     };
   }else inspect?.remove();
-  syncControls();snap(true);
+  const startTarget=resume?tour.find(t=>t.key===resume.photo):initialTarget;
+  resume=null;
+  if(startTarget&&snapMode){
+    const chosen=targetAtAngle(startTarget,angle);
+    angle=chosen.yaw;pitch=chosen.pitch;
+  }
+  syncControls();snap(true,targetAtAngle(startTarget,angle));
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=16').then(({timingPanel})=>{
+      import('./iron-timing.js?v=17').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1343,7 +1483,7 @@ function startViewer(r,model){
 }
 document.addEventListener('visibilitychange',()=>viewer?.redraw());
 function refreshDetails(){
-  if(!focusBoot||!$('details').open)return;
+  if(!focusBoot||focusBoot.unranked||!$('details').open)return;
   const selected=savedList(focusBoot.id);
   const box=$('detailLists');box.replaceChildren();
   for(const l of collection.lists){
@@ -1361,15 +1501,32 @@ function hop(dir){
   detail(detailOrder[(detailOrder.indexOf(focusBoot)+detailOrder.length+dir)%detailOrder.length]);
 }
 function detail(r){
-  if(!$('details').open)detailOrder=$('compareSheet').open?compareOrder:shown();
+  const changing=$('details').open&&fits[focusBoot?.id]?.frame&&fits[r.id]?.frame;
+  resume=changing?(viewer?.capture()??resume):null;
+  if(changing){
+    const url=new URL(location.href);
+    url.searchParams.set('boot',r.id);
+    const pose=resume?.photo??resume?.focus;
+    if(pose)url.searchParams.set('view',pose);else url.searchParams.delete('view');
+    for(const [key,value] of [['snap',snapMode],['expand',resume?.expanded]]){
+      if(value)url.searchParams.set(key,'1');else url.searchParams.delete(key);
+    }
+    window.history.replaceState(window.history.state,'',url);
+  }
+  if(!$('details').open){
+    detailOrder=($('compareSheet').open?compareOrder:shown()).flatMap(item=>item.id==='black'?[item,...extraBoots]:[item]);
+    if(!detailOrder.includes(r))detailOrder=[r,...detailOrder];
+  }
   focusBoot=r;stopViewer();
   const d=$('details'),panel=$('detailContents'),fit=fits[r.id];
   panel.innerHTML=`
    <div class="stickyClose"><button class="close floating" aria-label="Close">${sym('X')}</button></div>
    <div class="visual${fit?' iron':''}">
-    <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate. Hold to lift.">
+    ${fit?.frame?'<div id="finishBar" role="group" aria-label="Blacksmith leather"></div>':''}
+    <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate.${fit?' Hold a snapped photo to compare with 3D.':''}">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
+    ${fit?'<div id="snapRail" role="group" aria-label="Snap to product photo" hidden></div>':''}
     <div id="inspectTools">
       ${fit?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo snap</button>':''}
       <button disabled id="panModel" aria-label="Pan when zoomed" aria-pressed="false">${sym('Move')}</button>
@@ -1398,36 +1555,50 @@ function detail(r){
        <button type="button" class="primary" disabled>Time a rebuild</button>
        <output aria-live="polite">Measure 8 photos and rebuild with the fitted heel on this device.</output>
       </section>`:''}
-    <div class="stats"><div><span>Value kept</span><strong>${percent(r.kept)}</strong></div><div><span>Median sale</span><strong>${money(r.sold)}</strong></div><div><span>New price</span><strong>${money(r.retail)}</strong></div></div>
+    ${r.unranked?'<p class="range">No resale sample for this leather.</p>':`<div class="stats"><div><span>Value kept</span><strong>${percent(r.kept)}</strong></div><div><span>Median sale</span><strong>${money(r.sold)}</strong></div><div><span>New price</span><strong>${money(r.retail)}</strong></div></div>
     <div class="retentionLine"><span style="width:${r.kept*100}%"></span></div>
     <p class="range">${r.sales.length} gently used sales · ${money(r.min)} to ${money(r.max)}</p>
-    <div id="detailLists" aria-label="Save to a list"></div>
+    <div id="detailLists" aria-label="Save to a list"></div>`}
     <div class="specGroup"></div>
-    <details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>
+    ${r.unranked?'':`<details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>`}
     <div class="source"></div>
     ${r.id==='iron'?'<a class="compareFits" href="soles.html#8111">Compare the outsoles '+sym('ChevronRight')+'</a><a class="compareFits" href="detail.html">Inspect the laces and stitching '+sym('ChevronRight')+'</a><a class="compareFits" href="toe.html">See the toe before and after '+sym('ChevronRight')+'</a><a class="compareFits" href="reconstruction.html">Compare four reconstructions '+sym('ChevronRight')+'</a>':''}
     ${r.id==='black'?`<a class="compareFits" href="?boot=black&amp;view=quarter&amp;expand=1&amp;snap=1#aisle">Compare the front quarter with the photo ${sym('ChevronRight')}</a>
       <a class="compareFits" href="soles.html#3345">Compare the outsoles ${sym('ChevronRight')}</a>
-      <p class="disclaimer">The leather texture and lace tension are estimates. Choose Inspect detail, then Photos to check the original. The extra front and rear photos show a tied pair from Red Wing Berlin.</p>`:''}
-    <p class="disclaimer">Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.</p>
+      <p class="disclaimer">The leather texture and lace tension are estimates. The front and rear photos marked Tied show a pair from Red Wing Berlin. The overhead photo comes from Caine Clothiers.</p>`:''}
+    <p class="disclaimer">${r.unranked?'This estimate uses a shared Blacksmith shape fitted to this leather’s photos. Compare the stitching, finish and laces with the originals.':'Median sale ÷ listed new price. Sample checked Dec 11, 2026. Prices vary by size, wear and year.'}</p>
    </div>
    `;
   panel.querySelector('.maker').textContent=r.brand;
   $('detailTitle').textContent=r.name;
   panel.querySelector('.variant').textContent=r.variant;
-  $('modelPoster').append(thumbnail(r));
+  if(!r.unranked)$('modelPoster').append(thumbnail(r));
+  if($('finishBar'))for(const item of [catalog.get('black'),...extraBoots]){
+    const b=button('leather',item.id==='black'?'Black':item.variant.split(' · ')[1].split(' ')[0]);
+    b.dataset.leather=item.id;
+    b.title=b.ariaLabel=item.variant;
+    toggle(b,item===r);
+    b.onclick=()=>{if(item!==r)detail(item);};
+    $('finishBar').append(b);
+  }
   if($('seePhotos'))$('seePhotos').onclick=()=>{
     if($('spinBoot').getAttribute('aria-pressed')==='true')$('spinBoot').click();
     openPhotos(sym,r.link,null,r.id);
   };
   const specs=panel.querySelector('.specGroup');
   for(const [k,value] of [['Upper',r.material],['Toe',r.toe],['Sole',r.sole],['Fastening',r.closure]]){const line=node('div');line.append(node('span','',k),node('b','',value));specs.append(line);}
-  $('soldRecords').querySelector('p').textContent=r.note;
+  if($('soldRecords'))$('soldRecords').querySelector('p').textContent=r.note;
   for(const [price,size,slug] of [...r.sales].sort((a,b)=>b[0]-a[0])){
     const a=link(money(price),'https://www.grailed.com/listings/'+slug);
     a.prepend(node('span','',"Men’s US "+size));$('sales').append(a);
   }
   panel.querySelector('.source').append(link('See the new pair at '+new URL(r.link).hostname.replace(/^www\./,''),r.link));
+  if(r.unranked){
+    const copper=r.id==='copper';
+    panel.querySelector('.source').append(link(copper?'Tied pair at Reserve Supply Company':'Additional pair at stuf|f',copper?
+      'https://reservesupplycompany.com/products/blacksmith-style-3343-copper-rough-tough':
+      'https://stuf-f.com/products/red-wing-shoes-blacksmith-3340-briar-oil-slick'));
+  }
   panel.querySelector('.nextModel').onclick=()=>hop(1);panel.querySelector('.prevModel').onclick=()=>hop(-1);
   panel.querySelector('.switchBoot').hidden=detailOrder.length<2;
   if(!d.open)d.showModal();d.scrollTop=0;refreshDetails();

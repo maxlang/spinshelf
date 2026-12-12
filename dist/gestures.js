@@ -9,6 +9,7 @@ export function decide(g,x,y,t,context='shelf'){
   if(t-g.start>=HOLD_MS)return g.mode='carry';
   const dx=x-g.x,dy=y-g.y;
   if(Math.hypot(dx,dy)<(g.touch?9:5))return 'pending';
+  if(context==='product')return g.mode='carry';
   if(context==='viewer')return g.mode='turn';
   if(context==='walk')return g.mode='pan';
   if(g.touch&&context==='lane'&&Math.abs(dx)>Math.abs(dy))return g.mode='lane';

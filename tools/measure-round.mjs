@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const rounded=x=>Math.round(x*1000)/1000;
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
-export function measureRound(side,sole,anchors){
+export function measureRound(side,sole,anchors,registrationHints={}){
   if(side.size!==anchors.width||sole.size!==anchors.width||anchors.family!=='round'||
      anchors.style!=='plain'||anchors.hooks.length!==3||anchors.eyes.length!==4)
     throw Error('Review camera or construction before fitting');
@@ -30,14 +30,15 @@ export function measureRound(side,sole,anchors){
   const columns=trace(side,'side'),rows=trace(sole,'sole');
   const left=columns[0][0],len=columns.at(-1)[0]-left;
   const top=rows[0][0],span=rows.at(-1)[0]-top;
-  const scale=872/len,X=x=>206+(x-left)*scale,Y=y=>974+(y-974)*scale;
+  const {floor=974,weltSamples}=registrationHints;
+  const scale=872/len,X=x=>206+(x-left)*scale,Y=y=>974+(y-floor)*scale;
   const origin=median(rows.slice(Math.floor(.71*span),Math.floor(.90*span)).map(([,a,b])=>(a+b)/2))+20;
   const plan=rows.filter((_,i)=>i<22||span-i<22||i%12===0).map(([y,a,b])=>
     [117+(y-top)*962/span,588+(a-origin)*962/span,588+(b-origin)*962/span].map(rounded));
   // Sample the last continuous warm-colored strip above the black sole.
   // A lone bright stitch cannot pull the welt upwards.
-  const welt=[];
-  for(let x=left+9;x<left+len-6;x+=3){
+  const welt=weltSamples??[];
+  if(!weltSamples)for(let x=left+9;x<left+len-6;x+=3){
     let count=0,last=0;
     for(let y=995;y>=840;y--){
       const p=4*(y*side.size+x);
@@ -73,7 +74,7 @@ export function measureRound(side,sole,anchors){
   const profile=x=>median(columns.slice(x-left-2,x-left+3).map(p=>p[1]));
   const {top:[rear,yr,front,yf],tongue,tip,heelEnd,cut}=anchors;
   if(Math.abs(profile(tongue[0])-tongue[1])>9||tip>left+len-10||
-      Math.abs(profile(front-100)-yr)>24)throw Error('Profile landmarks do not match the source');
+      Math.abs(profile(registrationHints.collarX??(front-100))-yr)>24)throw Error('Profile landmarks do not match the source');
   const instep=[.32,.38,.46,.54,.61,.65,.68,.705,.73,.755,.78,.81,.84,.86,.88,.90,.915,.929,.94,.95,.958]
     .map(s=>Math.round(left+s*len)).filter(x=>x<tip).map(x=>[rounded(X(x)),rounded(Y(x>left+.755*len&&x<left+.916*len?smooth(columns,x,len*.018):profile(x)))]);
   const stations=[[X(rear),X(front),Y(yr),Y(yf),102,0]];
@@ -88,15 +89,16 @@ export function measureRound(side,sole,anchors){
     const b=a+(X(x)-a-7+3*lift)/t;
     stations.push([a,b,Y(h),Y(h)+(Y(y)+2+5*lift-Y(h))/(t*t),102+i*.85,[0,0,0,.01,.04,.1,.21][i]]);
   }
-  stations.push([X(back(771)),X(765),Y(771),Y(774),111,.34]);
+  const offset=floor-974;
+  stations.push([X(back(771+offset)),X(cut[0]),Y(771+offset),Y(774+offset),111,.34]);
   const end=instep.slice(7);
   for(const [i,[x,y]] of end.entries()){
     const t=i/(end.length-1),v=.49+.45*(1-(1-t)**1.72);
-    stations.push([X(back(785+64*t)),x,Y(785+64*t),y,114+40*t,v]);
+    stations.push([X(back(785+offset+64*t)),x,Y(785+offset+64*t),y,114+40*t,v]);
   }
   const nose=X(tip);
   for(const [i,[a,b,c,d]] of [[1,852,858,.95],[0,865,866,.98],[4,875,876,1],[10,882,882,1]].entries())
-    stations.push([X([212,217,224,235][i]),nose-a,Y(b),Y(c),151,d]);
+    stations.push([X([212,217,224,235][i]),nose-a,Y(b+offset),Y(c+offset),151,d]);
   const sample=[[],[],[]];
   for(let x=rear+50;x<front-87;x+=3)for(let y=yr+42;y<yr+146;y+=3)
     for(let c=0;c<3;c++)sample[c].push(side.pixels[4*(y*side.size+x)+c]);
@@ -109,6 +111,7 @@ export function measureRound(side,sole,anchors){
   const shape={seam,tread,stations:stations.map(r=>r.map(rounded)),heelEnd:rounded((heelEnd-left)/len),tip:rounded(nose),
     tongue:[X(tongue[0]),Y(tongue[1])].map(rounded),cut:[X(cut[0]),Y(cut[1])].map(rounded)};
   const registration={sku:anchors.sku,left,len,top,span,origin,heelBand:anchors.heelBand,mounts};
+  if(floor!==974)registration.floor=floor;
   // Optional authored controls are offsets in the common boot frame.
   // A new variant has to opt in to the exposed flesh side of the tongue.
   if(anchors.facing)shape.facing=anchors.facing;

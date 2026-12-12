@@ -1,6 +1,27 @@
 # Spinshelf handoff · December 12, 2026
 
-## Start with the Blacksmith 3345
+## v17 · Shelf, photo comparison and two more fits
+
+Open the [boot shelves](https://spin-shelf-studio.maxlang.chatgpt.site/#boots). Drag the boot image to Wishlist or drop it on another boot to swap. Swipe labels or gaps to scroll. A ranked shelf switches to **My order** after a swap. Moving across categories relabels them so the headings remain honest. Undo reverses a swap or list move. Sorting by a metric restores the ranking. In My lists, drops across shelves change membership. The 100- and 1,000-pair layouts repeat the same twelve models and their positions change together.
+
+Open any photo link below. The strip highlights the destination while turning. Hold the photo to reveal the underlying 3D estimate and release to restore it. Close-ups from a calibrated camera reuse the crop, pan and scale of the source. Other photos use an approximate focus. The boot has a two-pixel lift in the standalone 3D viewer, with no swing. The shopping shelf keeps its swinging pickup.
+
+| Review link | Distinct tour sources | Stops including crops | Detail stops | Rear-quarter overlap |
+| --- | ---: | ---: | ---: | ---: |
+| [Iron Ranger 8111 · heel join](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&view=heel-seam&expand=1&snap=1#aisle) | 10 | 22 | 12 | 94.5% |
+| [Blacksmith 3345 · back quarter](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=back-quarter&expand=1&snap=1#aisle) | 11 | 23 | 15 | 95.5% |
+| [Blacksmith 3343 · Copper](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=copper&view=back-quarter&expand=1&snap=1#aisle) | 10 | 22 | 15 | 94.7% |
+| [Blacksmith 3340 · Briar](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=briar&view=heel-seam&expand=1&snap=1#aisle) | 9 | 20 | 14 | 94.6% |
+
+The overlap figures are the intersection over union of the 3D silhouette and the near boot in a masked, paired US photograph at the actual 600 × 600 viewer placement. The camera and masks were tuned on these images. The previous implementation measured 91.0% for the 8111 and 92.6% for the 3345 using its own masks. This measures alignment during the switch. It does not measure product accuracy, underlying scale or individual threads.
+
+The 8111 now registers the stitches at the join of the side and rear charts separately for each flank. The three Blacksmiths share a flared heel strip. The four fitted forefeet use 4.5 units of modeled lug height in place of 8, with the same footprint. This is an estimate from silhouettes in the shared 872-unit frame. There is no physical depth measurement.
+
+Both added leathers use a [shared fitter](tools/fit-series.mjs) with a [small manifest](tools/blacksmith-series.json). There are no new hand-traced eyelets or seam paths per finish. The materials, gallery roles, secondary sources and paired-shot crops still require review. Only the 3345 has the reviewed tongue fiber treatment. The new SKUs have their own fits and appear through the Blacksmith swatches and next/previous controls. Neither has resale observations in the sample. Check the [replay steps and source credits](README.md#replay-the-two-additional-blacksmith-fits) before extending the family.
+
+All 105 automated tests passed. Rebuilding reproduced the four meshes, their lighting and the generated gallery file byte for byte. Browser checks covered the mobile layouts, model switching, preview and release, hold to compare, shelf and aisle drops, Undo and persistence. Real phone performance and commercial image permissions remain unverified.
+
+## Blacksmith 3345 review links
 
 Open the [lower laces](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=facing#aisle). Tap **3D estimate · Photos** to compare the turn below the lowest eyelet on a tied pair from Red Wing Berlin. Close the photo to return to the same camera. Choose **Inspect detail** to jump to the back of the tongue, the stitching, the hooks or the toe.
 
@@ -13,13 +34,13 @@ Open the [lower laces](https://maxlang.github.io/spinshelf/dist/?boot=black&expa
 | [Outsole](https://maxlang.github.io/spinshelf/dist/soles.html#3345) | Select Center, then See photo. Full boot returns to the 3345. |
 | [3345 collar](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=collar&perf=1#aisle) and [8111 collar](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&view=collar&perf=1#aisle) | Rotate across the top of the tongue. The meter shows the renderer, adaptive quality and moving frame rate. |
 
-## What changed
+## Earlier 3345 pass
 
 The lower leather starts its turn higher under the last lace, then runs farther down the sides before meeting the seam. The vamp is recessed beneath the fold. The lining material is assigned only to the documented surface. The browser shades a stable, generated fiber pattern with filtered detail during movement. Shadows now taper across the bottom eyelet. The 8111 retains its own geometry, round laces and lining.
 
-The [Red Wing US](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html) set remains the source for four automatic photo poses and the original material projections. The two new [Red Wing Berlin](https://redwingberlin.com/en/products/blacksmith-3345?variant=58555422572926) pictures are separate gallery entries. They are loaded on demand, with attribution. They never replace a view automatically or supply a texture. Also reviewed the independent [Heddels studio set](https://www.heddels.com/2018/08/red-wing-heritage-3345-blacksmith/) and the [Caine Clothiers overhead](https://www.caineclothiers.com/products/3345-blacksmith-in-black-prairie). The tongue label, lace knots and hidden leather differ in visibility across the sets. No label artwork or supplier photo files were added to the repository. Commercial reuse permission remains unverified.
+The [Red Wing US](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html) set remains the source for four automatic photo poses and the original material projections. The two [Red Wing Berlin](https://redwingberlin.com/en/products/blacksmith-3345?variant=58555422572926) pictures are separate gallery entries. The photo strip now includes labeled views of this tied pair. The model still uses the US gallery for its textures. Also reviewed the independent [Heddels studio set](https://www.heddels.com/2018/08/red-wing-heritage-3345-blacksmith/) and the [Caine Clothiers overhead](https://www.caineclothiers.com/products/3345-blacksmith-in-black-prairie). The tongue label, lace knots and hidden leather differ in visibility across the sets. No label artwork or supplier photo files were added to the repository. Commercial reuse permission remains unverified.
 
-## Local evidence
+## Earlier 3345 measurements
 
 Each number below is the mean distance in pixels from hand-marked points on the near leather edge to the projected 3D fold. The source, crop, camera, two eyelet anchors and all 35 marks are in [the fixture](tools/facing-checks.json). Read across each row. The source resolutions, poses and pairs differ.
 
@@ -32,7 +53,7 @@ Each number below is the mean distance in pixels from hand-marked points on the 
 
 The front improved in both sets. The US side is effectively unchanged and the Berlin side still has up to 12 px of error. These are local checks on reviewed photos. They cannot resolve physical dimensions, manufacturing differences, every stitch or hidden geometry. The [previous mesh](https://github.com/maxlang/spinshelf/blob/c909cc6c98ad60427561b821f95fdad03fb70bd5/dist/assets/black.bin) can be passed to the same checker.
 
-The US front-quarter silhouette still measures **93.6% intersection over union**. The foreground boot was manually isolated. The camera was selected against the outline, then the masks were centered and uniformly scaled. That view was excluded from geometry generation and material sampling. It also served for visual review.
+The earlier US front-quarter silhouette measured **93.6% intersection over union**. The foreground boot was manually isolated. The camera was selected against the outline, then the masks were centered and uniformly scaled. That view was excluded from geometry generation and material sampling. It also served for visual review.
 
 The software motion test compares the upper edge to a supersampled still at 90 positions over 20 angles on a simulated 390 × 610 viewport. Mean absolute frame-to-frame change in edge error on High fell from 0.163 to 0.093 CSS pixels for the Blacksmith. The Iron Ranger measured 0.105. This is an outline stability measurement. Physical phone performance remains untested.
 
@@ -49,7 +70,7 @@ Use two independent decisions. First choose what the source material and permitt
 | A verified variant with close-ups and cross-angle checks | Use the premium browser fit. Cache geometry and lighting per variant, match approved materials by panel, and keep original photos within reach. This is the current 3345 target. |
 | Consistent calibrated capture or a validated manufacturer model | Evaluate photorealistic rendering with withheld angles and blind human comparisons. Keep a photo path for details that fail. |
 
-These are routing recommendations. The current catalog contains two fitted boots and ten illustrated previews. Photo snap is available on the fitted boots. Standalone navigation for arbitrary objects, an automatic catalog router and photorealistic capture remain future work.
+These are routing recommendations. The current catalog contains four fitted boots and ten illustrated previews. Photo snap is available on the fitted boots. Standalone navigation for arbitrary objects, an automatic catalog router and photorealistic capture remain future work.
 
 1. Record SKU, color, revision, side, tied state, source and allowed uses separately for display, fitting and textures. Deduplicate syndicated photos. Reserve an entire camera set before tuning.
 2. For the next compatible boot, freeze the shared renderer and measurement code. Time landmark entry, mask edits and material review. Check both sides of the folded leather, hardware counts and local seam registration. A missing angle remains unknown.
@@ -58,4 +79,4 @@ These are routing recommendations. The current catalog contains two fitted boots
 
 ## Rebuild
 
-Run `node tools/make-black.mjs`, `node tools/check-facing.mjs`, `node tools/check-collar.mjs --boot=black`, `node tools/check-collar.mjs --boot=iron` and `node --test`. The [README](README.md) includes the optional original-photo replay. After changes, run `sh package-source.sh` and keep both hosted copies and the source download on one revision.
+Run `node tools/make-iron.mjs`, `node tools/bake-light.mjs`, `node tools/make-black.mjs`, `node tools/fit-series.mjs "$WORK" --fetch`, `node tools/check-facing.mjs`, `node tools/check-collar.mjs --boot=black`, `node tools/check-collar.mjs --boot=iron` and `node --test`. The [README](README.md) includes the optional original-photo replay. After changes, run `sh package-source.sh` and keep both hosted copies and the source download on one revision.

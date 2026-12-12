@@ -1,6 +1,6 @@
-import {fold,quarterMap} from './quarter.js?v=16';
+import {fold,quarterMap} from './quarter.js?v=17';
 import {shortNap} from './nap.js';
-import {CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js?v=16';
+import {CORD,NICKEL,THROAT,FACING,WELT,INSET} from './iron-trim.js?v=17';
 const {abs,min,max,sqrt,sin,cos,PI}=Math;
 const tau=2*PI;
 const sat=x=>max(0,min(x,1));
@@ -229,6 +229,7 @@ export function trimPixel(m,out,index,kind,u,v,nx,ny,nz,ao,fine){
       const depth=u-fold;
       const raw=max(sat(1-w*.36),sat((depth+.45)*1.26)*sat((7.2-depth)*.26));
       red=level+raw*(88+grain);green=level-2+raw*(34+grain*.62);blue=level+1+raw*9;
+      if(m.tint){red+=m.tint[0]*tone;green+=m.tint[1]*tone;blue+=m.tint[2]*tone;}
     }
     const dist=min(abs(w-9.7),abs(w-65.5));
     const d=fold-u;
@@ -308,5 +309,5 @@ export function movingFinish(m){
     quarter:filterMap(m.quarter,416,512,2,2)
   });
   if(m.nap&&!movingNap.has(m.nap))movingNap.set(m.nap,filterMap(m.nap,256,256,1,2));
-  return {...filtered,grain:m.grain,nap:m.nap?movingNap.get(m.nap):null};
+  return {...filtered,tint:m.tint,grain:m.grain,nap:m.nap?movingNap.get(m.nap):null};
 }

@@ -31,6 +31,10 @@ export function readLists(value){
       out.lists.push({id,title:title.trim().slice(0,24)});
     }
     for(const r of records)if(out.lists.some(l=>l.id===o.saved[r.id]))out.saved[r.id]=o.saved[r.id];
+    const layout=o.layout;
+    if(layout&&Object.hasOwn(groups,layout.group)&&Array.isArray(layout.order)&&
+       layout.order.length===records.length&&records.every(r=>layout.order.includes(r.id)))
+      out.layout={group:layout.group,order:layout.order,mixed:layout.group!=='list'&&!!layout.mixed,active:!!layout.active};
     return out;
   }catch{return initial();}
 }
@@ -38,9 +42,46 @@ export const defaults=()=>({group:'style',metric:'kept',direction:-1,budget:750,
 export const isFiltered=s=>s.budget<750||s.minimum>1||s.color||s.style||s.list;
 export function sorted(state,collection,source=records){
   const {metric,direction,style,color,budget,minimum,list}=state;
+  const order=manualLayout(state,collection)?.order;
   return source.filter(r=>r.retail<=budget&&r.sales.length>=minimum&&(!style||r.style===style)&&
     (!color||r.color===color)&&(!list||collection.saved[r.id]===list))
-    .sort((a,b)=>(a[metric]-b[metric])*direction||b.sales.length-a.sales.length||a.tile-b.tile);
+    .sort((a,b)=>order?order.indexOf(a.id)-order.indexOf(b.id):
+      (a[metric]-b[metric])*direction||b.sales.length-a.sales.length||a.tile-b.tile);
+}
+export function manualLayout(state,{layout}){
+  return layout?.active&&layout.group===state.group?layout:null;
+}
+// Swap slots, leaving every other boot where it was. Keep filtered-out
+// products in the saved permutation so clearing filters restores them.
+export function swapSlots(order,from,to){
+  const a=order.indexOf(from),b=order.indexOf(to);
+  if(a<0||b<0||a===b)return order;
+  const next=order.slice();
+  next[a]=to;next[b]=from;return next;
+}
+export function arrange(state,data,from,to){
+  const group=state.group;
+  const all=sorted({...defaults(),group,metric:state.metric,direction:state.direction},data);
+  const rows=grouped(all,group,data);
+  const row=id=>rows.findIndex(g=>g.items.some(r=>r.id===id));
+  const across=row(from)!==row(to);
+  if(group==='list'&&across)return moveTo(data,from,data.saved[to]||'');
+  const prior=manualLayout(state,data);
+  const before=prior?.order??rows.flatMap(g=>g.items.map(r=>r.id));
+  const order=swapSlots(before,from,to);
+  if(before===order)return data;
+  return {...data,layout:{group,order,mixed:across||!!prior?.mixed,active:true}};
+}
+// A hand-placed boot must never acquire a misleading category label.
+export function shelfRows(items,state,data){
+  const rows=grouped(items,state.group,data);
+  if(!manualLayout(state,data)?.mixed)return rows;
+  let start=0;
+  return rows.map((g,i)=>{
+    const end=start+g.items.length;
+    const row={id:'row-'+i,title:'Shelf '+(i+1),items:items.slice(start,end)};
+    start=end;return row;
+  });
 }
 export function grouped(items,group,{lists,saved}){
   const defs={
@@ -64,5 +105,5 @@ export function moveTo(data,id,to,source=records){
 }
 export function removeList(data,id){
   if(!id.startsWith('user-'))return data;
-  return {lists:data.lists.filter(l=>l.id!==id),saved:Object.fromEntries(Object.entries(data.saved).filter(([k,v])=>v!==id))};
+  return {...data,lists:data.lists.filter(l=>l.id!==id),saved:Object.fromEntries(Object.entries(data.saved).filter(([k,v])=>v!==id))};
 }

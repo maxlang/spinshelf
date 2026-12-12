@@ -1,28 +1,49 @@
 # Spinshelf
 
-A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Two boots have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
+A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Four Red Wing SKUs have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
 ## Compare leather boots
 
 The **Boots** view opens with twelve men's models. It sorts each shelf by median resale price as a percentage of the listed US price for a new pair. Choose **All together** to see one ranking across styles. You can change the shelving feature independently of the ranking metric. Switch angles to compare the toe shape, or tap one pair to lift, rotate or spin it.
 
-Drag a boot into **Maybe**, **Wishlist** or a list you create with **+**. On a longer phone layout, swipe vertically to scroll or hold briefly before dragging. The detail panel also has buttons for moving or removing a pair. When a boot has keyboard focus, M and W toggle the two default lists. Delete clears its assignment. Choose **My lists** to sort by hand on the shelves, or **Compare** to sort a table of selected pairs. Undo restores up to 40 recent list edits for the current visit. Only list names, list identifiers and boot assignments go into localStorage, under `spinshelf.lists.v1`. If writes are blocked the collection stays in memory.
+Drag a boot into **Maybe**, **Wishlist** or a list you create with **+**. On a longer phone layout, swipe the labels or open shelf space to scroll. The detail panel also has buttons for moving or removing a pair. When a boot has keyboard focus, M and W toggle the two default lists. Delete clears its assignment. Choose **My lists** to sort by hand on the shelves, or **Compare** to sort a table of selected pairs. Undo restores up to 40 recent list edits for the current visit. List names, list identifiers, boot assignments and the manual order go into localStorage, under `spinshelf.lists.v1`. If writes are blocked the collection stays in memory.
 
 ### Pick up, save and inspect
 
-Hold for 225 ms to see the boot lift and swing, then drag to a shelf or a list in the bottom bar. The hold locks the gesture until release. A quick swipe scrolls a long shelf. In **My lists** each list keeps its own horizontal rail, and moving a boot leaves the others in their existing slots. Swipe along a rail or use **More** to reach pairs offscreen. A deliberate regroup or sort repacks the rails.
+Drag the boot image directly onto a list, or drop it on another boot to swap positions. The first swap selects **My order**. The shelf keeps its positions between visits on this browser. Moving across categories changes the headings to neutral shelf numbers. Choose a ranking criterion to restore its sort. In **My lists**, dropping across lists transfers membership and dropping within a list swaps positions. Swipe labels or empty space to scroll. In the aisle a swap applies to every repeated instance. Manual order for an imported catalog lasts until you leave it.
 
-Tap any boot and drag on two axes to rotate it. Hold before dragging to lift instead. Pinch or scroll over the model to zoom. Double-tap to magnify or fit. Select a preset to reset the view. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
+Tap any boot and drag on two axes to rotate it. Holding gives a slight lift. In Photo snap, hold the photo to inspect the 3D estimate without rocking or moving the camera. Release to restore the photo. Pinch or scroll over the model to zoom. Double-tap to magnify or fit. Select a preset to reset the view. With keyboard focus on the model use the arrow keys to turn and tilt, Space to toggle spin, or 0 to reset.
 
 ### Inspect the Blacksmith
 
-Open the [3345 in 3D](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter#aisle). **Photo snap** alternates between the front-quarter model and a crop of the near boot from the [Red Wing gallery](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html). Three more angles have matching originals, covering the side, rear quarter and outsole. If there is no photo within 0.48 radians of a view, the viewer stays in 3D. The eight US photos are joined by two separately credited [Red Wing Berlin](https://redwingberlin.com/en/products/blacksmith-3345?variant=58555422572926) references. They show a tied pair. The viewer requests these two only when their gallery entries open. Use **3D estimate · Photos** to see the relevant original, including its surroundings.
+Open the [Black Prairie 3345](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter#aisle), [Copper Rough & Tough 3343](https://maxlang.github.io/spinshelf/dist/?boot=copper&expand=1&view=back-quarter&snap=1#aisle) or [Briar Oil Slick 3340](https://maxlang.github.io/spinshelf/dist/?boot=briar&expand=1&view=heel-seam&snap=1#aisle). Use the swatches to change leather. The 3343 and 3340 are unranked variants in the detail viewer. The resale sample stays at twelve models.
 
-The [lower eyelets](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=eyelet#aisle), [hooks](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=hardware#aisle), [side seam](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter-seam#aisle) and [outsole](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tread#aisle) have direct inspection links. **Auto** adapts during motion on both fitted boots. The switcher uses separate model requests, material caches and gallery selections for each product.
+Enable **Photo snap**. The highlighted thumbnail and the caption predict the destination as you turn or spin. Tap an image to inspect a particular angle or detail. Hold a photo to compare it with 3D, including at zoom. Release to return to the same crop. A stop may be a closer crop of the same photograph. The viewer labels mirrored views and alternate pairs. If there is no close match or the photo fails, it stays in 3D.
+
+The [3345](https://www.redwingshoes.com/mens/heritage/blacksmith/blacksmith-03345.html), [3343](https://www.redwingshoes.com/mens/heritage/blacksmith-03343.html) and [3340](https://www.redwingshoes.com/mens/heritage/blacksmith-03340.html) use the respective US galleries. Additional snap references come from [Red Wing Berlin](https://redwingberlin.com/en/products/blacksmith-3345), [Caine Clothiers](https://www.caineclothiers.com/products/3345-blacksmith-in-black-prairie), [Reserve Supply Company](https://reservesupplycompany.com/products/blacksmith-style-3343-copper-rough-tough) and [stuf|f](https://stuf-f.com/products/red-wing-shoes-blacksmith-3340-briar-oil-slick). Keep separate pairs out of the model textures. The complete image remains available through **3D estimate · Photos** for the primary gallery.
+
+The [lower eyelets](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=eyelet#aisle), [hooks](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=hardware#aisle), [side seam](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=quarter-seam#aisle) and [outsole](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tread#aisle) have direct inspection links. **Auto** adapts during motion on all four fitted boots. The switcher uses separate model requests, material caches and gallery selections for each product.
 
 The 3345 has 31,262 vertices and 55,420 triangles. It uses two measured outlines, a smoothed welt profile, three hooks and four eyelets per side, a plain forefoot, a curved facing and a flat cross-section for the laces. The side, oblique upper, rear-quarter, grain and sole textures belong to its own gallery. Heel width and the occluded side are estimated from the shared boot template. Hardware depth, thread paths, individual tread heights and the tongue shape are approximations.
 
 Choose **Inspect detail** for the [lower laces](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=facing#aisle) and [back of the tongue](https://maxlang.github.io/spinshelf/dist/?boot=black&expand=1&view=tongue#aisle). The facing follows a fitted cut with a recess underneath. Both dark seams approach a common point. The upper edge of the tongue has 42 intervals, with matching vertices on both sides. Its exposed back uses a seeded 256 × 256 tile of short fibers anchored in model space. The GPU filters the tile with mipmaps. Software motion uses a prefiltered copy. The logo patch visible in the Berlin photo is absent from the model. Its position is uncertain on the looser pair.
+
+### Replay the two additional Blacksmith fits
+
+Use Node 24, curl and sharp. Keep the working folder outside the checkout. The command caches the two product pages and downloads missing originals only. Repeat with a fresh folder to check for gallery changes.
+
+```sh
+npm install --no-save --package-lock=false sharp@0.35.6
+WORK=$(mktemp -d)
+node tools/fit-series.mjs "$WORK" --fetch
+node tools/check-angles.mjs "$WORK" copper back-quarter
+node tools/check-angles.mjs "$WORK" briar back-quarter
+node --test
+```
+
+Each entry in [blacksmith-series.json](tools/blacksmith-series.json) identifies a finish, the appropriate photo slots and a leather sample. The fitter checks the SKU, source order, 1200-square dimensions, photo fingerprints and studio layout. It traces the side and bottom, follows the welt, finds seven hardware centers near the Blacksmith prior and estimates the colors. It writes the gallery and frame data to `dist/series.js` and the separate meshes and lighting to `dist/assets/`. The two product-specific N6 URLs returned identical outsole bytes in the reviewed galleries.
+
+For a new finish, inspect the source gallery first. Check the construction, select a clean vamp patch and verify each crop and the near boot in paired poses. Add only supported materials. The eyelet and hook searches reuse the Blacksmith pattern. The facing, tread pattern and hidden surfaces depend on the template. The rear texture, studio masks and alternate-pair stops still require visual review. If images change, inspect them before updating [series-lock.json](tools/series-lock.json) with `node tools/fit-series.mjs "$WORK" --review`. The optional `--preview` flag on check-angles writes a mask comparison into the working folder. The `--search` flag fits the camera on that reference.
 
 ### Replay the 3345 fit
 
@@ -46,7 +67,7 @@ node --test
 
 The side, sole and front-quarter replays reject changed input bytes. The fitting code measures the outlines, side height, welt curve and leather tone. `tools/plain-anchors.json` records human observations, including hook positions, the cut beside the laces, the heel strip and tread blocks in a rotated crop. The camera registration and crop coordinates in `dist/round-charts.js` and `dist/boot-fits.js` also need review for each new product. The automated checks cannot certify a new model without that work.
 
-The benchmark renders an 800-pixel square silhouette with no photos attached. The reference is a hand-isolated foreground boot in a front-quarter view excluded from mesh and texture inputs. Each mask is centered and uniformly scaled to its longest dimension. The measured intersection over union is 93.6%. Add `--search` to repeat the 77-pose yaw and pitch search used for camera alignment. This is a single camera-aligned outline score. The 3345 result and the older four-method comparison use different image sets and alignment rules.
+The benchmark renders an 800-pixel square silhouette with no photos attached. The reference is a hand-isolated foreground boot in a front-quarter view excluded from mesh and texture inputs. Each mask is centered and uniformly scaled to its longest dimension. The measured intersection over union is 93.9%. Add `--search` to repeat the 77-pose yaw and pitch search used for camera alignment. This is a single camera-aligned outline score. The 3345 result and the older four-method comparison use different image sets and alignment rules.
 
 The optional `facing` entries in `tools/plain-anchors.json` hold four authored values per station. The first is an angle on the last in radians. Next come the longitudinal and vertical offsets from the registered cut. The last adjusts the lateral lift. These offsets use the shared 872-unit frame. `tongueBack` selects the observed material independently of those controls. A new fit requires fresh evidence for both.
 
@@ -109,7 +130,7 @@ The first test intersects the decoded triangles at 25 positions from 72% through
 
 ### Repeat the fit across a catalog
 
-The pilot fits the front 30% of a round-toe upper as an open OBJ surface. It shares outline and arch code with the 8111 and 3345. Both full models need hand calibration for the rest of the boot and for texture registration. A successful toe fit alone does not enable a 3D badge.
+The pilot fits the front 30% of a round-toe upper as an open OBJ surface. It shares outline and arch code with the 8111 and 3345. The original two full models needed hand calibration. The additional Blacksmith colors reuse a reviewed template and camera layout. A successful toe fit alone does not enable a 3D badge.
 
 For the optional tools install sharp in your Node environment (tested with 0.35.6). The online replay uses curl and the gallery positions and SHA-256 checksums in `tools/toe-pilot.json`. It decodes the source photos in memory and flags missing or changed inputs. Each run needs an empty destination so yesterday's mesh cannot survive a failed fit.
 
@@ -144,9 +165,9 @@ For production, group assets by exact variant and camera direction. Check for du
 
 ### Zoom and Photo snap
 
-[Try Photo snap on the 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&snap=1&view=laces#aisle). Drag in either direction and let go. The mesh takes the shortest turn to the closest reference direction, then fades to the actual product photo. The badge distinguishes a photo, a mirrored photo and a 3D view. **Photo snap** is optional. Turn it off to inspect an arbitrary angle. Holding before moving lifts the boot at 1×. Starting a new turn, closing or switching boots cancels a pending photo. The model stays usable while an image loads or if a host is unavailable.
+[Try Photo snap on the 8111](https://maxlang.github.io/spinshelf/dist/?boot=iron&expand=1&snap=1&view=laces#aisle). Drag in either direction and let go. The mesh takes the shortest turn to the closest reference direction, then fades to the actual product photo. The badge distinguishes a photo, a mirrored photo and a 3D view. **Photo snap** is optional. Turn it off to inspect an arbitrary angle. Holding the photograph shows the aligned 3D estimate. Starting a new turn, closing or switching boots cancels a pending photo. The model stays usable while an image loads or if a host is unavailable.
 
-For the 8111, seven live photos cover ten directions. The three mirrored directions are the opposite profile and two opposite quarter views. The downward and upward cameras retain the current roll. The side, two quarters and sole request 2,400-pixel Red Wing renditions with a 1,200-pixel fallback. The rear uses Red Wing London. The [front pair](https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/) and [overhead pair](https://baltzar.com/en-de/products/amber-harness-iron-ranger) supply the other views. Each pair is cropped to a single boot. These shoots differ in lighting, lacing, framing and resolution. The front is especially soft at high zoom. A mirrored frame cannot establish which details are on the far side.
+For the 8111, seven live photos cover ten full directions. Twelve more stops include details from those photos and three additional images. The three mirrored directions are the opposite profile and two opposite quarter views. The downward and upward cameras retain the current roll. The side, two quarters and sole request 2,400-pixel Red Wing renditions with a 1,200-pixel fallback. The rear uses Red Wing London. The [front pair](https://www.theshoemart.com/red-wing-heritage-mens-iron-ranger-8111-amber-harness/) and [overhead pair](https://baltzar.com/en-de/products/amber-harness-iron-ranger) supply the other views. Each pair is cropped to a single boot. These shoots differ in lighting, lacing, framing and resolution. The front is especially soft at high zoom. A mirrored frame cannot establish which details are on the far side.
 
 On a phone, turning, pinching or zooming expands the stage. The corner icon restores the details without closing the product. Pinch, double-tap, scroll or press + and − to magnify up to 5×. Drag to pan when magnified. Use the four-arrow control to toggle rotation, or pan with two fingers. Tap the zoom number to fit. The fitted model projects into the visible viewport at every zoom level. The photo layer retains at most one cropped image in memory. The static aisle never loads it.
 
@@ -188,7 +209,7 @@ The private work directory holds the contact sheet all.png and intermediate arra
 
 ### Extending the viewer to other products
 
-The fitted 8111 and 3345 share a viewer and a round-toe template. Both still need manual review. The following is a proposed selection policy for a broader catalog.
+The 8111 and three fitted Blacksmiths share a viewer and a round-toe template. All four need manual review. The following is a proposed selection policy for a broader catalog.
 
 | Available product data | Representation to try | Check before enabling full rotation |
 |---|---|---|
@@ -219,20 +240,20 @@ On an AMD EPYC 9V74 host with Node 24, the median of 20 warm runs with one decod
 
 ### Walk down the aisle
 
-Choose **Aisle** or open `#aisle`. On mobile, tap a shelf to face it, then tap a boot to inspect it or hold to lift. Tap the floor arrows to go forward. Swipe up or down to move one bay, including while facing a shelf. Swipe left to bring the right shelf into view and right to bring the left shelf into view. A short or canceled swipe returns to the same stop. Select **Aisle** between the shelf buttons to face forward. Use **Prev**, **Next** or the position slider to move without swiping. On desktop, drag to move freely or use the arrow keys or WASD. Each bay has two sides, four levels and four positions per level. A 1,000-pair layout uses 32 bays.
+Choose **Aisle** or open `#aisle`. On mobile, tap a shelf to face it, then tap a boot to inspect it or drag it directly to a list or another boot. Tap the floor arrows to go forward. Swipe up or down on the aisle background to move one bay. Swipe left to bring the right shelf into view and right to bring the left shelf into view. A short or canceled swipe returns to the same stop. Select **Aisle** between the shelf buttons to face forward. Use **Prev**, **Next** or the position slider to move without swiping. On desktop, drag to move freely or use the arrow keys or WASD. Each bay has two sides, four levels and four positions per level. A 1,000-pair layout uses 32 bays.
 
 The 100 and 1,000 pair options repeat the filtered twelve models for layout testing. A saved model is marked everywhere it appears. **Actual models** shows only one of each. Distant bays reuse a simplified decorative texture. Move close to see their actual contents.
 
 Phones, touch devices, small windows and low-memory browsers render a perspective view into a single canvas. To test it in a desktop browser, open `?lite=1#aisle`. The drawing surface is capped at 640,000 pixels. The renderer reuses up to four 552 × 624 shelf images and two smaller background images. It releases those buffers when leaving the aisle. Desktop browsers with more capacity use CSS 3D with at most five detailed bays. Both paths share controls, catalog ordering, list updates and picking. Opening the aisle directly loads just the profile illustrations. The extra views and mesh worker load when an illustrated model needs them.
 
-Use the catalog button next to Filters to select product photos, upload a UCP JSON file or paste a response. Up to 1,000 product and variant galleries are supported here. The first supported still represents each imported gallery. Prices and comparable sales are only supplied for the reference boots. The aisle shows an enlarged still for an imported product and a link when present. Its picks stay in memory until you leave this catalog. Remote hosts need to allow cross-origin reads. The mobile queue processes one image at a time and caches up to 72 small previews in memory. The desktop queue processes up to three images at a time and caches up to 260 previews. Closing the import aborts outstanding requests.
+Use the catalog button next to Filters to select product photos, upload a UCP JSON file or paste a response. Up to 1,000 product and variant galleries are supported here. The first supported still represents each imported gallery. Prices and comparable sales are only supplied for the reference boots. The aisle shows an enlarged still for an imported product and a link when present. Its picks and manual order stay in memory until you leave this catalog. Remote hosts need to allow cross-origin reads. The mobile queue processes one image at a time and caches up to 72 small previews in memory. The desktop queue processes up to three images at a time and caches up to 260 previews. Closing the import aborts outstanding requests.
 
 ### Interpreting the numbers
 
 - This is a fixed sample of 66 sold Grailed listings reviewed on December 11, 2026. Tap a boot, then expand the sold listings to see the source, price and size for each observation. The retail link supplies the reference price for that model. This catalog is separate from the UCP importer in **Store**.
 - All listings were marked gently used by the seller. Prices are in USD. Listings marked as including shipping were excluded. Sizes, years, colors and wear vary. The detail panel flags exceptions and variants. Selection is manual, with two to eleven observations per model. Use **Filters** to set a minimum number of sales.
 - **Value kept** divides the median of the observed sale prices by the listed new price. A price paid years ago may differ from the reference price. This measure omits fees and taxes. **Price gap** is the new price less the median sale price. The shelf bands use the displayed, rounded percentages. Rankings use the unrounded ratios.
-- The ten models outside the fitted 8111 and 3345 use generated side, toe and heel illustrations. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
+- The ten other ranked models use generated side, toe and heel illustrations. The browser fits geometry from the side and toe silhouettes. Color weights and texture coordinates for the three views stay fixed on the surface as the camera moves. The other side mirrors the first. The tilt range is limited because the interior, tread and depth are estimates. The illustrations approximate the shape and finish. The retailer links show the actual products.
 
 ## Pick up a product
 
@@ -321,7 +342,7 @@ Each input is limited to 16 MiB and the working canvas to a 900-pixel long edge.
 | tools/measure-round.mjs, tools/make-black.mjs, tools/check-plain.mjs | Remeasure, build and check the 3345 |
 | tools/check-facing.mjs, tools/facing-checks.json | Compare the lower cut against four registered photo crops |
 | nap.js, quarter.js | Build short fibers and curved thread paths in material coordinates |
-| inspection.js, iron-snap.js | Frame the model, zoom, pan and match an available product photo |
+| inspection.js, iron-snap.js, photo-tour.js | Frame the model, zoom, pan and match an available product photo |
 | reconstruction.html, reconstruction.js, tools/comparison/ | Compare fitted and single-image reconstructions |
 | iron-photos.js | Inspect one full-resolution Red Wing photograph at a time |
 | iron-measure.js, iron-build.js, tools/ | Measure reference photos and build the mesh in Node or in a browser |

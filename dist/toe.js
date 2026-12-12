@@ -1,5 +1,5 @@
 import {aim,closeups} from './iron-views.js';
-import {loadIron,finishIron,refineIron,seamDetail} from './iron.js?v=16';
+import {loadIron,finishIron,refineIron,seamDetail} from './iron.js?v=17';
 
 const el=id=>document.getElementById(id);
 const cams=Array.from(document.querySelectorAll('nav [role=group] button'));
