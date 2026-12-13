@@ -430,3 +430,32 @@
 #details .source{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .boot[data-boot=black] .bootArt:after,.aisleBoot.leathers:after{content:"";position:absolute;top:6%;right:22%;background:#232228;width:9px;height:9px;border-radius:50%;border:1px solid #fff8e9;box-shadow:11px 0 0 -1px #b46e42,11px 0 0 #fff8e9,22px 0 0 -1px #623336,22px 0 0 #fff8e9;pointer-events:none}
 .aisleBoot.leathers:after{width:15px;height:15px;right:25%;box-shadow:17px 0 0 -1px #b46e42,17px 0 0 #fff8e9,34px 0 0 -1px #623336,34px 0 0 #fff8e9}
+
+/* Leave the center of the boot available for turning and pinch zoom. */
+.photoGuides{position:absolute;inset:0;pointer-events:none;z-index:1}
+.shotFrame{position:absolute;left:0;top:0;border-radius:14px;border:1px solid #20584d66;box-shadow:0 0 0 1px #fff8}
+.shotLabel,.return3D{display:flex;align-items:center;justify-content:center;gap:5px;position:absolute;border:0;border-radius:24px;padding:6px 10px;min-height:44px;min-width:44px;max-width:100%;background:#fffffff5;color:#153f36;font-size:14px;line-height:16px;font-weight:650;box-shadow:0 2px 10px #18291e22,0 0 0 1px #17352e24;cursor:pointer;pointer-events:auto;touch-action:none}
+.shotLabel span{white-space:normal;overflow-wrap:normal;text-align:center}
+.shotLabel:focus-visible,.return3D:focus-visible{outline:3px solid #174e43;outline-offset:3px}
+.shotFrame:focus-within{border-color:#174e43;box-shadow:0 0 0 2px #fff}
+.shotLabel i,.return3D i{display:flex}
+.shotLabel svg,.return3D svg{width:15px;height:15px}
+.wholeShot .shotLabel,.return3D{bottom:9px;left:50%;transform:translateX(-50%)}
+.detailShot{border:1.5px solid #fff;box-shadow:0 0 0 1px #153a3299,inset 0 0 0 1px #153a3266;pointer-events:auto;cursor:pointer;border-radius:10px}
+.detailShot .shotLabel{left:50%;bottom:-6px;transform:translateX(-50%);padding:5px 7px;width:max-content;max-width:100%}
+.primaryShot .shotLabel,.return3D,.shotFrame:hover .shotLabel{background:#174e43;color:white}
+.return3D{bottom:14px;min-height:44px;z-index:2;white-space:nowrap;max-width:calc(100% - 24px)}
+.return3D[hidden],.photoGuides[hidden]{display:none}
+#modelPort:active .photoGuides{opacity:.69}
+@media(prefers-reduced-motion:no-preference){
+  .shotFrame{animation:guideIn .2s ease-out}
+  @keyframes guideIn{from{opacity:0}to{opacity:1}}
+  #modelPhoto,#modelCanvas,.photographic #modelPhoto,.photographic #modelCanvas{transition:opacity .18s ease-in-out}
+  #modelPort:active :is(#modelCanvas,#modelPhoto){transition:none}
+  #modelPort.held :is(#modelCanvas,#modelPhoto){transition:opacity .1s}
+}
+@media(prefers-reduced-motion:reduce){#modelPhoto,#modelCanvas,.photographic #modelPhoto,.photographic #modelCanvas{transition:none}}
+@media(max-width:480px){
+  .detailShot .shotLabel i,#inspectTools #photoSnap i{display:none}
+  #inspectTools #photoSnap{padding:0 7px}
+}

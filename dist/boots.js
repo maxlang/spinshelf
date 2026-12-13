@@ -1,7 +1,7 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
 import {turntable} from './turntable.js?v=17';
 import {photoLayer} from './iron-snap.js?v=17';
-import {photoTour,photoRail,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=17';
+import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=19';
 import {series} from './series.js';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
@@ -958,7 +958,17 @@ function startViewer(r,model){
   const full=!!model.fitted;
   const tour=full?photoTour(model.spec):[];
   const rail=full?photoRail($('snapRail'),tour,jumpPhoto):null;
-  let locked=null,zoomTimer=0;
+  let locked=null,returnPose=null,inheritedFraming=false;
+  const guides=full?node('div','photoGuides'):null;
+  const back3D=full?button('return3D','Back to 3D','Orbit'):null;
+  if(full){
+    guides.setAttribute('role','group');
+    guides.setAttribute('aria-label','Photos near this angle');
+    guides.hidden=!snapMode;
+    back3D.hidden=true;
+    port.append(guides,back3D);
+    back3D.onclick=()=>{restorePose();port.focus({preventScroll:true});};
+  }
   let floor=full?H*.5:H*.874-size*.515;
   const v=viewer={r,model,raf:0,refining:0};
   let cw=full?W:s*1.19,ch=full?H:size*1.34;
@@ -1048,7 +1058,7 @@ function startViewer(r,model){
   if(meter){meter.id='renderMeter';port.append(meter);updateMeter();}
   let baseReady=false,requestedSeam=false,requestedSole=false,loadingExtra=false;
   function extraDetail(){
-    if(!baseReady||v!==viewer||(snapMode&&!locked?.crop.detail)||loadingExtra)return;
+    if(!baseReady||v!==viewer||(locked&&!locked.crop.detail)||loadingExtra)return;
     const bottom=projection.pitch<-.42;
     if(bottom?requestedSole:requestedSeam||view.zoom<1.4&&!locked?.crop.detail)return;
     if(bottom)requestedSole=true;else requestedSeam=true;
@@ -1148,10 +1158,8 @@ function startViewer(r,model){
     if(document.hidden){quality.pause();return;}
     const dt=previous?clamp((t-previous)/1000,0,.06):1/60;previous=t;
     if(transition){
-      const {a,p,to,start}=transition;
-      const q=clamp((t-start)/195,0,1),k=1-(1-q)**3;
-      angle=a+(to.yaw-a)*k;pitch=p+(to.pitch-p)*k;
-      if(q===1)transition=null;
+      transition.q=clamp((t-transition.start)/320,0,1);
+      if(transition.q===1)transition=null;
       dirty=true;
     }else if(spin){angle+=dt*.84;dirty=true;}
     else if(!hand&&Math.abs(velocity)>.025){angle+=dt*velocity;velocity*=Math.exp(-dt*4.5);dirty=true;}
@@ -1171,15 +1179,12 @@ function startViewer(r,model){
       if(!hardware||turning)fitCanvas();
       if(full){
         frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
-        limitPan(view,frame,W,H);
-        if(snapMode&&!transition&&(spin||hand?.intent.mode==='turn'||pinch||zoomTimer)){
-          const next=predict(frame);
-          rail.select(next);
-          const text=next?(spin?'Stop':'Release')+' · '+next.label+(next.mirror?' · Mirrored':next.pair?' · '+next.pair:''):'3D · No matching photo';
-          if($('photoBadge').textContent!==text)$('photoBadge').textContent=text;
-        }
-        projection=locked?.crop.detail&&!transition?detailProjection(locked,model.mesh.v,view,W,H):
+        if(!inheritedFraming&&!locked?.crop.detail)limitPan(view,frame,W,H);
+        if(snapMode&&!locked&&!transition)showGuides();
+        guides.hidden=!snapMode||!!locked||!!transition;
+        projection=locked?.crop.detail?detailProjection(locked,model.mesh.v,view,W,H):
           {yaw:angle,pitch,size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
+        if(transition)projection=glideCamera(transition.from,projection,transition.q);
         if(hardware){
           if(turning&&!paintGL())return;
         }else drawBoot(ctx,model,projection.yaw,projection.pitch,projection.size*model.mesh.rx*dimensions,projection.x*dimensions,projection.y*dimensions);
@@ -1197,14 +1202,14 @@ function startViewer(r,model){
     if(full&&!turning&&!settled&&!v.refining)refine();
     const left=(W-cw)/2+(full?0:view.x),top=floor-ch/2+(full?0:view.y);
     canvas.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(full?1:view.zoom)+')';
-    shadow.style.opacity=String(full?Math.cos(pitch)**2:1);
+    shadow.style.opacity=String(full?Math.cos(projection.pitch)**2:1);
     shadow.style.left=W/2+view.x+'px';
     if(full){
-      const sin=Math.sin(angle),cos=Math.cos(angle);
+      const sin=Math.sin(projection.yaw),cos=Math.cos(projection.yaw);
       const base=projection.size/(1+.059*sin*sin);
       const contact=x=>{
-        const z=-sin*x,k=base/(1-.177*(z*Math.cos(pitch)-.49*Math.sin(pitch)));
-        return [k*x*cos,k*(.49*Math.cos(pitch)+z*Math.sin(pitch))];
+        const z=-sin*x,k=base/(1-.177*(z*Math.cos(projection.pitch)-.49*Math.sin(projection.pitch)));
+        return [k*x*cos,k*(.49*Math.cos(projection.pitch)+z*Math.sin(projection.pitch))];
       };
       const [hx,hy]=contact(.57),[tx,ty]=contact(-.31);
       shadow.style.left=W/2+projection.x+(tx+hx)/2+'px';
@@ -1228,55 +1233,124 @@ function startViewer(r,model){
   function resize(){
     if(v!==viewer||!port.clientWidth||!port.clientHeight)return;
     if(W===port.clientWidth&&H===port.clientHeight)return;
-    const old=frame;
+    const old=frame,oldW=W,oldH=H;
     W=port.clientWidth;H=port.clientHeight;
     s=Math.min(.91*W,model.mesh.rx*H*.74);size=s/model.mesh.rx;
     floor=full?H*.5:H*.874-size*.515;
     cw=full?W:s*1.19;ch=full?H:size*1.34;dirty=true;
     if(full&&old){
       const next=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
-      view.x*=next.scale/old.scale;view.y*=next.scale/old.scale;
+      const ratio=next.scale/old.scale;
+      const start=locked?.start,z=start?view.zoom/start.zoom:1;
+      const pan=start?{x:view.x-start.x*z,y:view.y-start.y*z}:null;
+      view.x*=ratio;view.y*=ratio;
+      if(start){
+        start.x*=ratio;start.y*=ratio;
+        if(locked.crop.detail||locked.crop.scene){
+          const aspect=locked.crop.box[2]/locked.crop.box[3];
+          const photoScale=Math.min(W/aspect,H)/Math.min(oldW/aspect,oldH);
+          view.x=start.x*z+pan.x*photoScale;view.y=start.y*z+pan.y*photoScale;
+        }
+      }
     }
     tick();
   }
   v.resize=new ResizeObserver(resize);v.resize.observe(port);
   function free(){
-    clearTimeout(zoomTimer);zoomTimer=0;locked=null;
+    locked=null;returnPose=null;
     transition=null;velocity=0;dirty=true;photo?.hide();
+    if(full){back3D.hidden=true;guides.hidden=!snapMode;}
+  }
+  function continue3D(){
+    // A registered close-up can use a different camera than its tour
+    // direction. Start a new gesture from the image actually on screen.
+    if(full&&(locked||transition)&&projection){
+      angle=projection.yaw;pitch=projection.pitch;
+      const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+      view=projectionToView(projection,box);focus=null;inheritedFraming=true;
+    }
+    free();syncControls();
+  }
+  function rememberPose(){
+    const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+    return {angle,pitch,focus,panning,inheritedFraming,
+      view:{zoom:view.zoom,x:view.x/box.scale,y:view.y/box.scale}};
   }
   function predict(box){
     return destination(tour,angle,pitch,view,box,inspecting(focus,view.zoom,angle,pitch)?focus[0]:'');
   }
+  function showGuides(){
+    const next=predict(frame);
+    rail.select(next);
+    const frames=photoFrames(tour,angle,pitch,view,frame,W,H,next);
+    const msg=frames.length?'Tap a frame for a photo':'3D · Turn for more photos';
+    if($('photoBadge').textContent!==msg)$('photoBadge').textContent=msg;
+    const keep=new Set();
+    for(const {target:t,left,top,width,height} of frames){
+      let el=guides.querySelector('[data-shot="'+t.key+'"]');
+      if(!el){
+        el=node('div','shotFrame '+(t.crop.detail?'detailShot':'wholeShot'));
+        el.dataset.shot=t.key;
+        const label=button('shotLabel',null,'Image');
+        label.type='button';
+        label.innerHTML=sym('Image');
+        const note=t.mirror?' · Mirrored':t.pair?' · '+t.pair:'';
+        label.append(node('span','',t.label+note));
+        label.setAttribute('aria-label','Show '+t.label+' photo'+note);
+        // Pointer activation belongs to the viewport gesture below;
+        // native keyboard and assistive activation arrive without detail.
+        label.onclick=e=>{
+          e.stopPropagation();
+          if(e.detail===0){jumpPhoto(t);back3D.focus({preventScroll:true});}
+        };
+        el.append(label);guides.append(el);
+      }
+      el.classList.toggle('primaryShot',t.key===next?.key);
+      el.style.transform='translate3d('+left+'px,'+top+'px,0)';
+      el.style.width=width+'px';el.style.height=height+'px';
+      keep.add(el);
+    }
+    for(const el of [...guides.children])if(!keep.has(el))el.remove();
+  }
+  function restorePose(){
+    const saved=returnPose,from=projection;
+    if(!saved){continue3D();tick();return;}
+    free();
+    if(saved){
+      ({angle,pitch,focus,panning,inheritedFraming}=saved);
+      const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+      view={zoom:saved.view.zoom,x:saved.view.x*box.scale,y:saved.view.y*box.scale};
+      if(!reduced.matches&&from)transition={from,start:performance.now(),q:0};
+    }
+    syncControls();tick();
+  }
   function jumpPhoto(target){
-    free();spin=false;updatePlay();autoFocus();
+    if(!target)return;
+    const saved=locked?returnPose:rememberPose();
+    free();returnPose=saved;spin=false;updatePlay();autoFocus();
+    inheritedFraming=false;
     const to=targetAtAngle(target,target.yaw==null?(H>W?-target.pitch:0):angle);
     angle=to.yaw;pitch=to.pitch;focus=to.focus;
-    if(focus){centerDetail();panning=false;}
-    else{view={zoom:1,x:0,y:0};panning=false;}
-    syncControls();snap(true,to);
+    if(focus)centerDetail();
+    else view={zoom:1,x:0,y:0};
+    panning=view.zoom>1;
+    snap(false,to);syncControls();
   }
-  function snap(immediate=false,explicit=null){
-    clearTimeout(zoomTimer);zoomTimer=0;
+  function snap(immediate=false,to=null){
     if(!photo||!snapMode||spin)return;
-    const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
-    limitPan(view,box,W,H);
-    const to=explicit??predict(box);
-    rail.select(to);locked=to;
-    if(!to){
-      velocity=0;transition=null;photo.hide();
-      $('photoBadge').textContent='3D · No matching photo';
-      dirty=true;tick();return;
-    }
-    velocity=0;to.start={...view};photo.load(to);
-    if(immediate||reduced.matches||Math.hypot(to.yaw-angle,to.pitch-pitch)<.006){
-      transition=null;angle=to.yaw;pitch=to.pitch;
-    }else transition={a:angle,p:pitch,to,start:performance.now()};
-    dirty=true;tick();
+    velocity=0;dirty=true;tick();
+    // Releasing the boot only updates guides. A photo needs a tap or deep link.
+    if(!to)return;
+    rail.select(to);locked=to;guides.hidden=true;back3D.hidden=false;
+    limitPan(view,frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H),W,H);
+    to.start??={...view};photo.load(to);
+    if(!immediate&&!reduced.matches&&projection)transition={from:projection,start:performance.now(),q:0};
   }
   function syncControls(){
     const zoomed=view.zoom>1;
     $('resetModel').textContent=Number(view.zoom.toFixed(1))+'×';
-    $('lessModel').disabled=!zoomed;
+    $('resetModel').title=locked?.crop.detail?'Fit photo':'Fit to screen';
+    $('lessModel').disabled=view.zoom<=(locked?.crop.detail?locked.start.zoom:1)+.001;
     $('moreModel').disabled=view.zoom>=maxZoom;
     $('panModel').disabled=!zoomed;
     toggle($('panModel'),panning);
@@ -1288,26 +1362,44 @@ function startViewer(r,model){
       $('checkPhoto').hidden=snapMode;
     }
     if(snapMode&&photo){
-      hint.textContent=zoomed&&panning?'Drag to pan · Hold to compare':'Turn and release or tap a photo';
+      hint.textContent=locked?(zoomed&&panning?'Drag to pan · Hold to compare':'Drag to turn · Hold to compare'):
+        zoomed&&panning?'Drag to pan · Tap a frame for a photo':'Turn to explore · Tap a frame for a photo';
       return;
     }
-    hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Release for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
-      snapMode&&photo?'Drag to turn · Release for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
+    hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Tap a frame for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
+      snapMode&&photo?'Drag to turn · Tap a frame for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
   }
   function changeZoom(next,anchor={x:0,y:0},from=view,point=anchor){
+    if(transition){
+      const ratio=next/from.zoom;
+      continue3D();from=view;next=view.zoom*ratio;
+    }
     if(spin){spin=false;updatePlay();snap();}
     const wasZoomed=view.zoom>1;
-    view=magnify(from,next,anchor,point);
+    // A photo's registered crop may be closer than the normal 5× limit.
+    // Let zoom-out start at that scale without jumping back to 5×.
+    if(from.zoom>maxZoom&&next>maxZoom){
+      const zoom=Math.min(from.zoom,next),ratio=zoom/from.zoom;
+      view={zoom,x:point.x-(anchor.x-from.x)*ratio,y:point.y-(anchor.y-from.y)*ratio};
+    }else view=magnify(from,next,anchor,point);
     if(!wasZoomed||view.zoom===1)panning=view.zoom>1;
-    if(view.zoom===1)focus=null;
-    if(photo&&snapMode&&!spin&&(!locked?.crop.detail||view.zoom===1)){
-      free();
-      if(!fingers.size)zoomTimer=setTimeout(()=>snap(),150);
+    if(view.zoom===1&&!locked){focus=null;inheritedFraming=false;}
+    if(locked?.crop.detail&&view.zoom<=locked.start.zoom+.001){
+      // Keep the macro's native crop as its minimum magnification.
+      view={...locked.start};panning=view.zoom>1;
+    }
+    if(full&&inheritedFraming){
+      // Preserve the adopted crop, but keep part of the product reachable
+      // when the shopper starts panning that free camera.
+      const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
+      const dx=(box.w*view.zoom+W)/2-Math.min(48,W*.2);
+      const dy=(box.h*view.zoom+H)/2-Math.min(48,H*.2);
+      view.x=clamp(view.x,-dx,dx);view.y=clamp(view.y,-dy,dy);
     }
     syncControls();dirty=true;tick();
   }
   const setAngle=(a,p=.045)=>{
-    free();focus=null;spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
+    free();inheritedFraming=false;focus=null;spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
   };
   spinButton.onclick=()=>{
     if(!spin){free();autoFocus();if(view.zoom>1){changeZoom(1);free();}}
@@ -1321,13 +1413,16 @@ function startViewer(r,model){
     setAngle(polar&&H>W?-p:y,p);
   };
   if(photo)photoButton.onclick=()=>{
-    snapMode=!snapMode;spin=false;updatePlay();free();syncControls();
+    snapMode=!snapMode;spin=false;updatePlay();if(locked)restorePose();else free();syncControls();
     if(snapMode)snap();else{photo.dispose();extraDetail();}
     tick();
   };
   $('lessModel').onclick=()=>changeZoom(view.zoom/1.5);
   $('moreModel').onclick=()=>{autoFocus();changeZoom(view.zoom*1.5);};
-  $('resetModel').onclick=()=>changeZoom(1);
+  $('resetModel').onclick=()=>{
+    if(transition)continue3D();
+    changeZoom(locked?.crop.detail?locked.start.zoom:1);
+  };
   $('panModel').onclick=()=>{panning=!panning;syncControls();};
   $('expandModel').onclick=()=>{manualCompact=expanded();focusView(!expanded());};
   if($('soleBoot')&&!full){
@@ -1350,15 +1445,15 @@ function startViewer(r,model){
   }
   port.oncontextmenu=e=>e.preventDefault();
   port.onpointerdown=e=>{
-    if(e.button!==0||fingers.size===2)return;
+    if(e.target.closest('.return3D')||e.button!==0||fingers.size===2)return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});port.setPointerCapture(e.pointerId);
     clearTimeout(held);spin=false;velocity=0;updatePlay();
-    if(transition)free();
+    if(transition)continue3D();
     if(fingers.size===2){
       hand=tap=null;autoFocus();
       pinch={...pair(),view:{...view}};port.classList.remove('held');tick();return;
     }
-    hand={prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
+    hand={shot:e.target.closest('[data-shot]')?.dataset.shot,prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
       origin:{...view},span:s,intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
     if(view.zoom===1||snapMode&&photo)held=setTimeout(liftModel,HOLD_MS);
   };
@@ -1381,7 +1476,10 @@ function startViewer(r,model){
     }else if(mode==='pan'){
       changeZoom(view.zoom,{x:0,y:0},hand.origin,{x:dx,y:dy});
     }else{
-      if(pending){free();autoFocus();}
+      if(pending){
+        continue3D();autoFocus();
+        hand.a=angle;hand.p=pitch;hand.origin={...view};
+      }
       const span=hand.span*Math.sqrt(view.zoom);
       const pose=viewAngle(hand.a,hand.p,dx,dy,span,full);
       angle=pose.yaw;pitch=pose.pitch;
@@ -1393,7 +1491,8 @@ function startViewer(r,model){
   function doubleTap(e){
     if(tap&&e.timeStamp-tap.t<330&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)<26){
       const anchor=local(e.clientX,e.clientY);
-      tap=null;autoFocus();changeZoom(view.zoom>1?1:2.5,anchor);
+      const fit=locked?.crop.detail?locked.start.zoom:1;
+      tap=null;autoFocus();changeZoom(view.zoom>fit+.001?fit:fit*2.5,anchor);
     }else tap={x:e.clientX,y:e.clientY,t:e.timeStamp};
   }
   port.onpointerup=port.onpointercancel=port.onlostpointercapture=e=>{
@@ -1403,12 +1502,20 @@ function startViewer(r,model){
     const mode=hand?.intent.mode;
     port.classList.remove('held');
     if(reduced.matches||!hand||e.timeStamp-hand.t>75||e.type!=='pointerup')velocity=0;
-    if(mode==='pending'&&e.type==='pointerup')doubleTap(e);
+    if(mode==='pending'&&e.type==='pointerup'){
+      const shot=hand.shot&&tour.find(t=>t.key===hand.shot);
+      if(shot){hand=tap=pinch=null;jumpPhoto(shot);return;}
+      doubleTap(e);
+    }
     hand=pinch=null;
     if((mode==='turn'||mode==='carry'||!port.classList.contains('photographic'))&&!transition&&!locked)snap();
   };
   port.onwheel=e=>{e.preventDefault();changeZoom(view.zoom*Math.exp(-e.deltaY*.002),local(e.clientX,e.clientY));};
   port.onkeydown=e=>{
+    if(e.target!==port){
+      if(e.key.startsWith('Arrow'))e.stopPropagation();
+      return;
+    }
     if(e.key===' '){e.preventDefault();spinButton.click();}
     else if(e.key.startsWith('Arrow')){
       e.preventDefault();e.stopPropagation();
@@ -1416,17 +1523,20 @@ function startViewer(r,model){
       const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
       if(panning)changeZoom(view.zoom,{x:0,y:0},view,{x:-dx*42,y:-dy*42});
       else{
-        const step=photo&&snapMode?.9:.2;
-        setAngle(angle+step*dx,clamp(pitch+step*dy,full?-Math.PI/2:-.5,full?Math.PI/2:.65));
+        continue3D();focus=null;spin=false;
+        angle+=.2*dx;pitch=clamp(pitch+.2*dy,full?-Math.PI/2:-.5,full?Math.PI/2:.65);
+        updatePlay();dirty=true;snap();syncControls();tick();
       }
-    }else if(e.key==='0')changeZoom(1);
+    }else if(e.key==='0')$('resetModel').click();
     else if(e.key==='+'||e.key==='=')$('moreModel').click();
     else if(e.key==='-')$('lessModel').click();
   };
   v.cleanup=()=>{
-    clearTimeout(held);clearTimeout(zoomTimer);cancelAnimationFrame(idleFrame);rail?.dispose();photo?.dispose();hardware?.dispose();high=null;
+    clearTimeout(held);cancelAnimationFrame(idleFrame);rail?.dispose();photo?.dispose();guides?.remove();back3D?.remove();hardware?.dispose();high=null;
   };
-  v.capture=()=>({angle,pitch,view:{...view},focus:focus?.[0],photo:locked?.key,expanded:expanded()});
+  v.capture=()=>({angle,pitch,view:{...view},focus:focus?.[0],photo:locked?.key,
+    photoStart:locked?.start?{...locked.start}:null,
+    panning,inheritedFraming,returnPose,expanded:expanded()});
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
   if((resume?.expanded??(options.get('expand')==='1'))&&full)focusView(true);
@@ -1441,7 +1551,9 @@ function startViewer(r,model){
   if(resume&&full){
     ({angle,pitch,view}=resume);
     focus=poses.find(p=>p[0]===resume.focus);
-    panning=false;
+    panning=resume.panning??view.zoom>1;
+    inheritedFraming=resume.inheritedFraming??false;
+    returnPose=resume.returnPose??null;
   }else if(focus)centerDetail();
   const inspect=$('inspectPart');
   if(inspect&&full){
@@ -1450,19 +1562,25 @@ function startViewer(r,model){
       const target=poses.find(p=>p[0]===inspect.value);
       inspect.value='';
       if(!target)return;
+      const shot=tour.find(t=>t.key===target[0]);
+      if(snapMode&&shot){jumpPhoto(shot);return;}
       free();spin=false;updatePlay();
+      inheritedFraming=false;
       focus=target;angle=focus[1];pitch=focus[2];
       focusView(true);centerDetail();syncControls();dirty=true;
       snap(true,targetAtAngle(tour.find(t=>t.key===focus[0]),angle));tick();
     };
   }else inspect?.remove();
   const startTarget=resume?tour.find(t=>t.key===resume.photo):initialTarget;
+  const photoStart=resume?.photoStart;
   resume=null;
+  let chosen;
   if(startTarget&&snapMode){
-    const chosen=targetAtAngle(startTarget,angle);
+    chosen=targetAtAngle(startTarget,angle);
     angle=chosen.yaw;pitch=chosen.pitch;
+    if(photoStart)chosen.start={...photoStart};
   }
-  syncControls();snap(true,targetAtAngle(startTarget,angle));
+  snap(true,chosen);syncControls();
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   if(full){
     v.abort=new AbortController();
@@ -1525,12 +1643,12 @@ function detail(r){
    <div class="stickyClose"><button class="close floating" aria-label="Close">${sym('X')}</button></div>
    <div class="visual${fit?' iron':''}">
     ${fit?.frame?'<div id="finishBar" role="group" aria-label="Blacksmith leather"></div>':''}
-    <div id="modelPort" tabindex="0" role="img" aria-label="3D boot. Drag or use the arrow keys to rotate.${fit?' Hold a snapped photo to compare with 3D.':''}">
+    <div id="modelPort" tabindex="0" role="group" aria-label="3D boot. Drag or use the arrow keys to rotate.${fit?' Hold a photo to compare with 3D.':''}">
       <div id="modelShadow"></div><div id="modelPoster"></div><canvas id="modelCanvas"></canvas>
     </div>
-    ${fit?'<div id="snapRail" role="group" aria-label="Snap to product photo" hidden></div>':''}
+    ${fit?'<div id="snapRail" role="group" aria-label="Choose a product photo" hidden></div>':''}
     <div id="inspectTools">
-      ${fit?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo snap</button>':''}
+      ${fit?'<button disabled id="photoSnap" aria-pressed="false">'+sym('Image')+'Photo frames</button>':''}
       <button disabled id="panModel" aria-label="Pan when zoomed" aria-pressed="false">${sym('Move')}</button>
       <div class="zoomControls">
         <button disabled id="lessModel" aria-label="Zoom out">${sym('Minus')}</button>

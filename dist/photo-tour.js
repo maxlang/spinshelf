@@ -224,3 +224,65 @@ export function photoRail(el,targets,choose){
   };
   return {select,enable,dispose(){controller.abort();queue.length=0;downloads.clear();el.replaceChildren();}};
 }
+
+// Frame guides show coverage on the current 3D view. Close-ups follow
+// the same physical landmarks as the comparison camera during rotation.
+export function photoFrames(tour,yaw,pitch,view,box,w,h,preferred){
+  const guides=[],scale=box.scale*view.zoom;
+  if(!(scale>0)||w<100||h<100)return guides;
+  const whole=destination(tour.filter(t=>!t.crop.detail),yaw,pitch);
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const margin=12,labelHeight=44,labelGap=8;
+  // Clip the product's actual visible bounds; centering a fixed frame in
+  // the viewport would leave it behind when the shopper pans the boot.
+  const width=Math.max(box.w*view.zoom+20,120),height=Math.max(box.h*view.zoom+20,92);
+  const cx=w/2+view.x,cy=h/2+view.y;
+  const left=clamp(cx-width/2,margin,w-margin),right=clamp(cx+width/2,margin,w-margin);
+  const top=clamp(cy-height/2,margin,h-margin),bottom=clamp(cy+height/2,margin,h-margin);
+  if(whole&&right-left>=96&&bottom-top>=76)
+    guides.push({target:whole,left,top,width:right-left,height:bottom-top});
+  const wholeLabel=guides.length?{left,top:bottom-labelHeight-10,width:right-left,height:labelHeight+10}:null;
+  const overlaps=(a,b,gap=0)=>a.left<b.left+b.width+gap&&a.left+a.width+gap>b.left&&
+    a.top<b.top+b.height+gap&&a.top+a.height+gap>b.top;
+  const options=[];
+  for(const t of tour){
+    if(!t.crop.detail)continue;
+    const dot=Math.sin(pitch)*Math.sin(t.pitch)+Math.cos(pitch)*Math.cos(t.pitch)*Math.cos((t.yaw??yaw)-yaw);
+    if(dot<Math.cos(.59))continue;
+    const at=aim(['',yaw,pitch,...t.focus.slice(3)],scale);
+    const x=w/2+view.x+box.x*view.zoom-at.x,y=h/2+view.y+box.y*view.zoom-at.y;
+    // Do not clamp the center to a different patch of leather. Shrink a
+    // frame near the edge, then leave the shot in the rail when its real
+    // landmark cannot fit a useful frame and its touch label.
+    const available=Math.min(166,w*.38,h*.39,2*(x-margin),2*(w-margin-x),
+      2*(y-margin),2*(h-margin-labelGap-y));
+    if(available<76)continue;
+    const size=clamp(scale/t.focus[6],76,available);
+    const f={target:t,left:x-size/2,top:y-size/2,width:size,height:size,score:dot+(t.key===preferred?.key?1:0)};
+    if(wholeLabel&&overlaps({...f,height:size+labelGap},wholeLabel,8))continue;
+    options.push(f);
+  }
+  const details=[];
+  for(const f of options.sort((a,b)=>b.score-a.score)){
+    if(details.some(b=>overlaps({...f,height:f.height+labelGap},{...b,height:b.height+labelGap},12)))continue;
+    details.push(f);
+    if(details.length===2)break;
+  }
+  return guides.concat(details);
+}
+
+// Interpolate the projected camera as well as yaw. A registered macro
+// may use a different camera from its nearest orientation on the tour.
+export function glide(from,to,t=0){
+  const q=Math.max(0,Math.min(1,t)),k=q*q*(3-2*q),mix=(a,b)=>a+(b-a)*k;
+  return {yaw:from.yaw+wrap(to.yaw-from.yaw)*k,pitch:mix(from.pitch,to.pitch),
+    size:mix(from.size,to.size),x:mix(from.x,to.x),y:mix(from.y,to.y)};
+}
+
+// Continue a drag from the camera actually on screen, including a macro
+// camera or an interrupted glide. Do not clamp here: a registered crop
+// can sit outside the ordinary orbit's pan limits.
+export function projectionToView(projection,frame){
+  const zoom=projection.size/frame.scale;
+  return {zoom,x:projection.x-frame.x*zoom,y:projection.y-frame.y*zoom};
+}

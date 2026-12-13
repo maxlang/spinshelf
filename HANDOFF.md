@@ -1,5 +1,15 @@
 # Spinshelf handoff · December 12, 2026
 
+## v19 · Photo frames
+
+Start with the [Iron Ranger photo frames](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&expand=1&snap=1&view=laces#aisle) or [Blacksmith photo frames](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&snap=1&view=laces#aisle).
+
+- Releasing a turn keeps the explored 3D angle. The previous automatic snap is gone. The optional **Photo frames** control keeps the existing `snap=1` deep links compatible.
+- One full-view frame and up to two nearby detail frames identify available photographs. The details follow mapped physical landmarks. Frames are guides to the photographed subjects, not exact camera frusta. Crowded or off-screen details stay available in the thumbnail strip. The label buttons have 44-pixel minimum hit areas, keyboard activation and explicit mirrored/alternate-pair labels.
+- Selecting a frame or thumbnail eases the full projected camera into the shot, then reveals the real photograph. **Back to 3D** restores the angle, zoom and pan from before the first photo. A deliberate turn or interruption adopts the displayed camera, including a registered macro's different camera, so it does not jump to the logical tour angle.
+- Photo zoom and pan retain the selected image. Hold-to-compare preserves its registration. Resize rebases both the live pan and the original photo window, and changing Blacksmith leather preserves the original photo zoom reference. Fit photo clears its accumulated pan. Reduced motion skips the glide and fade. Pending photo responses remain abortable.
+- All 114 automated tests passed, including six new geometry/camera checks. Browser checks at 390 × 844 and 320 × 640 covered release without snapping, frame selection, Enter/Space activation, whole-photo and macro zoom, pan/fit reset, all three Blacksmith leather switches, resizing, and return to the explored framing. Physical iPhone touch performance remains unverified.
+
 ## v18 · Low-angle audit
 
 Check the [Blacksmith arch](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=arch&expand=1#aisle), [bottom lace](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=under-laces&expand=1#aisle) or [Iron Ranger](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&view=under-laces&expand=1#aisle). These are 3D inspection cameras. They add no photo stops.
