@@ -1677,3 +1677,55 @@ test('a held macro uses its original camera and scales with the same zoom and pa
     }
   }
 });
+
+test('gray studio strips on either edge do not enter the arch or its mip levels',()=>{
+  const pixels=fixtureSole(400);
+  for(let y=225;y<255;y++)for(let x=151;x<156;x++)
+    for(const u of [x,400-x])pixels.set([163,164,165,255],4*(y*400+u));
+  for(const x of [155,245])pixels.set([173,158,152,255],4*(240*400+x));
+  for(let x=151;x<156;x++)pixels.set([240,210,153,255],4*(260*400+x));
+  const map=outsoleMap(pixels,400);
+  assert.equal(map.rows.find(row=>row[0]===260)[1],151);
+  assert.deepEqual(map.rows.find(row=>row[0]===240).slice(1,3),[156,244]);
+  assert.equal(map.data[4*((200-map.top)*map.width+200-map.left)],253);
+  for(const m of [map,soleLevel(map,4)]){
+    const y=Math.floor(240*m.scale*3-m.top);
+    for(let x=0;x<m.width;x++)assert.equal(m.data[4*(y*m.width+x)],52);
+  }
+});
+
+test('the lower lace meets the upper from either flank and a steep underside view',()=>{
+  const w=440,h=344,pixels=new Uint8ClampedArray(w*h*4);
+  for(const id of ['iron','black','copper','briar']){
+    const bytes=readFileSync(new URL('./dist/assets/'+id+'.bin',import.meta.url));
+    const m=decodeIron(Uint8Array.from(bytes).buffer,false,id);
+    for(const [a,p,z,point,start] of [[2.4,-.17,2.1,[779,750,-13],110],[.74,-.18,2.1,[779,750,-13],132],[2.11,-.48,1.72,[780,743,-16],145]]){
+      const {x,y}=aim(['',a,p,...point],z*w);
+      for(const quality of ['still','motion']){
+        pixels.fill(0);
+        renderIron(m,w,h,a,p,z*w,pixels,quality,x,y);
+        // Skip sky above the lace. Once it starts, no background
+        // should be visible between that edge and the vamp.
+        for(let col=150;col<290;col++){
+          let entered=false;
+          for(let row=start;row<=220;row++){
+            if(pixels[4*(row*w+col)+3])entered=true;
+            else if(entered)assert.fail([id,quality,a,col,row].join(' '));
+          }
+          assert.ok(entered);
+        }
+      }
+    }
+  }
+});
+
+test('a three-view boot uses its sole color without stretching side graphics across the bottom',()=>{
+  const m=buildBoot(block(125,[122,73,30]),block(45,[80,30,45]));
+  assert.deepEqual(m.photo.sole,[122,73,30]);
+  const w=160,frame=new Uint8ClampedArray(w*w*4);
+  m.photo.crop.fill(255);
+  raster(m,w,w,0,-Math.PI/2,116,frame);
+  const k=4*(80*w+80);
+  assert.equal(frame[k+3],255);
+  assert.ok(frame[k]>frame[k+1]&&frame[k+1]>frame[k+2]&&frame[k]<122);
+});

@@ -2,7 +2,7 @@ import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
 // Shared fitted boot decoder. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
-import {loadOutsole,soleLevel} from './outsole.js';
+import {loadOutsole,soleLevel} from './outsole.js?v=18';
 import {studioLight,removeMatte} from './studio-light.js';
 import {FACING,NAP} from './iron-trim.js?v=17';
 import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=17';
@@ -164,12 +164,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=17',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=18',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=17',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=18',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.

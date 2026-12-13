@@ -7,6 +7,27 @@ export function outsoleMap(pixels,size){
     throw Error('Invalid outsole photograph');
   const rows=trace({pixels,size},'sole');
   const scale=size/1200,pad=Math.ceil(6*scale);
+  // Studio shadows beside a dark arch can pass the silhouette threshold.
+  // Walk only through edge-connected neutral gray, and require a sharp
+  // drop into darker rubber. Never key out a pale stitch inside the sole.
+  function rubberEdge(y,x,step,span){
+    const start=4*(y*size+x);
+    const limit=Math.min(Math.ceil(22*scale),Math.floor(span*.16));
+    for(let d=0;d<limit;d++){
+      const i=start+4*d*step;
+      const lo=Math.min(pixels[i],pixels[i+1],pixels[i+2]);
+      if(lo<125){
+        return pixels[start+1]-pixels[i+1]>34?x+d*step:x;
+      }
+      if(Math.max(pixels[i],pixels[i+1],pixels[i+2])-lo>24)return x;
+    }
+    return x;
+  }
+  for(const row of rows){
+    const [y,l,r]=row;
+    row[1]=rubberEdge(y,l,1,r-l);
+    row[2]=rubberEdge(y,r,-1,r-l);
+  }
   const left=Math.max(0,Math.min(...rows.map(r=>r[1]))-pad);
   const right=Math.min(size-1,Math.max(...rows.map(r=>r[2]))+pad);
   const width=right+1-left,height=rows.length,top=rows[0][0];

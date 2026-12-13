@@ -5,6 +5,8 @@ let zbuf=new Float32Array(0),screen=new Float32Array(0);
 export function project(item,w,h,angle,tilt,size,out) {
   const {mesh:{v,i},photo:{crop,W},kind}=item;
   const rest=item.rest||v;
+  const rubber=item.photo.sole;
+  const blend=rubber?(item.underside??=new Float32Array(v.length/9)):null;
   const audio=kind==='audio',pack=kind==='pack',fixed=!!item.fixedSurface;
   const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);
   const back=!fixed&&ca<0,other=!fixed&&sa<0,slot=W/2;
@@ -27,6 +29,7 @@ export function project(item,w,h,angle,tilt,size,out) {
       // tread at high pitch instead of showing a stretched welt there.
       const top=ny<-.28&&v[j+1]<-.32&&u>.55;
       const under=ny>.47&&v[j+1]>.36;
+      if(blend)blend[j/9]=Math.min(1,Math.max(0,(ny-.28)*2.1))*Math.min(1,Math.max(0,(v[j+1]-.28)*14));
       const light=.83+.15*Math.max(0,-.45*x-.42*ny+.81*d)+.058*Math.max(0,d);
       a[j+7]=light*(top?1-.69*Math.pow(-ny,3):under?1-.52*ny*ny:1);
       a[j+8]=top||under?0:4.8*Math.max(0,1-Math.abs(x+.36)*4);
@@ -66,11 +69,13 @@ export function project(item,w,h,angle,tilt,size,out) {
         const light=t*a[p+7]+r*a[b+7]+s*a[c+7],spec=t*a[p+8]+r*a[b+8]+s*a[c+8];
         const top=(v0|0),fx=u-(u|0),fz=q-(q|0),fy=v0-top;
         const l=4*((top+(back?slot:0))*W+(u|0)),d=4*((top+(other||mix<0?slot:0))*W+(q|0)),row=4*W;
+        const base=blend?t*blend[p/9]+r*blend[b/9]+s*blend[c/9]:0;
         for(let ch=0;ch<3;ch++){
           const A=l+ch,B=d+ch;
           const f=fade>.999?0:((crop[A]*(1-fx)+crop[A+4]*fx)*(1-fy)+(crop[A+row]*(1-fx)+crop[A+row+4]*fx)*fy);
           const side=fade<.001?0:((crop[B]*(1-fz)+crop[B+4]*fz)*(1-fy)+(crop[B+row]*(1-fz)+crop[B+row+4]*fz)*fy);
-          out[4*at+ch]=((1-fade)*f+fade*side)*light+spec;
+          const ink=(1-fade)*f+fade*side;
+          out[4*at+ch]=(base?ink+(rubber[ch]-ink)*base:ink)*light+spec;
         }
         zbuf[at]=z;out[4*at+3]=255;
       }

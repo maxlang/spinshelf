@@ -1,5 +1,14 @@
 # Spinshelf handoff · December 12, 2026
 
+## v18 · Low-angle audit
+
+Check the [Blacksmith arch](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=arch&expand=1#aisle), [bottom lace](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=under-laces&expand=1#aisle) or [Iron Ranger](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&view=under-laces&expand=1#aisle). These are 3D inspection cameras. They add no photo stops.
+
+- Four detailed fits. Checked both flanks, low and bottom views, heel and front, in motion and still software renders. The three Blacksmith finishes share a curved underside on the facing and a better seated bottom lace. The 8111 also needed more tongue support. Hidden leather thickness and contact remain estimates. The 3345 has 31,374 vertices and 55,576 triangles.
+- Twelve shelf previews. Checked six angles per model, including the Iron Ranger and Blacksmith previews used before the full fits load. The other ten are Captain, Classic Moc, Indy 403, Wallabee Boot, Lug 2239, Comfort Craftsman, 2976 Chelsea, Mountain Light, Premium 6″ and 1460 Smooth. Their three illustrations have no bottom view. The renderer shades the underside with the median sole edge color. Do not infer actual tread from these models.
+- Outsole comparison. Checked 8111, 8085, 3345 and 875. Trim edge-connected neutral shadows before filtering dark rubber. Preserve light stitching and the cream wedge. The excluded 9422 photo still fails the outline check.
+- Run `node --test` for shadow, lace clearance and projection regressions. Run `node tools/check-facing.mjs` to compare the 3345 with the 35 independent marks. Mean errors remain 1.96, 3.50, 6.71 and 1.89 pixels. These checks do not validate hidden surfaces or device frame rates.
+
 ## v17 · Shelf, photo comparison and two more fits
 
 Open the [boot shelves](https://spin-shelf-studio.maxlang.chatgpt.site/#boots). Drag the boot image to Wishlist or drop it on another boot to swap. Swipe labels or gaps to scroll. A ranked shelf switches to **My order** after a swap. Moving across categories relabels them so the headings remain honest. Undo reverses a swap or list move. Sorting by a metric restores the ranking. In My lists, drops across shelves change membership. The 100- and 1,000-pair layouts repeat the same twelve models and their positions change together.

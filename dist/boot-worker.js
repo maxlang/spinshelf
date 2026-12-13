@@ -1,4 +1,4 @@
-import {buildBoot} from './boot-model.js';
+import {buildBoot} from './boot-model.js?v=18';
 self.onmessage=({data:{tile,side,front,heel}})=>{
   try{
     const model=buildBoot(side,front,heel);

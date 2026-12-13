@@ -11,10 +11,10 @@ import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,shelfRows,manualLayout,arrange,swapSlots,moveTo,removeList,money,percent} from './collections.js?v=17';
 import {body,grabBody,stepBody,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=17';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=18';
 import {aim,closeups,inspecting} from './iron-views.js?v=17';
 import {fits,hasFit} from './boot-fits.js?v=17';
-import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=17';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=18';
 import {openPhotos} from './iron-photos.js?v=17';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
@@ -202,7 +202,7 @@ async function loadAngles(){
     heels=await decodeSheet('heel');
     views=front;
     try{
-      builder=new Worker(new URL('boot-worker.js',import.meta.url),{type:'module'});
+      builder=new Worker(new URL('boot-worker.js?v=18',import.meta.url),{type:'module'});
       builder.onmessage=e=>haveModel(e.data.tile,e.data.model);
       builder.onerror=e=>{
         e.preventDefault();builder?.terminate();builder=null;working=false;
@@ -1101,8 +1101,10 @@ function startViewer(r,model){
   if(quarter){angle=quarter.yaw;pitch=quarter.pitch;}
   else if(firstView==='quarter'){angle=Math.PI-.76;pitch=.052;}
   const heelFirst=firstView==='heel';
-  const underfoot=firstView==='sole'||firstView==='tread';
+  const underfoot=firstView==='sole'||firstView==='tread'||firstView==='arch';
   const extraViews=[
+    ['under-laces',2.4,-.17,779,750,-13,1.85,2.1],
+    ['arch',0,-.78,522,952,-16,1.06,1.28],
     ['tread',Math.PI/2,-Math.PI/2,548,945,-20,2.63],
     ['eyelet',2.56,.31,699,756,-86,2.58],
     ['collar',Math.PI/2-.055,.37,320,490,-22,1.69]
@@ -1465,7 +1467,7 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=17').then(({timingPanel})=>{
+      import('./iron-timing.js?v=18').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1549,7 +1551,7 @@ function detail(r){
    </div>
    <div class="facts">
     <div class="maker"></div><h2 id="detailTitle"></h2><p class="variant"></p>
-    ${fit?`<div class="ironInfo"><p id="fitCaption">${fit.sku} · Fitted 3D estimate</p><button id="seePhotos">${sym('Image')}Photos</button></div>`:''}
+    ${fit?`<div class="ironInfo"><p id="fitCaption">${fit.sku} · Fitted 3D estimate</p><button id="seePhotos">${sym('Image')}Photos</button></div>`:'<p class="disclaimer">Illustrative 3D model · Tread detail unavailable</p>'}
     ${r.id==='iron'&&new URLSearchParams(location.search).has('bench')?`
       <section id="ironBench" aria-label="Device benchmark">
        <button type="button" class="primary" disabled>Time a rebuild</button>

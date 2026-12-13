@@ -328,6 +328,18 @@ export function buildIron({plan,instep,colors,shape}){
       // Curve the throat where the vamp passes over the tongue.
       const arch=(1-taper(.015,.34,angle))*taper(7,8.3,level)*(1-taper(8.8,10.3,level));
       p[1]-=6*arch;
+      // Support the bottom bar with the tongue. Ease it into the vamp
+      // across the full width of the lace without moving the eyelets.
+      const support=taper(6.14,7,level)*(1-taper(7.52,9.17,level))*
+        (1-taper(.19,.52,angle));
+      p[1]-=13*support;
+      p[0]+=5*support;
+    }else if(!shape){
+      // The cap-toe last has a longer slope into the throat.
+      const contact=taper(5.6,7.25,level)*(1-taper(7.8,9.25,level))*
+        (1-taper(.14,.47,abs((2*u-1)*PI)));
+      p[0]+=9*contact;
+      p[1]-=16*contact;
     }
     if(abs(i-70)<=7&&level<1){
       const w=(i-70)/7;
@@ -456,6 +468,15 @@ export function buildIron({plan,instep,colors,shape}){
       const i=Math.round(u*(arc.length-1));
       return fabric(FACING,along[i][Math.round(t*20)],(arc[i]-.3)/.78);
     });
+    if(shape?.facing){
+      // Continue the raw cut underneath the facing, curling it inward
+      // into the upper instead of terminating the free edge in space.
+      grid(arc.length-1,3,(_,t,i)=>{
+        const a=arc[i],p=strip(i,20),q=ring(curve(lowerEdge,a)-.25,s*a);
+        q[2]-=s*12;q[1]+=6;
+        return plus(plus(p,sub(q,p),t),[-4,2,-s*3],sin(PI*t));
+      },(p,u,t)=>color(leather,.69-.43*t));
+    }
     grid(20,2,(_,v,j)=>{
       const [x,y,z]=strip(0,j);
       const curl=shape?.facing?1-.92*taper(14,18,j):1;
@@ -549,7 +570,7 @@ export function buildIron({plan,instep,colors,shape}){
     const start=a.world(0,a.hook?(bar?-8.9:8.9):0,a.hook?7.35:1);
     const end=b.world(0,b.hook?-8.9:0,b.hook?7.35:1);
     const lift=taper(2,6,index);
-    const offset=shape?(bar&&index===6?16:bar?9:sign>0?7:14):bar?8:sign>0?6.5:16;
+    const offset=shape?(bar&&index===6?7:bar?9:sign>0?7:14):bar?8:sign>0?6.5:16;
     const mid=plus(start,sub(end,start),.5);
     const h=offset+2.9+1.1*cos(index*2.1+sign);
     const crest=plus(mid,[1-.39*lift,-.30-.71*lift,0],h);

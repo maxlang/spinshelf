@@ -2,8 +2,8 @@
 // Each camera view is segmented in the browser before fitting the surface.
 import {analyze} from './photo.js';
 import {carve,atlas} from './hull.js';
-import {renderIron} from './iron.js?v=17';
-import {project} from './fusion.js';
+import {renderIron} from './iron.js?v=18';
+import {project} from './fusion.js?v=18';
 export function cameraCrop(tile){
   const edges=[0,336,676,1024],k=Math.floor(tile/4);
   return [tile%4*384,edges[k],384,edges[k+1]-edges[k]];
@@ -36,6 +36,18 @@ export function preview(p){
 }
 const saturate=x=>Math.max(0,Math.min(1,x));
 function smooth(x){x=saturate(x);return x*x*(3-2*x);}
+// Three projections give us the color of the sole edge, but no tread.
+function soleColor({crop,W,H,edge}){
+  const samples=[[],[],[]];
+  for(let x=Math.floor(W*.16);x<W*.86;x+=2){
+    let y=H-1;
+    while(y>H*.8&&crop[4*(y*W+x)+3]<180)y--;
+    if(y<=H*.8)continue;
+    const at=4*((y-Math.max(1,Math.round(H*.013)))*W+x);
+    if(crop[at+3]>180)for(let c=0;c<3;c++)samples[c].push(crop[at+c]);
+  }
+  return samples.map((s,c)=>s.length?s.sort((a,b)=>a-b)[s.length>>1]:edge[c]);
+}
 export function buildBoot(side,front,heel=null){
   const src=[side,front,null,heel];
   const depth=Math.max(.30,Math.min(.46,front.ratio/side.ratio));
@@ -64,6 +76,7 @@ export function buildBoot(side,front,heel=null){
     }
     v[j+8]=rear?-weight:weight;
   }
+  photo.sole=soleColor(side);
   return {photo,mesh,kind:'boot',fixedSurface:true};
 }
 export function drawBoot(ctx,item,yaw,pitch,viewWidth,dx=0,dy=0){
