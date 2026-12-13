@@ -1,3 +1,4 @@
+import {upperViews} from './upper-views.js?v=24';
 // Keep the originals, inspection gallery and material inputs together.
 // SKU-specific geometry and photos never fall through to another boot.
 import {gallery,rearView} from './iron-sources.js?v=8';
@@ -52,7 +53,8 @@ export const fits={
   iron:{id:'iron',sku:'8111',name:'Iron Ranger',gallery,rear:rearView,front:gallery[6],grain:gallery[7],
     photos:[[7,'Laces and hardware'],[2,'Toe and instep'],[5,'Leather and stitching'],[0,'Side profile'],
       [6,'Tongue and lining'],[3,'Back quarter'],[4,'Outsole'],[1,'On foot']]},
-  black:{id:'black',sku:'3345',name:'Blacksmith',gallery:smith,poses,views,details,references,frame,inspectionPhoto,rear:smith[3],front:smith[7],grain:smith[5],
+  black:{id:'black',sku:'3345',name:'Blacksmith',gallery:smith,poses,views:[...views,upperViews.back],
+    details:[...details,['back-seam-detail','Rear quarter seam']],references,frame,inspectionPhoto,rear:smith[3],front:smith[7],grain:smith[5],
     photos:[[2,'Front quarter'],[0,'Side profile'],[3,'Back quarter'],[7,'Tongue and toe'],
       [6,'Hooks and laces'],[5,'Leather and stitching'],[4,'Outsole'],[1,'On foot']]}
 };
@@ -107,6 +109,7 @@ export function inspectionPhoto(view,close,yaw,pitch,zoom){
     if(view==='hardware'||view==='braid')return [6,.52,.53,1.16];
     if(view==='eyelet')return [2,.402,.63,4.5];
     if(view==='collar')return [7,.27,.295,3.1];
+    if(view==='back-seam-detail')return [3,.338,.686,3.55];
     if(view==='quarter-seam')return [0,.555,.707,3.6];
     if(view==='toe')return [7,.52,.685,2.68];
   }

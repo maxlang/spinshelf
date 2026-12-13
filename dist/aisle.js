@@ -1,5 +1,5 @@
 import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js?v=7';
-import {createCanvasAisle} from './aisle-canvas.js?v=22';
+import {createCanvasAisle} from './aisle-canvas.js?v=24';
 import {stopAt,beginSwipe,trackSwipe,destination} from './wayfinding.js';
 export * from './aisle-plan.js?v=7';
 const make=(tag,cls,text)=>{

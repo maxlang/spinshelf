@@ -8,8 +8,8 @@
   <title>Boot detail audit — Spinshelf</title>
   <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
   <link rel="stylesheet" href="quality.css?v=22">
-  <link rel="stylesheet" href="patches.css?v=23">
-  <script type="module" src="patches.js?v=23"></script>
+  <link rel="stylesheet" href="patches.css?v=24">
+  <script type="module" src="patches.js?v=24"></script>
 </head>
 <body>
 <header>
@@ -37,23 +37,26 @@
     <summary>Before and after · Lower laces and side seam</summary>
     <div class="upperBar">
       <div role="group" aria-label="Detail angle" class="angles">
+        <button data-shot="back" hidden>Rear quarter</button>
         <button data-shot="seam">Side seam</button>
         <button data-shot="low">From below</button>
         <button data-shot="inside">Other side</button>
         <button data-shot="lace">Lowest lace</button>
       </div>
+      <button id="upperReference" hidden>Show photo</button>
       <a id="upperTurn">Inspect in 3D ↗</a>
     </div>
     <p id="upperStatus" class="fine" role="status"></p>
     <div id="upperFrames" hidden>
-      <figure><canvas width="610" height="360" id="upperOld" aria-label="Earlier 3D fit"></canvas><figcaption>Before · v22</figcaption></figure>
-      <figure><canvas width="610" height="360" id="upperNew" aria-label="Updated 3D fit"></canvas><figcaption>After · v23</figcaption></figure>
+      <figure><canvas width="610" height="360" id="upperOld" aria-label="Earlier 3D fit"></canvas><figcaption id="upperLabel">Before · v22</figcaption></figure>
+      <figure><canvas width="610" height="360" id="upperNew" aria-label="Updated 3D fit"></canvas><figcaption>After · v24</figcaption></figure>
     </div>
     <p id="upperCheck"></p>
+    <p id="panelInfo" class="fine" hidden></p>
     <details class="upperNotes">
-      <summary>How the mesh changed</summary>
+      <summary>Mesh measurements since v22</summary>
       <p id="upperInfo"></p>
-      <table><thead><tr><th scope="col">Check</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="upperNumbers"></tbody></table>
+      <table><thead><tr><th scope="col">Check</th><th scope="col">v22</th><th scope="col">v24</th></tr></thead><tbody id="upperNumbers"></tbody></table>
       <p>The gap is the distance from the outside of the folded leather to the boot underneath. It includes the thickness of the edge. Side bend measures the change in slope over adjacent short sections. Grain stretch estimates how much faster the texture repeats in one direction than another. A value of 1× means even spacing. The fold check counts rays that hit the same piece of leather twice below the last lace.</p>
       <p>Bend and stretch show the 95th percentile on the worse side. The same camera and source images show each model with its own lighting bake. These estimates describe the reconstruction. A photo cannot verify the hidden surfaces.</p>
     </details>
@@ -90,7 +93,7 @@
     <h2 id="model"></h2>
     <p id="result"></p>
     <table><thead><tr><th scope="col">Check</th><th scope="col">Previous</th><th scope="col">Current</th></tr></thead><tbody id="checks"></tbody></table>
-    <p class="fine">The three stitching checks measure the longest run of weak contrast, sampled every 8 pixels. The heel checks count pixels in the largest pale region touching the rubber edge. Select a row to see the corresponding photo angle.</p>
+    <p class="fine">The collar, vertical seam and heel counter checks measure the longest run of weak contrast, sampled every 8 pixels. The heel checks count pixels in the largest pale region touching the rubber edge. Select a row to see the corresponding photo angle.</p>
   </section>
   <section>
     <h2>Review queue</h2>

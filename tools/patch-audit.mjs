@@ -8,12 +8,13 @@ import {createHash} from 'node:crypto';
 import {fits,sharp,raw,size,draw,wholeViews,loadModel,sourcesIn,paired} from './patch-render.mjs';
 import {policy as defaults,compare,matte} from './patch-metrics.mjs';
 import {seamChecks} from './patch-seams.mjs';
+import {checkQuarter,checkTurn,stitchPositions} from './quarter-check.mjs';
 import {report} from './patch-report.mjs';
 
 const {positionals,values}=parseArgs({allowPositionals:true,options:{
-  id:{type:'string'},policy:{type:'string'},baseline:{type:'string'},check:{type:'boolean'}
+  id:{type:'string'},'check-quarter':{type:'boolean'},policy:{type:'string'},baseline:{type:'string'},check:{type:'boolean'}
 }});
-if(positionals.length!==2)throw Error('Usage: node tools/patch-audit.mjs SOURCE_FOLDER REVIEW_FOLDER [--id copper] [--baseline metrics.json] [--policy policy.json] [--check]');
+if(positionals.length!==2)throw Error('Usage: node tools/patch-audit.mjs SOURCE_FOLDER REVIEW_FOLDER [--id copper] [--baseline metrics.json] [--policy policy.json] [--check] [--check-quarter]');
 const [input,output]=positionals.map(s=>resolve(s)),file=sourcesIn(input);
 mkdirSync(output,{recursive:true});
 const root=realpathSync(fileURLToPath(new URL('..',import.meta.url)));
@@ -41,6 +42,7 @@ const heel=[0,735,size,size],oblique=[770,660,size,size];
 for(const spec of models){
   const {id,sku}=spec,entries=wholeViews(spec);
   const model=await loadModel(spec,file);
+  let quarter;
   const views=[],sourceFiles=new Set([...entries.map(t=>t.crop.source),spec.rear,spec.front,spec.grain]);
   const sourceHashes=[...sourceFiles].map(url=>hash(file(url)));
   const prior=previous?.models.find(m=>m.id===id);
@@ -52,6 +54,23 @@ for(const spec of models){
     const result=compare(photo,render,size,policy);
     const view={key,origin,yaw,pitch,...result};
     if(key==='back-quarter')view.seams=seamChecks(sku,photo,render,size,origin,policy);
+    if(id==='black'&&key==='back-quarter'){
+      const oldModel=await loadModel(spec,file,'-v23');
+      const priorFrame=draw(oldModel,yaw,pitch).render;
+      const {stations:oldStations,...before}=checkQuarter(photo,priorFrame,size,origin);
+      const {stations:now,...current}=checkQuarter(photo,render,size,origin);
+      const {stations:drag,...motion}=checkQuarter(photo,draw(model,yaw,pitch,'motion').render,size,origin);
+      const locations=stitchPositions(model);
+      const turns=[[-.91,.11],[-.72,pitch],[-.34,pitch],[-.15,-.04],[yaw,.2],[yaw,-.13]].map(([a,b])=>{
+        const shot=draw(model,a,b,'motion');
+        return checkTurn(shot.render,size,locations,a,b,shot.frame);
+      });
+      const tracked=turns.reduce((sum,t)=>sum+t.tracked,0);
+      view.quarter={oldStations,now,drag,turns};
+      quarter={before,current,motion,angles:turns.length,tracked,failedTurn:turns.some(t=>t.flagged)};
+      console.log('3345 rear-quarter dashes within tolerance',before.aligned,'→',current.aligned,
+        'of',current.total,'bright bands',before.flares,'→',current.flares,'in motion',motion.aligned,'tracked in nearby views',tracked,'/',turns.length*current.total);
+    }
     if(key==='sole'){
       view.photoMatte=matte(photo,size,heel,policy);
       view.renderMatte=matte(render,size,heel,policy);
@@ -87,6 +106,7 @@ for(const spec of models){
   const summary={id,sku,views:views.length,patches:patches.length,flagged,counts,matteAreas,coverage,
     seams:seams.map(({key,visible,weak,longest,flagged})=>({key,visible,weak,longest,flagged})),
     matteAlert:Object.values(matteAreas).some(n=>n>=policy.neutralArea)};
+  if(quarter)summary.quarter=quarter;
   if(prior)summary.before={matteAreas:prior.summary.matteAreas,seams:prior.summary.seams,flagged:prior.summary.flagged};
   console.log(id,summary.patches,'patches,',flagged,'for review. Heel matte',matteAreas,'Longest weak runs',seams.map(s=>s.key+' '+s.longest).join(', '));
   results.push({id,sku,sourceHashes,views,probes,summary});
@@ -95,4 +115,9 @@ const metrics={version:1,size,policy,models:results};
 write('metrics',metrics);
 write('summary',{version:1,size,policy,models:results.map(m=>m.summary)});
 writeFileSync(join(output,'index.html'),report(metrics));
+if(values.check||values['check-quarter']){
+  const target=results.find(m=>m.id==='black');
+  const q=target?.summary.quarter;
+  if((target||values['check-quarter'])&&(!q||q.current.flagged||q.motion.flagged||q.failedTurn))process.exitCode=2;
+}
 if(values.check&&results.some(({summary:s})=>!s.coverage||s.matteAlert||s.flagged||s.seams.some(t=>t.flagged)))process.exitCode=2;

@@ -8,10 +8,13 @@ export function compact(report){
   if(size!==1024||policy.tile!==64)throw Error('Check grid size before publishing.');
   const boots=models.map(({id,sku,views,summary})=>{
     if(!summary.before||!summary.coverage||views.length!==4)throw Error('Incomplete paired audit for '+id);
-    const compactViews=views.map(({key,overlap,patches,seams})=>({
+    const compactViews=views.map(({key,overlap,patches,seams,quarter})=>({
       key,overlap,
       tiles:patches.map(p=>[p.x,p.y,p.priority,p.flags,p.shape,p.deltaE,p.missing,p.added,p.was]),
-      ...(seams?{seams:seams.map(s=>[s.key,s.stations.map(p=>[p.x,p.y,p.observed?+p.gap:-1])])}:{})
+      ...(seams?{seams:[
+        ...seams.map(s=>[s.key,s.stations.map(p=>[p.x,p.y,p.observed?+p.gap:-1])]),
+        ...(quarter?[['panel',quarter.now.map(p=>[p.x,p.y,p.observed?+(!p.aligned||p.flare):-1])]]:[])
+      ]}:{})
     }));
     return {id,sku,summary,views:compactViews};
   });

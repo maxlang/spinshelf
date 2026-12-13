@@ -113,8 +113,11 @@ void main(){
         *smoothstep(-18.,-6.,dy)*(1.-smoothstep(14.,29.,dy));
       leatherWeight=max(leatherWeight,.96*band);
     }
+    float panelWeight=backUV.z>640.?backUV.x:0.;
+    float panel=textureSize(back,0).y>640?panelWeight:0.;
+    leatherWeight*=1.-(panelWeight-panel);
     rgb=paint(base,vec4(c.rgb*255.,c.a),leatherWeight);
-    vec4 heel=texture(back,(backUV.yz+.5)/vec2(320.,640.));
+    vec4 heel=texture(back,(backUV.yz+.5)/vec2(textureSize(back,0)));
     vec4 tongue=texture(front,(frontUV.yz+.5)/vec2(368.,556.));
     rgb=paint(rgb,vec4(heel.rgb*255.,heel.a),backUV.x);
     rgb=paint(rgb,vec4(tongue.rgb*255.,tongue.a),frontUV.x);
@@ -133,6 +136,8 @@ void main(){
       spec*=1.-.52*weight;
     }
     g*=smoothstep(-.56,-.51,xyz.y)*(1.-smoothstep(.30,.35,xyz.y));
+    g*=1.-.53*panel;
+    spec*=1.-.75*panel;
     vec3 smoothHide=rgb*diffuse+spec+g*(plain?.39:.54);
     vec2 napUV=vec2(lateral*2.12+pos.x*.41,pos.y*2.46)/256.;
     vec2 nx=dFdx(napUV),ny=dFdy(napUV);
@@ -143,7 +148,7 @@ void main(){
         +vec3(1.,.76,.49)*(glancing*8.+tuft*.15)+spec*.13;
       smoothHide=mix(smoothHide,soft,sat(aux.z));
     }
-    rgb=smoothHide*dark*(1.-.81*cavity);
+    rgb=smoothHide*mix(dark,1.,.8*panel)*(1.-.81*cavity*(1.-.68*panel));
     vec3 sewn=stitches(rgb,aux.z,aux.w);
     if(cap)rgb=sewn;
   }else{
@@ -176,7 +181,8 @@ void main(){
       float bend=plain?836.+.001*sq(642.-550.*xyz.x-735.):775.+.0024*sq(642.-550.*xyz.x-685.);
       alpha=1.-max(smoothstep(.82,.952,v),smoothstep(bend-7.,bend+2.,703.+550.*xyz.y));
       if(seamY>0.){
-        float lineY=quarterThread(642.-550.*xyz.x);
+        float sx=642.-550.*xyz.x;
+        float lineY=textureSize(back,0).y>640&&xyz.z>0.?789.+.0017*sq(sx-694.):quarterThread(sx);
         alpha=1.-max(smoothstep(.70,.932,v),smoothstep(lineY-12.,lineY,703.+550.*xyz.y));
       }
       if(alpha<=0.)discard;
@@ -281,7 +287,7 @@ export function turntable(canvas,model,onLost){
       if(source!==model.mesh)mesh();
       const f=model.finish||{},t=model.textures,m=t[1],w=canvas.width,h=canvas.height;
       map(0,t[0],912,608);map(1,m?.data,m?.width,m?.height);
-      map(2,t[2],320,640);map(3,t[3],368,556);map(4,f.seams,1104,620);
+      map(2,t[2],320,t[2]?.length/1280||640);map(3,t[3],368,556);map(4,f.seams,1104,620);
       map(5,f.occlusion,320,544,1);map(6,f.grain,256,256,1,true);
       map(7,f.thread,128,128,2,true);map(8,f.braid,128,128,4,true);
       map(9,f.nickel,256,256,3);map(10,studioLight(),256,256,3);map(11,f.quarter,416,512,2);

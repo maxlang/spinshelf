@@ -1,5 +1,6 @@
+import {onPanel,panelTag} from './black-quarter.js';
 import {LINING,liningSample,liningColors} from './iron-lining.js';
-import {fitUpper,fitCut} from './upper-fit.js';
+import {fitUpper,fitCut} from './upper-fit.js?v=24';
 import {fold} from './quarter.js?v=17';
 // Shared loft for a round-toe service boot. The original 8111 frame is
 // in side-photo units. Later profiles register to the same length. x runs from heel to toe, y down.
@@ -369,7 +370,8 @@ export function buildIron({plan,instep,colors,shape}){
     const weight=.98*mix(side,1,front)*hem*rim*taper(20,47,d);
     const shadow=(1-taper(.55,1.07,theta))*taper(.14,.32,theta)*(1-taper(8.12,9.24,v*end));
     const shade=1.15-.25*clamp((v-.77)/.24);
-    return color(tongue?dark:leather,shade*contour*(1-.44*shadow),weight*(1-shadow),lining||rear);
+    const panel=shape?.sku==='3345'&&onPanel(x,y,z);
+    return color(tongue?dark:leather,shade*contour*(1-.44*shadow),weight*(1-shadow),panel?panelTag/255:lining||rear);
   },true);
   // One continuous rolled edge. The opening, outer leather and lining
   // used to be sampled at different intervals (64 and 140). A shallow

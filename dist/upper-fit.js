@@ -22,6 +22,14 @@ export function fitCut(shape,p,f,a,sign,fold){
   p[2]+=sign*rise*(black?(sign>0?4:1):(sign>0?8:5));
   p[1]-=rise*(black?1:3);
   if(black&&sign>0)p[2]-=2.8*taper(.68,.93,f)*taper(.52,.73,a)*(1-taper(.82,.98,a));
+  // On 3345 the far cut ends higher and farther toward the heel.
+  // Ease the corner back to the first stitch without moving the tongue.
+  if(black&&sign>0){
+    const corner=f*taper(.36,.75,a);
+    p[0]-=17*corner;
+    p[1]-=8*corner;
+    p[2]-=3*corner;
+  }
   // Tuck the flesh side inside the shell before the pale seam.
   const tuck=fold*taper(.60,.85,a);
   p[2]-=sign*tuck*1.28;

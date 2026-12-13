@@ -1,10 +1,10 @@
-import {keepUpper,selectUpper,showUpper} from './upper-compare.js?v=23';
-import {audit} from './patch-data.js?v=23';
-import {fits} from './boot-fits.js?v=22';
+import {keepUpper,selectUpper,showUpper} from './upper-compare.js?v=24';
+import {audit} from './patch-data.js?v=24';
+import {fits} from './boot-fits.js?v=24';
 import {photoTour,targetAtAngle} from './photo-tour.js?v=22';
 import {cropPhoto} from './iron-snap.js?v=22';
 import {projectedBounds,frameBounds} from './inspection.js?v=10';
-import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=23';
+import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=24';
 import {lookup} from './carry-model.js?v=22';
 
 const $=id=>document.getElementById(id),{size:n,boots,policy}=audit,step=policy.tile;
@@ -53,7 +53,7 @@ async function proof(){
   if(!ready||proofRun===request)return;
   const task=proofRun=request;
   try{
-    const {compare}=await import('./patch-compare.js?v=23');
+    const {compare}=await import('./patch-compare.js?v=24');
     if(task.signal.aborted)return;
     const rows=await compare(live,model,task.signal);
     if(task.signal.aborted)return;
@@ -69,6 +69,12 @@ function overview(m){
   $('model').textContent=m.sku+' · '+finish(m.id);
   $('result').textContent=s.flagged+' of '+s.patches+' patches need review across four angles. The previous fit flagged '+old.flagged+'.';
   $('checks').replaceChildren();
+  if(s.quarter){
+    const {before,current}=s.quarter;
+    const count=b=>b.aligned+' / '+b.total;
+    row('checks','Under laces · within '+current.tolerance+' px',[count(before),count(current)],()=>jump('back-quarter','panel'),current.flagged);
+    row('checks','Bright bands beside stitches',[before.flares,current.flares],()=>jump('back-quarter','panel'),current.flares>0);
+  }
   for(const a of s.seams)row('checks',seamNames[a.key],[old.seams.find(b=>b.key===a.key).longest,a.longest],
     ()=>jump('back-quarter',a.key),a.flagged);
   for(const [key,label] of Object.entries({sole:'Heel · sole',arch:'Heel · arch',bottom:'Heel · straight below'}))
@@ -87,6 +93,10 @@ function focusRun(key){
   for(const station of trace.find(([id])=>id===key)?.[1]||[]){
     if(station[2]===1){run.push(station);if(run.length>longest.length)longest=run;}
     else run=[];
+  }
+  if(!longest.length&&key==='panel'){
+    const first=trace.find(([id])=>id===key)?.[1][0];
+    if(first)return closest(first[0],first[1]);
   }
   if(longest.length){
     const [x,y]=longest[Math.floor(longest.length/2)];return closest(x,y);
@@ -126,7 +136,7 @@ function update(){
   const i=filtered.indexOf(chosen),len=filtered.length,kind=$('filter').value;
   $('position').textContent=i<0?'Selected patch':(i+1)+' / '+len+' patches';
   $('prev').disabled=$('next').disabled=len<1;
-  const legend=kind==='seams'?'Orange dots mark weak contrast. Teal dots mark retained lines.':'Orange marks a flag. Red marks twice the limit. '+(len?'':'No matches in this view.');
+  const legend=kind==='seams'?'Orange dots need review. Teal dots passed the stitch check.':'Orange marks a flag. Red marks twice the limit. '+(len?'':'No matches in this view.');
   $('legend').textContent=$('grid').checked?legend+' Select a patch on either image.':'Map hidden · Select either image to change the close-up.';
   $('values').replaceChildren();
   for(const [k,label] of Object.entries(labels)){
@@ -167,7 +177,7 @@ async function show(part,at){
   tiles=view.tiles.map(([x,y,priority,flags,shape,color,lost,added,was])=>({x,y,priority,flags,shape,color,lost,added,was})).sort((a,b)=>b.priority-a.priority);
   trace=view.seams||[];
   if(!trace.length&&$('filter').value==='seams')$('filter').value='flags';
-  if(live!==m.id)selectUpper(m.id);
+  if(live!==m.id)selectUpper(m.id,m.summary.quarter,()=>jump('back-quarter','panel'));
   overview(m);refilter(part);
   const selected=tiles.find(t=>t.x+'-'+t.y===at);
   if(selected){chosen=selected;update();}
@@ -209,9 +219,10 @@ async function show(part,at){
     if(signal.aborted)return;
     draw();
     $('renderStatus').textContent=mesh.textures.slice(0,4).filter(Boolean).length===4?'':'Partial textures · See offline measurements';
-    ready=true;showUpper(mesh);proof();await src;
+    ready=true;proof();await src;
+    if(!signal.aborted)showUpper(mesh,view.key==='back-quarter'&&!$('photoStatus').textContent?frame:null);
   }catch{
     if(!signal.aborted){$('renderStatus').textContent='Model unavailable';$('photoStatus').textContent='Open source below';live=null;$('upperStatus').textContent='Comparison unavailable';$('proofStatus').textContent='Comparison unavailable';}
   }
 }
-show($('view').value==='sole'?'heel':null,params.get('at'));
+show($('view').value==='sole'?'heel':params.get('upper')==='back'?'panel':null,params.get('at'));

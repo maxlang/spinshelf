@@ -1,5 +1,23 @@
 # Spinshelf handoff · December 13, 2026
 
+## v24 · Black Prairie stitching below the laces
+
+[Compare v23, v24 and the photo](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=back-quarter&upper=back) · [Open the close-up in 3D](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&view=back-seam-detail#boots)
+
+The 3345 back-quarter view was borrowing the profile from the opposite side. The highlights beside its white thread looked like ribs. The lower corner of the leather now meets the first stitch on this side. A fixed crop of the existing rear exposure wraps onto that panel only. Both rendering paths reduce the extra shine over that crop. The active camera requests it first. During loading the panel can appear plain. The viewer makes no additional gallery request.
+
+| 1024 px review | v23 | v24 |
+| --- | ---: | ---: |
+| Dashes within 3 px of the reference row | 0 / 19 | 19 / 19 |
+| Largest measured offset across the row | 19.43 px | 0.68 px |
+| Excess brightness alongside the thread | 7 / 19 | 0 / 19 |
+| Rear-quarter patches flagged | 25 | 18 |
+| All 3345 patches flagged | 101 | 94 |
+
+The rear photograph is both the material source and alignment reference. Six nearby views tracked all 114 projected positions to within 1.77 px of the mesh. Neither result verifies the physical depth of the leather. Check motion and texture detail on a physical phone. Other differences remain near the eyelets and welt.
+
+The new [stitch check](PATCH-AUDIT.md#check-the-black-prairie-rear-quarter) passes. The complete review still flags 456 of 1,619 patches across four boots, with 31 at twice threshold. The other three boots have unchanged patch counts. All 87 gallery stops, structural checks and 171 automated tests passed. The shader was also rendered offscreen in OpenGL ES 3.2. The v23 mesh and light map only load for the rear-quarter comparison. Other upper close-ups retain v22 as their baseline.
+
 ## v23 · Blacksmith leather and laces
 
 [Black Prairie grain](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=side&upper=inside) · [Briar side seam](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=briar&view=quarter&upper=seam) · [Copper from below](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&view=quarter&upper=low) · [Lowest lace](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=quarter&upper=lace)

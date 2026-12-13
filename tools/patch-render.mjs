@@ -1,3 +1,4 @@
+import {inset} from '../dist/black-quarter.js';
 // Local, deterministic audit. Reuse the production projection and software
 // renderer. Merchant photographs are inputs, never distributed with the site.
 import {readFileSync} from 'node:fs';
@@ -27,10 +28,10 @@ export function sourcesIn(dir){
   };
 }
 // Mirror the 1200 px material path in iron.js, including the fitted lining.
-export async function loadModel(spec,file){
+export async function loadModel(spec,file,suffix=''){
   const area=async(url,left,top,width,height,w=width,h=height)=>sharp(file(url))
     .extract({left,top,width,height}).resize(w,h,{fit:'fill'}).ensureAlpha().raw().toBuffer();
-  const bin=name=>readFileSync(new URL('../dist/assets/'+spec.id+name+'.bin',import.meta.url));
+  const bin=name=>readFileSync(new URL('../dist/assets/'+spec.id+suffix+name+'.bin',import.meta.url));
   const model=decodeIron(Uint8Array.from(bin('')).buffer,false,spec.id);
   model.light=bin('-light');
   const front=await area(spec.front,...(model.plain?[483,410]:[304,340]),368,556);
@@ -38,8 +39,9 @@ export async function loadModel(spec,file){
     const {x,y,w,h,u,v}=liningPatch,patch=await area(spec.front,x,y,w,h);
     for(let j=0;j<h;j++)front.set(patch.subarray(4*j*w,4*(j+1)*w),4*(368*(j+v)+u));
   }
-  const rear=model.plain?await area(spec.rear,550,360,330,660,320,640):
+  let rear=model.plain?await area(spec.rear,550,360,330,660,320,640):
     await area(spec.rear,480,106,417,834,320,640);
+  if(model.hasQuarter)rear=Buffer.concat([rear,await area(spec.rear,inset.x,inset.y,inset.w,inset.h)]);
   model.textures=[removeMatte(await area(spec.gallery[0],168,392,912,608),912),
     outsoleMap(await area(spec.gallery[4],0,0,1200,1200),1200),removeMatte(rear,320),removeMatte(front,368)];
   model.finish.grain=grainFromPhoto(await area(spec.grain,...(model.plain?[876,211]:[818,886]),256,256));

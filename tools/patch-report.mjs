@@ -44,13 +44,14 @@ export function report({size:n,models,policy:p}){
     x=Math.max(0,Math.min(n-w,x));y=Math.max(0,Math.min(n-h,y));
     return '<div class="crops">'+['photo','render'].map(name=>`<span role="img" aria-label="${name}" style="background-image:url('${base}-${name}.png');background-size:${n/w*100}% ${n/h*100}%;background-position:${100*x/(n-w)}% ${100*y/(n-h)}%"></span>`).join('')+'</div>';
   }
-  function camera({id},v){
+  function camera({id,summary},v){
     const base=id+'-'+v.key,order=[...v.patches].sort((a,b)=>b.priority-a.priority);
     const flags=order.filter(t=>t.flags.length);
     const anchor=t=>base+'-'+t.x+'-'+t.y;
     const marks=flags.map(t=>`<a href="#${anchor(t)}" aria-label="Review ${t.x}, ${t.y}" title="${t.flags.map(k=>words[k]).join(', ')}" style="${mark([t.x,t.y,p.tile,p.tile])}"></a>`).join('');
     return `<section id="${base}"><header><h3>${words[v.key]}</h3><a href="#${id}">Summary</a></header>
       <p>${flags.length} of ${order.length} patches to inspect · ${val(v.overlap,true)} whole outline overlap</p>
+      ${v.quarter?`<p>Lower quarter · ${summary.quarter.current.aligned} / ${summary.quarter.current.total} stitches aligned within ${summary.quarter.current.tolerance} px · ${summary.quarter.current.flares} bright bands · ${summary.quarter.tracked} / ${summary.quarter.angles*summary.quarter.current.total} projections tracked in nearby views.</p>`:''}
       <input type="checkbox" checked id="${base}-boxes"> <label for="${base}-boxes">Show review boxes</label>
       <div class="pairs">${['photo','render'].map((name,i)=>`<figure><figcaption>${i?'Rendered boot':'Source photograph'}</figcaption><div class="map"><img loading="lazy" alt="${words[v.key]} ${name}" src="${base}-${name}.png">${marks}</div></figure>`).join('')}</div>
       <div class="patches">${flags.map(t=>`<article class="patch" id="${anchor(t)}">

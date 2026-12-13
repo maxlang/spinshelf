@@ -1,6 +1,6 @@
 // Load just the requested original. The photo layer is independent of
 // model/camera state and owns at most one in-memory blob URL.
-import {fits} from './boot-fits.js?v=22';
+import {fits} from './boot-fits.js?v=24';
 export function openPhotos(sym,link,focus=null,id='iron'){
   const {gallery,photos:originals,references=[],name:boot,sku}=fits[id];
   const photos=[...originals,...references.map(r=>[r.focus[0],r.title,r])];

@@ -17,6 +17,22 @@ The checker decodes the released mesh. All three Blacksmiths share the same cons
 
 These thresholds are review settings calibrated against known defects. A short crease can fall below a percentile. Look at the same camera in both columns, inspect the original photo, then drag through nearby angles. Compare on a phone as well. The archived v22 meshes, visibility maps and prior grain calculation stay in the diagnostic path. The current side comparison reuses the same source images. The rear and sole panel separately replays the v21 mapping on today's mesh.
 
+## Check the Black Prairie rear quarter
+
+Use the source folder described below. The targeted check is also included in the complete review.
+
+```sh
+node tools/patch-audit.mjs /tmp/boot-sources /tmp/quarter --id black --check-quarter
+node --test quarter.test.js
+```
+
+The 3345 rear photo has 19 identified cream dashes below the bottom eyelet. The original 1200 px image supplies the centers in `tools/quarter-check.mjs`. Re-measure them if the camera or source changes. For each one, follow the local direction of the seam. Sample an 11 px strip across its normal in the 1024 px registered image. The center of the light thread is the brightness-weighted position around the strongest peak above 110 on a 0–255 scale. Search up to 4 px from the reference landmarks and 22 px in the render. The wider search allows a displaced row to be measured without extending into the welt.
+
+- Require an observable reference at every station. Flag a missing thread, displacement above 3 px, or light energy below 32% of the reference. Check both the still and motion rendering paths.
+- Measure the 95th percentile of luminance 5–11 px on either side of each detected center. Flag the station if this exceeds the matching photo by more than 30 levels. Centering the bands separately keeps a shifted white stitch from being counted as excess shine.
+- Find each reference dash on one upper triangle in the new texture coordinates. Require at least 85% weight from the rear photo. Project those surface positions through six nearby cameras and trace the rendered thread again. Missing or displaced stations fail. These are motion checks against the model's prediction. They add no independent photographs.
+- The saved v23 mesh supplies the old reading for this targeted comparison. The ordinary patch counts still compare with the chosen baseline. `--check-quarter` exits with code 2 for failed stitch checks independently of unrelated patch flags. A missing or ambiguous mapping stops the audit. The 3D test also checks for a jump in spacing. Synthetic regressions cover an isolated bend, a missing dash, a bright band and an absent reference.
+
 ## Run a review
 
 Use Node 24 and `sharp` as in [the photo review setup](README.md#review-photo-alignment). Choose private working folders **outside** the checkout. The first command below creates a manifest and stops until the original files are in place. Populate `required.json`'s listed relative filenames with the unmodified originals, then repeat that command.

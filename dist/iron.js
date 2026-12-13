@@ -1,3 +1,4 @@
+import {inset,fitQuarter,onPanel,panelTag} from './black-quarter.js';
 import {grainAt,seamLevel,quarterThread} from './upper-grain.js';
 import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
@@ -7,7 +8,7 @@ import {loadOutsole,soleLevel} from './outsole.js?v=22';
 import {studioLight,removeMatte} from './studio-light.js';
 import {FACING,NAP} from './iron-trim.js?v=17';
 import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=17';
-import {fits,hasFit} from './boot-fits.js?v=22';
+import {fits,hasFit} from './boot-fits.js?v=24';
 import {projectRound} from './round-charts.js?v=22';
 import {heelAt,taper,registerCounter} from './iron-heel.js?v=17';
 const W=640,HEELS=W/2;
@@ -21,7 +22,7 @@ export function decodeIron(buffer,baseline=false,id='iron',roundChart=projectRou
   const spec=fits[id],plain=!!spec.frame;
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
   if(8+14*n+2*len!==buffer.byteLength||n>65535)throw Error('Unexpected fit data');
-  let trimmed=false;
+  let trimmed=false,hasQuarter=false;
   let nap=null;
   const v=new Float32Array(n*12),rear=new Float32Array(n*3),frontUV=new Float32Array(n*3);
   for(let j=0;j<n;j++){
@@ -61,7 +62,10 @@ export function decodeIron(buffer,baseline=false,id='iron',roundChart=projectRou
     }
     const t=v[a+9]=d.getInt8(b+12)/127;
     if(plain){
-      roundChart(spec.frame,v,a,x,y,z,d.getUint8(b+13)/255,rear,frontUV);
+      const aux=d.getUint8(b+13);
+      const panel=id==='black'&&aux===panelTag&&onPanel(x,y,z);
+      roundChart(spec.frame,v,a,x,y,z,panel?0:aux/255,rear,frontUV);
+      if(panel&&roundChart===projectRound){fitQuarter(rear,3*j,x,y,z);hasQuarter=true;}
       continue;
     }
     if(t<0){
@@ -123,9 +127,9 @@ export function decodeIron(buffer,baseline=false,id='iron',roundChart=projectRou
   }
   const finish=trimmed?makeFinish(v,plain,nap):null;
   if(finish)finish.tint=spec.frame?.tint;
-  return {kind:'boot',fitted:true,spec,plain,finish,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
+  return {kind:'boot',fitted:true,spec,plain,hasQuarter,finish,mesh:{rx:872/550,v,i:new Uint16Array(buffer,8+14*n,len)},rear,frontUV,textures:[null,null,null,null]};
 }
-async function material(urlIn,slot,signal,plain=false){
+async function material(urlIn,slot,signal,plain=false,quarter=false){
   if(slot===1)return loadOutsole(urlIn,signal);
   const res=await fetch(urlIn,{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal});
   if(!res.ok)throw Error('Material unavailable');
@@ -135,6 +139,7 @@ async function material(urlIn,slot,signal,plain=false){
     img.src=url;await img.decode();
     if(signal.aborted||img.naturalWidth!==img.naturalHeight)return null;
     c.width=[side.w,W,HEELS,frontCrop.w,256,seam.w*2][slot];c.height=[side.h,W,W,frontCrop.h,256,seam.h*2][slot];
+    if(quarter&&slot===2)c.height+=inset.h;
     const ctx=c.getContext('2d',{willReadFrequently:true});
     if(slot===0||slot===3){
       const area=slot===0?side:plain?{x:483,y:410,w:368,h:556}:frontCrop;
@@ -155,6 +160,7 @@ async function material(urlIn,slot,signal,plain=false){
       const a=img.naturalWidth/(plain?1200:760);
       const area=plain?{x:550,y:360,w:330,h:660}:crop;
       ctx.drawImage(img,area.x*a,area.y*a,area.w*a,area.h*a,0,0,HEELS,W);
+      if(quarter)ctx.drawImage(img,inset.x*a,inset.y*a,inset.w*a,inset.h*a,0,W,inset.w,inset.h);
     }else ctx.drawImage(img,0,0,W,W);
     const data=ctx.getImageData(0,0,c.width,c.height).data;
     return slot===4?data:removeMatte(data,c.width);
@@ -165,12 +171,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=23',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=24',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=23',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=24',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.
@@ -181,8 +187,10 @@ export async function finishIron(model,update,signal,heelFirst=false,slots=null,
   const {gallery,front,rear,grain}=model.spec??fits.iron;
   const views=[[0,gallery[0]],[3,front],[2,rear],[1,gallery[4]]];
   if(model.finish)views.push([4,grain]);
-  if(soleFirst)views.unshift(...views.splice(3,1));
+  // The active rear seam needs the heel exposure before the profile.
   if(heelFirst)views.unshift(...views.splice(2,1));
+  else if(model.hasQuarter)[views[1],views[2]]=[views[2],views[1]];
+  if(soleFirst)views.unshift(...views.splice(3,1));
   for(const [slot,urlIn] of views){
     if(signal.aborted)return;
     if(slot===4&&(!model.textures[0]||model.finish.photoGrain))continue;
@@ -190,7 +198,7 @@ export async function finishIron(model,update,signal,heelFirst=false,slots=null,
     try{
       if(slot===1&&soleFirst&&await soleDetail(model,signal)){update();continue;}
       if(signal.aborted)return;
-      const rgba=await material(urlIn,slot,signal,model.plain);
+      const rgba=await material(urlIn,slot,signal,model.plain,model.hasQuarter);
       if(signal.aborted)return;
       if(slot===4){
         if(rgba){model.finish.grain=grainFromPhoto(rgba);model.finish.photoGrain=true;}
@@ -382,6 +390,7 @@ function groupFaces(model,w,h,rows){
 }
 function shade(model,w,start,end,out,fine,groups,strip){
   const {mesh:{v,i},textures,rear,screen:a,depth,finish}=model;
+  const withPanel=model.hasQuarter&&textures[2]?.length>4*HEELS*W;
   const seamY=model.legacyUpper?0:seamLevel[model.spec?.id]||0;
   const surface=finish&&!fine?movingFinish(finish):finish;
   depth.fill(-99,0,w*(end-start));out.fill(0,0,4*w*(end-start));
@@ -416,7 +425,8 @@ function shade(model,w,start,end,out,fine,groups,strip){
     }
     const hi=fine&&!sole&&tex&&finish?.seams;
     const rp=p/4,rb=b/4,rc=c/4;
-    const front=v[p]<.36||model.frontUV[rp]||model.frontUV[rb]||model.frontUV[rc];
+    const quarter=model.hasQuarter&&rear[rp+2]>W&&(rear[rp]||rear[rb]||rear[rc]);
+    const front=!quarter&&(v[p]<.36||model.frontUV[rp]||model.frontUV[rb]||model.frontUV[rc]);
     const auxWidth=front?frontCrop.w:HEELS,uv=front?model.frontUV:rear;
     const detail=(uv[rp]||uv[rb]||uv[rc])?(front?textures[3]:textures[2]):null;
     for(let y=top;y<=bottom;y++){
@@ -432,7 +442,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
           if(model.plain)ao=1-(1-ao)*(q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);
         }
         const visibility=q*a[p+8]+s*a[b+8]+t*a[c+8];
-        const ambient=1-(1-visibility)*(sole?.27:trim?.68:.81);
+        let ambient=1-(1-visibility)*(sole?.27:trim?.68:.81);
         if(trim){
           const nx=q*a[p+5]+s*a[b+5]+t*a[c+5],ny=q*a[p+6]+s*a[b+6]+t*a[c+6],nz=q*a[p+7]+s*a[b+7]+t*a[c+7];
           const u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
@@ -444,7 +454,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
           if(blend){
             const sx=642-550*(q*v[p]+s*v[b]+t*v[c]),sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
             const bend=model.plain?836+.001*(sx-735)**2:775+.0024*(sx-685)**2;
-            const lineY=quarterThread(seamY,sx);
+            const lineY=withPanel&&v[p+2]>0?789+.0017*(sx-694)**2:quarterThread(seamY,sx);
             const edge=seamY?Math.max(taper(.70,.932,f),taper(lineY-12,lineY,sy)):
               Math.max(taper(.82,.952,f),taper(bend-7,bend+2,sy));
             out[4*pix]+=edge*(red-out[4*pix]);
@@ -468,6 +478,8 @@ function shade(model,w,start,end,out,fine,groups,strip){
             mix=Math.max(mix,.96*band);
           }
         }
+        // Do not flash the opposite seam before the matching photo arrives.
+        if(quarter&&!withPanel)mix*=1-(q*rear[rp]+s*rear[rb]+t*rear[rc]);
         let u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
         if(cap){
           // Replace the side-on seam underneath the wrap with adjacent
@@ -520,6 +532,12 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const yh=q*uv[rp+2]+s*uv[rb+2]+t*uv[rc+2];
           hj=4*((yh|0)*auxWidth+(xh|0));hu=xh-(xh|0);hv=yh-(yh|0);
           if(hj<0||hj+4*auxWidth+7>=detail.length)hm=0;
+          if(quarter){
+            ao+=.8*hm*(1-ao);
+            ambient+=.68*hm*(1-ambient);
+            texture*=1-.53*hm;
+            reflection*=1-.75*hm;
+          }
         }
         for(let ch=0;ch<3;ch++){
           const o=6+ch,base=q*v[p+o]+s*v[b+o]+t*v[c+o],k=j+ch;

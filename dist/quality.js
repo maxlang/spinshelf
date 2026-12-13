@@ -1,9 +1,9 @@
-import {fits} from './boot-fits.js?v=22';
+import {fits} from './boot-fits.js?v=24';
 import {photoTour,targetAtAngle,detailProjection,referenceProjection} from './photo-tour.js?v=22';
 import {photoLayer} from './iron-snap.js?v=22';
 import {projectedBounds,frameBounds} from './inspection.js?v=10';
-import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=23';
-import {overlap} from './quality-data.js?v=23';
+import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=24';
+import {overlap} from './quality-data.js?v=24';
 import {lookup} from './carry-model.js?v=22';
 
 const $=id=>document.getElementById(id),n=420;
