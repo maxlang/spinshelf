@@ -110,13 +110,28 @@ export async function cropPhoto(crop,signal,preview=false,downloads){
   }finally{URL.revokeObjectURL(url);img.removeAttribute('src');}
 }
 
+// The reference card leaves room for the return control. Rendering,
+// anchored zoom and resize all use this same photo coordinate system.
+export function photoViewport(target,w,h){
+  const reference=target?.presentation==='reference';
+  return {width:reference?Math.max(48,w-28):w,height:reference?Math.max(48,h-76):h,
+    x:w/2,y:h/2-(reference?18:0)};
+}
+
 // Use one pan/zoom window for the photograph and its 3D comparison.
 export function detailWindow(start,view,w,h,aspect=1){
   const ratio=Math.max(1,view.zoom/start.zoom);
   const size=.974*Math.min(w/aspect,h);
-  const edge=(ratio-1)*size/2;
-  const clamp=t=>Math.max(-edge,Math.min(edge,t));
-  return {x:clamp(view.x-start.x*ratio),y:clamp(view.y-start.y*ratio),size:size*ratio};
+  const edgeY=(ratio-1)*size/2,edgeX=edgeY*aspect;
+  const clamp=(t,edge)=>Math.max(-edge,Math.min(edge,t));
+  return {x:clamp(view.x-start.x*ratio,edgeX),y:clamp(view.y-start.y*ratio,edgeY),size:size*ratio};
+}
+
+// Store the visible pan, not an invisible overshoot beyond the image.
+// Keeping the start offset preserves a registered macro's camera.
+export function clampPhotoView(start,view,w,h,aspect=1){
+  const ratio=Math.max(1,view.zoom/start.zoom),win=detailWindow(start,view,w,h,aspect);
+  return {...view,x:start.x*ratio+win.x,y:start.y*ratio+win.y};
 }
 
 // A pending image must never replace a newer pose. A short return drag
@@ -128,6 +143,8 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     badge.textContent='3D';
     port.classList.remove('photographic');
     port.classList.remove('macroPhoto');
+    port.classList.remove('referencePhoto');
+    port.style?.setProperty('--detail-window','none');
   }
   function dispose(){
     hide();
@@ -149,6 +166,19 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
   function show(x,y,w,h,view){
     if(!ready)return;
     const {yaw,crop,mirror}=ready;
+    if(ready.presentation==='reference'){
+      const aspect=photo.width/photo.height;
+      const viewport=photoViewport(ready,port.clientWidth,port.clientHeight);
+      const win=detailWindow(ready.start??view,view,viewport.width,viewport.height,aspect);
+      photo.style.width=win.size*aspect+'px';photo.style.height=win.size+'px';
+      photo.style.transform='translate3d('+(viewport.x+win.x)+'px,'+
+        (viewport.y+win.y)+'px,0) translate(-50%,-50%)';
+      const text='Photo · '+ready.label+(mirror?' · Mirrored':ready.pair?' · '+ready.pair:'');
+      if(badge.textContent!==text)badge.textContent=text;
+      port.style?.setProperty('--detail-window','none');
+      port.classList.add('referencePhoto');port.classList.add('photographic');
+      return;
+    }
     if(crop.detail||crop.scene){
       const start=ready.start??view;
       const aspect=photo.width/photo.height;
@@ -157,7 +187,7 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
         const x=(port.clientWidth-win.size)/2,y=(port.clientHeight-win.size)/2;
         const inset=[y+win.y,x-win.x,y-win.y,x+win.x].map(a=>Math.max(0,a)+'px').join(' ');
         port.style?.setProperty('--detail-window','inset('+inset+' round 10px)');
-      }
+      }else port.style?.setProperty('--detail-window','none');
       photo.style.width=win.size*aspect+'px';photo.style.height=win.size+'px';
       photo.style.transform='translate3d('+(port.clientWidth/2+win.x)+'px,'+(port.clientHeight/2+win.y)+'px,0) translate(-50%,-50%)';
       const text='Photo · '+ready.label+(ready.pair?' · '+ready.pair:'');

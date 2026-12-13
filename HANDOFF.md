@@ -1,5 +1,15 @@
 # Spinshelf handoff · December 12, 2026
 
+## v20 · Drag back into 3D
+
+Start with the [Blacksmith viewer](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&snap=1#aisle) or [Iron Ranger viewer](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&expand=1&snap=1#aisle). Select a photo, then drag it to resume turning.
+
+- One finger rotates at every zoom level. Dragging a photo exits to 3D as soon as the gesture passes the movement threshold, including after a stationary comparison hold. Two fingers pan and pinch while keeping the photo open. Mouse drag rotates, Shift-drag pans, and the wheel zooms. The four-arrow control explicitly enables one-finger Pan mode; zooming never enables it automatically.
+- Calibrated photos and crops from the same camera retain their aligned presentation. Dragging resumes at the displayed camera. Independent close-ups, other shoots and pair scenes open in a framed photo card with their own zoom and pan. Dragging those references resumes the preserved 3D view. The reference card does not pretend an approximate camera is an exact match.
+- The audit classified 15 aligned / 7 reference stops for the Iron Ranger, 10 / 13 for Black Prairie, 11 / 11 for Copper, and 13 / 7 for Briar. The same detail name can represent a different shoot, tied state, pair or crop between finishes. Changing leather exits the photo and restores the explored 3D pose. The shopper can explicitly choose a photo for the new finish.
+- Photo pan limits use each image's width and height. Anchored zoom uses the actual photo center. Clamped movement is removed from the gesture state so dragging back from an edge responds immediately. Fit photo clears its pan; resizing preserves the view. Hold still for a temporary 3D peek, or use Back to 3D to restore the pose saved before the first photo.
+- All 123 automated tests passed. Browser checks at 390 × 844 and 320 × 640 verified photo zoom without automatic Pan mode, explicit photo panning, drag into 3D from aligned and reference photos, matched-camera zoom retention, all three Blacksmith finishes, keyboard photo pan, hold/release, resize/fit and Back to 3D. Touch classification and pinch geometry have automated coverage; physical iPhone multi-touch and frame rate remain unverified.
+
 ## v19 · Photo frames
 
 Start with the [Iron Ranger photo frames](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&expand=1&snap=1&view=laces#aisle) or [Blacksmith photo frames](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&snap=1&view=laces#aisle).

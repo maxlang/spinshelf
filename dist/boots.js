@@ -1,13 +1,13 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
 import {turntable} from './turntable.js?v=17';
-import {photoLayer} from './iron-snap.js?v=17';
-import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=19';
+import {photoLayer,photoViewport,clampPhotoView} from './iron-snap.js?v=20';
+import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=20';
 import {series} from './series.js';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
 import {createAisle,displaySequence} from './aisle.js?v=17';
 import {compactAisle} from './aisle-canvas.js?v=17';
-import {gesture,decide,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=17';
+import {gesture,decide,viewerGesture,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=20';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,shelfRows,manualLayout,arrange,swapSlots,moveTo,removeList,money,percent} from './collections.js?v=17';
 import {body,grabBody,stepBody,clamp} from './dynamics.js';
@@ -1179,10 +1179,10 @@ function startViewer(r,model){
       if(!hardware||turning)fitCanvas();
       if(full){
         frame=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
-        if(!inheritedFraming&&!locked?.crop.detail)limitPan(view,frame,W,H);
+        if(!inheritedFraming&&!(locked?.presentation==='aligned'&&locked.crop.detail))limitPan(view,frame,W,H);
         if(snapMode&&!locked&&!transition)showGuides();
         guides.hidden=!snapMode||!!locked||!!transition;
-        projection=locked?.crop.detail?detailProjection(locked,model.mesh.v,view,W,H):
+        projection=locked?.presentation==='aligned'&&locked.crop.detail?detailProjection(locked,model.mesh.v,view,W,H):
           {yaw:angle,pitch,size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
         if(transition)projection=glideCamera(transition.from,projection,transition.q);
         if(hardware){
@@ -1217,7 +1217,7 @@ function startViewer(r,model){
       shadow.style.width=Math.abs(tx-hx)+base*.64+'px';
       shadow.style.transform='translate(-50%,-50%) rotate('+Math.atan((hy-ty)*(hx-tx)/((hx-tx)**2+base*base*.044))+'rad)';
       if(!transition){
-        const ground=photo.show(W/2+view.x,floor+view.y,frame.w*view.zoom,frame.h*view.zoom,view);
+        const ground=photo.show(W/2+view.x,floor+view.y,frame.w*view.zoom,frame.h*view.zoom,activeView());
         if(hand?.intent.mode==='carry'&&port.classList.contains('photographic'))$('photoBadge').textContent='3D · Release for photo';
         if(ground){
           shadow.style.left=ground.x+'px';shadow.style.top=ground.y+'px';
@@ -1241,7 +1241,7 @@ function startViewer(r,model){
     if(full&&old){
       const next=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
       const ratio=next.scale/old.scale;
-      const start=locked?.start,z=start?view.zoom/start.zoom:1;
+      const start=locked?.presentation==='reference'?null:locked?.start,z=start?view.zoom/start.zoom:1;
       const pan=start?{x:view.x-start.x*z,y:view.y-start.y*z}:null;
       view.x*=ratio;view.y*=ratio;
       if(start){
@@ -1251,6 +1251,15 @@ function startViewer(r,model){
           const photoScale=Math.min(W/aspect,H)/Math.min(oldW/aspect,oldH);
           view.x=start.x*z+pan.x*photoScale;view.y=start.y*z+pan.y*photoScale;
         }
+      }
+      if(locked?.presentation==='reference'){
+        const aspect=locked.crop.box[2]/locked.crop.box[3];
+        const next=photoViewport(locked,W,H),before=photoViewport(locked,oldW,oldH);
+        const photoScale=Math.min(next.width/aspect,next.height)/Math.min(before.width/aspect,before.height);
+        locked.photoView.x*=photoScale;locked.photoView.y*=photoScale;
+        locked.photoView=constrainPhoto(locked.photoView);
+      }else if(locked&&(locked.crop.detail||locked.crop.scene)){
+        view=constrainPhoto(view);
       }
     }
     tick();
@@ -1264,12 +1273,18 @@ function startViewer(r,model){
   function continue3D(){
     // A registered close-up can use a different camera than its tour
     // direction. Start a new gesture from the image actually on screen.
-    if(full&&(locked||transition)&&projection){
+    if(full&&(locked&&locked.presentation!=='reference'||transition)&&projection){
       angle=projection.yaw;pitch=projection.pitch;
       const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
       view=projectionToView(projection,box);focus=null;inheritedFraming=true;
     }
     free();syncControls();
+  }
+  function activeView(){return locked?.presentation==='reference'?locked.photoView:view;}
+  function fitZoom(){return locked?.presentation==='aligned'&&locked.crop.detail?locked.start.zoom:1;}
+  function constrainPhoto(current){
+    const viewport=photoViewport(locked,W,H),aspect=locked.crop.box[2]/locked.crop.box[3];
+    return clampPhotoView(locked.start,current,viewport.width,viewport.height,aspect);
   }
   function rememberPose(){
     const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
@@ -1327,13 +1342,17 @@ function startViewer(r,model){
   function jumpPhoto(target){
     if(!target)return;
     const saved=locked?returnPose:rememberPose();
+    if(target.presentation==='reference'){
+      continue3D();returnPose=saved;spin=false;panning=false;updatePlay();autoFocus();
+      snap(true,targetAtAngle(target,angle));syncControls();return;
+    }
     free();returnPose=saved;spin=false;updatePlay();autoFocus();
     inheritedFraming=false;
     const to=targetAtAngle(target,target.yaw==null?(H>W?-target.pitch:0):angle);
     angle=to.yaw;pitch=to.pitch;focus=to.focus;
     if(focus)centerDetail();
     else view={zoom:1,x:0,y:0};
-    panning=view.zoom>1;
+    panning=false;
     snap(false,to);syncControls();
   }
   function snap(immediate=false,to=null){
@@ -1342,19 +1361,26 @@ function startViewer(r,model){
     // Releasing the boot only updates guides. A photo needs a tap or deep link.
     if(!to)return;
     rail.select(to);locked=to;guides.hidden=true;back3D.hidden=false;
-    limitPan(view,frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H),W,H);
-    to.start??={...view};photo.load(to);
-    if(!immediate&&!reduced.matches&&projection)transition={from:projection,start:performance.now(),q:0};
+    if(to.presentation==='reference'){
+      to.photoView??={zoom:1,x:0,y:0};to.start??={...to.photoView};
+    }else{
+      limitPan(view,frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H),W,H);
+      to.start??={...view};
+    }
+    photo.load(to);
+    if(to.presentation==='aligned'&&!immediate&&!reduced.matches&&projection)
+      transition={from:projection,start:performance.now(),q:0};
   }
   function syncControls(){
-    const zoomed=view.zoom>1;
-    $('resetModel').textContent=Number(view.zoom.toFixed(1))+'×';
-    $('resetModel').title=locked?.crop.detail?'Fit photo':'Fit to screen';
-    $('lessModel').disabled=view.zoom<=(locked?.crop.detail?locked.start.zoom:1)+.001;
-    $('moreModel').disabled=view.zoom>=maxZoom;
+    const current=activeView(),zoomed=current.zoom>1;
+    $('resetModel').textContent=Number(current.zoom.toFixed(1))+'×';
+    $('resetModel').title=locked?'Fit photo':'Fit to screen';
+    $('lessModel').disabled=current.zoom<=fitZoom()+.001;
+    $('moreModel').disabled=current.zoom>=maxZoom;
     $('panModel').disabled=!zoomed;
     toggle($('panModel'),panning);
-    $('panModel').title=panning?'Switch to rotation':'Pan when zoomed';
+    $('panModel').title=$('panModel').ariaLabel=panning?'Return to one-finger rotation':'Pan with one finger';
+    port.classList.toggle('panning',panning);
     if(photo){
       toggle(photoButton,snapMode);
       rail.enable(snapMode);
@@ -1362,32 +1388,41 @@ function startViewer(r,model){
       $('checkPhoto').hidden=snapMode;
     }
     if(snapMode&&photo){
-      hint.textContent=locked?(zoomed&&panning?'Drag to pan · Hold to compare':'Drag to turn · Hold to compare'):
-        zoomed&&panning?'Drag to pan · Tap a frame for a photo':'Turn to explore · Tap a frame for a photo';
+      hint.textContent=panning?'Pan mode · Drag to move':locked?'Drag for 3D · Pinch to zoom':
+        'Drag to turn · Two fingers to zoom or pan';
       return;
     }
     hint.textContent=full&&mobile.matches?(zoomed?(panning?'Drag to pan · Pinch to zoom':'Drag to turn · Pinch to zoom'):snapMode?'Tap a frame for a photo':'Drag to turn · Pinch to zoom'):zoomed?(panning?'Drag to pan · Tap the move icon to turn':'Drag to turn · Two fingers to pan'):
       snapMode&&photo?'Drag to turn · Tap a frame for a photo':'Drag to turn · Hold to lift · Pinch to zoom';
   }
-  function changeZoom(next,anchor={x:0,y:0},from=view,point=anchor){
-    if(transition){
+  function changeZoom(next,anchor={x:0,y:0},from=activeView(),point=anchor){
+    if(transition&&locked){transition=null;dirty=true;}
+    else if(transition){
       const ratio=next/from.zoom;
       continue3D();from=view;next=view.zoom*ratio;
     }
+    if(locked?.presentation==='reference'){
+      const requested=magnify(from,next,anchor,point);
+      locked.photoView=constrainPhoto(requested);
+      if(locked.photoView.zoom===1)panning=false;
+      syncControls();dirty=true;tick();
+      return {x:locked.photoView.x-requested.x,y:locked.photoView.y-requested.y,zoom:locked.photoView.zoom-next};
+    }
     if(spin){spin=false;updatePlay();snap();}
-    const wasZoomed=view.zoom>1;
     // A photo's registered crop may be closer than the normal 5× limit.
     // Let zoom-out start at that scale without jumping back to 5×.
     if(from.zoom>maxZoom&&next>maxZoom){
       const zoom=Math.min(from.zoom,next),ratio=zoom/from.zoom;
       view={zoom,x:point.x-(anchor.x-from.x)*ratio,y:point.y-(anchor.y-from.y)*ratio};
     }else view=magnify(from,next,anchor,point);
-    if(!wasZoomed||view.zoom===1)panning=view.zoom>1;
+    const requested={...view};
+    if(view.zoom===1)panning=false;
     if(view.zoom===1&&!locked){focus=null;inheritedFraming=false;}
     if(locked?.crop.detail&&view.zoom<=locked.start.zoom+.001){
       // Keep the macro's native crop as its minimum magnification.
-      view={...locked.start};panning=view.zoom>1;
+      view={...locked.start};
     }
+    if(locked&&(locked.crop.detail||locked.crop.scene))view=constrainPhoto(view);
     if(full&&inheritedFraming){
       // Preserve the adopted crop, but keep part of the product reachable
       // when the shopper starts panning that free camera.
@@ -1397,6 +1432,7 @@ function startViewer(r,model){
       view.x=clamp(view.x,-dx,dx);view.y=clamp(view.y,-dy,dy);
     }
     syncControls();dirty=true;tick();
+    return {x:view.x-requested.x,y:view.y-requested.y,zoom:view.zoom-next};
   }
   const setAngle=(a,p=.045)=>{
     free();inheritedFraming=false;focus=null;spin=false;angle=a;pitch=p;changeZoom(1);updatePlay();snap(true);
@@ -1417,11 +1453,11 @@ function startViewer(r,model){
     if(snapMode)snap();else{photo.dispose();extraDetail();}
     tick();
   };
-  $('lessModel').onclick=()=>changeZoom(view.zoom/1.5);
-  $('moreModel').onclick=()=>{autoFocus();changeZoom(view.zoom*1.5);};
+  $('lessModel').onclick=()=>changeZoom(activeView().zoom/1.5);
+  $('moreModel').onclick=()=>{autoFocus();changeZoom(activeView().zoom*1.5);};
   $('resetModel').onclick=()=>{
-    if(transition)continue3D();
-    changeZoom(locked?.crop.detail?locked.start.zoom:1);
+    if(transition&&!locked)continue3D();
+    changeZoom(fitZoom());
   };
   $('panModel').onclick=()=>{panning=!panning;syncControls();};
   $('expandModel').onclick=()=>{manualCompact=expanded();focusView(!expanded());};
@@ -1436,8 +1472,8 @@ function startViewer(r,model){
     hand.intent.mode='carry';tap=null;port.classList.add('held');tick();
   }
   function local(x,y){
-    const r=port.getBoundingClientRect();
-    return {x:x-r.left-r.width/2,y:y-r.top-r.height/2};
+    const r=port.getBoundingClientRect(),viewport=photoViewport(locked,r.width,r.height);
+    return {x:x-r.left-viewport.x,y:y-r.top-viewport.y};
   }
   function pair(){
     const [a,b]=fingers.values();
@@ -1448,13 +1484,15 @@ function startViewer(r,model){
     if(e.target.closest('.return3D')||e.button!==0||fingers.size===2)return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});port.setPointerCapture(e.pointerId);
     clearTimeout(held);spin=false;velocity=0;updatePlay();
-    if(transition)continue3D();
+    const fromPhoto=!!locked;
+    if(transition&&!locked)continue3D();
     if(fingers.size===2){
       hand=tap=null;autoFocus();
-      pinch={...pair(),view:{...view}};port.classList.remove('held');tick();return;
+      pinch={...pair(),view:{...activeView()}};port.classList.remove('held','turning3D');tick();return;
     }
-    hand={shot:e.target.closest('[data-shot]')?.dataset.shot,prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
-      origin:{...view},span:s,intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
+    hand={fromPhoto,pan:panning||e.shiftKey,shot:e.target.closest('[data-shot]')?.dataset.shot,
+      prev:e.clientX,t:e.timeStamp,id:e.pointerId,a:angle,p:pitch,
+      origin:{...activeView()},span:s,intent:gesture(e.pointerType==='touch',e.clientX,e.clientY,e.timeStamp)};
     if(view.zoom===1||snapMode&&photo)held=setTimeout(liftModel,HOLD_MS);
   };
   port.onpointermove=e=>{
@@ -1462,23 +1500,33 @@ function startViewer(r,model){
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(fingers.size===2){
       const {d,point}=pair();
-      changeZoom(pinch.view.zoom*d/pinch.d,pinch.point,pinch.view,point);return;
+      const correction=changeZoom(pinch.view.zoom*d/pinch.d,pinch.point,pinch.view,point);
+      // At an image edge or zoom limit, reverse immediately instead of
+      // requiring the fingers to travel back across an invisible excess.
+      if(correction&&(correction.x||correction.y||correction.zoom))pinch={d,point,view:{...activeView()}};
+      return;
     }
     if(!hand||e.pointerId!==hand.id)return;
     const dx=e.clientX-hand.intent.x,dy=e.clientY-hand.intent.y;
-    const pending=hand.intent.mode==='pending';
-    if(view.zoom>1&&pending&&Math.hypot(dx,dy)>4)hand.intent.mode=panning?'pan':'turn';
-    const mode=view.zoom>1?hand.intent.mode:decide(hand.intent,e.clientX,e.clientY,e.timeStamp,'viewer');
+    const before=hand.intent.mode;
+    const mode=viewerGesture(hand.intent,e.clientX,e.clientY,e.timeStamp,{photo:hand.fromPhoto,pan:hand.pan});
     if(mode==='pending')return;
     clearTimeout(held);tap=null;
     if(mode==='carry'){
       liftModel();return;
     }else if(mode==='pan'){
-      changeZoom(view.zoom,{x:0,y:0},hand.origin,{x:dx,y:dy});
+      port.classList.remove('held');
+      const correction=changeZoom(activeView().zoom,{x:0,y:0},hand.origin,{x:dx,y:dy});
+      // Only absorb the clipped movement; keep the original pointer
+      // anchor and all motion along an unconstrained axis unchanged.
+      if(correction){hand.origin.x+=correction.x;hand.origin.y+=correction.y;}
     }else{
-      if(pending){
+      if(before!=='turn'){
+        port.classList.remove('held');port.classList.add('turning3D');
         continue3D();autoFocus();
-        hand.a=angle;hand.p=pitch;hand.origin={...view};
+        panning=false;hand.fromPhoto=false;hand.shot=null;
+        hand.a=angle;hand.p=pitch;hand.origin={...view};hand.span=s;
+        syncControls();
       }
       const span=hand.span*Math.sqrt(view.zoom);
       const pose=viewAngle(hand.a,hand.p,dx,dy,span,full);
@@ -1491,8 +1539,8 @@ function startViewer(r,model){
   function doubleTap(e){
     if(tap&&e.timeStamp-tap.t<330&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)<26){
       const anchor=local(e.clientX,e.clientY);
-      const fit=locked?.crop.detail?locked.start.zoom:1;
-      tap=null;autoFocus();changeZoom(view.zoom>fit+.001?fit:fit*2.5,anchor);
+      const fit=fitZoom();
+      tap=null;autoFocus();changeZoom(activeView().zoom>fit+.001?fit:fit*2.5,anchor);
     }else tap={x:e.clientX,y:e.clientY,t:e.timeStamp};
   }
   port.onpointerup=port.onpointercancel=port.onlostpointercapture=e=>{
@@ -1500,7 +1548,7 @@ function startViewer(r,model){
     clearTimeout(held);tick();
     if(fingers.size)return;
     const mode=hand?.intent.mode;
-    port.classList.remove('held');
+    port.classList.remove('held','turning3D');
     if(reduced.matches||!hand||e.timeStamp-hand.t>75||e.type!=='pointerup')velocity=0;
     if(mode==='pending'&&e.type==='pointerup'){
       const shot=hand.shot&&tour.find(t=>t.key===hand.shot);
@@ -1510,7 +1558,7 @@ function startViewer(r,model){
     hand=pinch=null;
     if((mode==='turn'||mode==='carry'||!port.classList.contains('photographic'))&&!transition&&!locked)snap();
   };
-  port.onwheel=e=>{e.preventDefault();changeZoom(view.zoom*Math.exp(-e.deltaY*.002),local(e.clientX,e.clientY));};
+  port.onwheel=e=>{e.preventDefault();changeZoom(activeView().zoom*Math.exp(-e.deltaY*.002),local(e.clientX,e.clientY));};
   port.onkeydown=e=>{
     if(e.target!==port){
       if(e.key.startsWith('Arrow'))e.stopPropagation();
@@ -1521,7 +1569,7 @@ function startViewer(r,model){
       e.preventDefault();e.stopPropagation();
       const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
       const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
-      if(panning)changeZoom(view.zoom,{x:0,y:0},view,{x:-dx*42,y:-dy*42});
+      if(panning||e.shiftKey)changeZoom(activeView().zoom,{x:0,y:0},activeView(),{x:-dx*42,y:-dy*42});
       else{
         continue3D();focus=null;spin=false;
         angle+=.2*dx;pitch=clamp(pitch+.2*dy,full?-Math.PI/2:-.5,full?Math.PI/2:.65);
@@ -1534,9 +1582,21 @@ function startViewer(r,model){
   v.cleanup=()=>{
     clearTimeout(held);cancelAnimationFrame(idleFrame);rail?.dispose();photo?.dispose();guides?.remove();back3D?.remove();hardware?.dispose();high=null;
   };
-  v.capture=()=>({angle,pitch,view:{...view},focus:focus?.[0],photo:locked?.key,
-    photoStart:locked?.start?{...locked.start}:null,
-    panning,inheritedFraming,returnPose,expanded:expanded()});
+  v.capture=()=>{
+    // A detail name does not identify the same studio shot in another
+    // leather. Resume color changes in 3D at the explored camera instead.
+    let pose={angle,pitch,view:{...view},focus:focus?.[0],panning,inheritedFraming};
+    if(locked&&returnPose){
+      const saved=returnPose,box=frameBounds(projectedBounds(model.mesh.v,saved.angle,saved.pitch),W,H);
+      pose={...saved,focus:saved.focus?.[0],panning:false,
+        view:{zoom:saved.view.zoom,x:saved.view.x*box.scale,y:saved.view.y*box.scale}};
+    }else if(locked&&locked.presentation!=='reference'&&projection){
+      const box=frameBounds(projectedBounds(model.mesh.v,projection.yaw,projection.pitch),W,H);
+      pose={angle:projection.yaw,pitch:projection.pitch,view:projectionToView(projection,box),
+        focus:undefined,panning:false,inheritedFraming:true};
+    }
+    return {...pose,expanded:expanded()};
+  };
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
   if((resume?.expanded??(options.get('expand')==='1'))&&full)focusView(true);
@@ -1546,12 +1606,12 @@ function startViewer(r,model){
     const zoom=clamp(Math.min(W*focus[6],H*(focus[7]??Infinity))/box.scale,1,maxZoom);
     const center=aim(focus,box.scale);
     view={zoom,x:(center.x-box.x)*zoom,y:(center.y-box.y)*zoom};
-    panning=zoom>1;
+    panning=false;
   }
   if(resume&&full){
     ({angle,pitch,view}=resume);
     focus=poses.find(p=>p[0]===resume.focus);
-    panning=resume.panning??view.zoom>1;
+    panning=resume.panning??false;
     inheritedFraming=resume.inheritedFraming??false;
     returnPose=resume.returnPose??null;
   }else if(focus)centerDetail();

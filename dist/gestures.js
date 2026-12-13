@@ -16,6 +16,18 @@ export function decide(g,x,y,t,context='shelf'){
   if(g.touch&&context!=='fixed'&&Math.abs(dy)>Math.abs(dx))return g.mode='scroll';
   return g.mode='carry';
 }
+// Zoom never changes the meaning of one finger. A photo hold is only a
+// temporary peek: moving beyond touch slop can still start a turn or an
+// explicitly requested pan. Shelf pickup keeps its separate ownership.
+export function viewerGesture(g,x,y,t,{photo=false,pan=false}={}){
+  const moved=Math.hypot(x-g.x,y-g.y)>=(g.touch?9:5);
+  if(photo&&(g.mode==='pending'||g.mode==='carry')){
+    if(moved)return g.mode=pan?'pan':'turn';
+    return g.mode;
+  }
+  if(g.mode==='pending'&&moved&&pan)return g.mode='pan';
+  return decide(g,x,y,t,'viewer');
+}
 export function viewAngle(yaw,pitch,dx,dy,size,full=false){
   const min=full?-Math.PI/2:-.5,max=full?Math.PI/2:.65;
   return {yaw:yaw+dx*4.35/size,pitch:Math.min(max,Math.max(min,pitch+dy*(full?3.6:2.2)/size))};

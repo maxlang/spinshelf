@@ -1,14 +1,18 @@
 // Photo destinations are independent of fitting inputs. An alternate
 // pair or a mirrored view is identified before AND after a snap.
-import {photoPoses,cropPhoto,detailWindow} from './iron-snap.js?v=17';
+import {photoPoses,cropPhoto,detailWindow} from './iron-snap.js?v=20';
 import {aim} from './iron-views.js?v=17';
 import {projectedBounds} from './inspection.js?v=10';
 const half=Math.PI/2;
 const keys=label=>label.toLowerCase().replaceAll(' ','-');
 export function photoTour(spec){
   const g=spec.gallery,iron=spec.id==='iron',black=spec.id==='black';
-  const targets=(spec.poses??photoPoses).map(p=>({...p,key:keys(p.label)+(p.mirror?'-mirror':'')}));
-  const push=(key,label,yaw,pitch,crop,extra={})=>targets.push({key,label,yaw,pitch,crop,...extra});
+  // Only these studio views have a fitted single-boot camera and crop.
+  // A shared label, retailer or finish does not register another shoot.
+  const registered=new Set([g[0],g[2],g[3],g[4]]);
+  const targets=(spec.poses??photoPoses).map(p=>({...p,key:keys(p.label)+(p.mirror?'-mirror':''),
+    presentation:registered.has(p.crop.source)&&!p.crop.scene&&!p.pair?'aligned':'reference'}));
+  const push=(key,label,yaw,pitch,crop,extra={})=>targets.push({key,label,yaw,pitch,crop,presentation:'reference',...extra});
   if(black){
     const [front,back]=spec.references;
     const tied={pair:'Tied',credit:front.credit};
@@ -25,7 +29,7 @@ export function photoTour(spec){
     const tied={pair:'Tied',credit:'Reserve Supply Company'};
     push('front','Front',half-.055,.245,{source:shot(2),box:[112,102,976,976],format:[1200,1200],scene:true},tied);
     push('heel','Heel',-half-.044,.112,{source:shot(3),box:[176,192,417,765],format:[1200,1200]},tied);
-    push('pair','Pair',.18,.112,{source:shot(4),box:[121,345,966,644],format:[1200,1200]},tied);
+    push('pair','Pair',.18,.112,{source:shot(4),box:[121,345,966,644],format:[1200,1200],scene:true},tied);
   }
   if(spec.id==='briar'){
     const pair=n=>({source:'https://stuf-f.com/cdn/shop/products/red-wing-blacksmith-3340-briar-oil-slick-'+n+'.jpg?v=1706332145',
@@ -34,16 +38,17 @@ export function photoTour(spec){
     push('front','Front',half-.055,.58,pair(5),studio);
     push('heel','Heel',-1.91,.19,pair(4),studio);
   }
-  // Every macro is an actual square crop of an original. The location
-  // is the corresponding point in the fitted frame for zoom/pan matching.
+  // Every macro is an actual square crop of an original. Its landmark
+  // places the guide on the model; that alone does not align a photograph.
   function macro(key,label,yaw,pitch,index,x,y,size,point,z=2.3,extra={}){
     const source=typeof index==='string'?index:g[index];
     const crop={source,box:[x,y,size,size],detail:true};
     if(typeof index==='string')crop.format=extra.format??[2000,1125];
     // The gesture's destination can be between two studio poses. For
     // comparison use the camera that actually photographed this crop.
-    const parent=targets.find(t=>!t.crop.detail&&!t.crop.scene&&!t.mirror&&t.crop.source===source&&!t.pair);
-    push(key,label,yaw,pitch,crop,{focus:[key,yaw,pitch,...point,z],parent,...extra});
+    const parent=targets.find(t=>t.presentation==='aligned'&&!t.crop.detail&&!t.mirror&&t.crop.source===source);
+    push(key,label,yaw,pitch,crop,{focus:[key,yaw,pitch,...point,z],parent,
+      presentation:parent?'aligned':'reference',...extra});
   }
   // In the 8111 crop the turns of the thread span about 6% more of the
   // frame than the whole-boot calibration predicts. Scale around the
@@ -168,6 +173,7 @@ export function photoRail(el,targets,choose){
   for(const t of targets){
     const b=document.createElement('button'),label=document.createElement('span');
     b.type='button';b.dataset.view=t.key;
+    b.dataset.presentation=t.presentation;
     b.setAttribute('aria-pressed','false');
     const hint=t.mirror?' · Mirrored':t.pair?' · '+t.pair:'';
     label.textContent=t.label;

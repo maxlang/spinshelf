@@ -103,3 +103,34 @@ test('leaving every photo close-up preserves the displayed camera without a pan 
     }
   }
 });
+
+test('alternate pairs and standalone close-ups remain references instead of inheriting a fitted camera',()=>{
+  const expected={iron:[15,7],black:[10,13],copper:[11,11],briar:[13,7]};
+  for(const spec of Object.values(fits)){
+    const tour=photoTour(spec);
+    assert.deepEqual(['aligned','reference'].map(p=>tour.filter(t=>t.presentation===p).length),expected[spec.id]);
+    for(const shot of tour){
+      assert.ok(['aligned','reference'].includes(shot.presentation));
+      if(shot.crop.scene||shot.pair)assert.equal(shot.presentation,'reference');
+      if(shot.crop.detail&&shot.presentation==='aligned'){
+        assert.equal(shot.parent?.presentation,'aligned');
+        assert.equal(shot.parent.crop.source,shot.crop.source);
+        assert.ok(!shot.parent.mirror);
+      }
+    }
+    for(const key of ['front','heel','quarter-seam','tongue'])
+      assert.equal(tour.find(t=>t.key===key).presentation,'reference',spec.id+' '+key);
+  }
+  const pair=photoTour(fits.copper).find(t=>t.key==='pair');
+  assert.equal(pair.crop.scene,true);
+});
+
+test('the same detail label does not carry registration between different finish shoots',()=>{
+  const expected={
+    toe:{iron:'aligned',black:'reference',copper:'reference',briar:'reference'},
+    hardware:{iron:'reference',black:'reference',copper:'reference',briar:'aligned'},
+    facing:{iron:'aligned',black:'reference',copper:'aligned',briar:'aligned'}
+  };
+  for(const [key,finishes] of Object.entries(expected))for(const [id,presentation] of Object.entries(finishes))
+    assert.equal(photoTour(fits[id]).find(t=>t.key===key).presentation,presentation,id+' '+key);
+});
