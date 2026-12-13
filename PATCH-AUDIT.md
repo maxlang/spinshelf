@@ -1,0 +1,53 @@
+# Local boot review
+
+This diagnostic compares the still renderer with the same sources used for fitting. It can locate a change, including a flaw inherited from the photograph. It cannot establish the accuracy of hidden surfaces, validate every stitch or predict the GPU image in motion.
+
+## Run a review
+
+Use Node 24 and `sharp` as in [the photo review setup](README.md#review-photo-alignment). Choose private working folders **outside** the checkout. The first command below creates a manifest and stops until the original files are in place. Populate `required.json`'s listed relative filenames with the unmodified originals, then repeat that command.
+
+```sh
+node tools/audit-photos.mjs /tmp/boot-sources
+node tools/patch-audit.mjs /tmp/boot-sources /tmp/before
+# After editing the renderer, repeat against the same sources and poses.
+node tools/patch-audit.mjs /tmp/boot-sources /tmp/after --baseline /tmp/before/metrics.json
+node --test patch-audit.test.js
+```
+
+Open `/tmp/after/index.html` locally. Choose a boot, then a camera. Click an orange cell to see its photograph and render at the same scale, with the strongest mismatches first. Use **Show review boxes** to check the silhouettes without overlays. The table below each view includes unflagged cells. The named seam cards show the weakest continuous run. The heel strip includes two extra rendered views.
+
+- Keep both review folders private. They contain supplier photographs and textured renders. The report makes no network requests. The separate `summary.json` contains only aggregate measurements.
+- `metrics.json` stores individual measurements, original-photo center coordinates, camera angles, source hashes and seam stations. Baseline mode rejects changed photo bytes, policy or registration. If a new fit changes the camera framing, review the two runs separately and establish a fresh baseline.
+- Use `--id copper` for one finish. `--policy thresholds.json` accepts a partial override such as `{"deltaE":18,"weakRun":4}`. The active policy is saved with the results. `--check` exits with code 2 after writing the report if **any** patch, seam or heel needs review, or coverage is incomplete. Ordinary runs allow review findings. Invalid inputs are errors in either mode.
+
+## Interpret the measurements
+
+The square 1024 px frame follows the viewer's fitted pose and crop. The four views are the side, front quarter, rear quarter and outsole. Mirrored copies and duplicate detail crops add no independent samples. Alternate shoots, unmatched angles and hidden surfaces stay out of the grid.
+
+| Check | Default review trigger |
+| --- | --- |
+| Shape | The two foreground masks disagree on at least 35% of their union in a cell. |
+| Color | The two mean colors differ by at least 16 ΔE76 in D65 Lab. The mean uses linear RGB on shared interiors. Positive ΔL means a brighter render. |
+| Lost or added lines | At least 82% of narrow light or dark ridge pixels lack a compatible line within ±4 px. Each direction needs 80 ridge pixels. Laces, tread and grain can trigger this too. |
+| Rear stitching | Three consecutive stations retain less than 55% of visible source contrast. Stations are 8 px apart. A paired dark-line check follows the backstay. Two crosswise traces follow the collar and heel counter. |
+| Pale heel edge | A light neutral region of 60 or more connected pixels touches the heel edge. This catches a studio shadow baked into dark rubber even if the same shape appears in the source. Recalibrate for a light sole. |
+
+A 64 × 64 px cell needs 16% foreground in either mask combined. Color additionally needs 10% shared interior. A missing value means too little evidence. The highest ratio to a threshold determines each cell's priority. Multiple categories can flag the same cell. The seam and heel checks are counted separately. A weak run counts measurement stations, **not** missing stitches.
+
+Inspect aligned pairs before adjusting materials. A one-sided outline mismatch can come from a wrong crop, camera or mask. Lighting changes can dominate ΔE. Check the original outsole for shadows before interpreting its edge. Zero detected heel pixels applies only to the three sampled regions. The synthetic tests cover known local defects and clean controls. The cutoffs still require human calibration.
+
+## Onboard another boot
+
+1. Identify the precise pair and finish. Check construction against a template, including toe cap, facing, heel, tread and hardware. Reserve a distinct photograph or angle for an independent check before fitting.
+2. Fit the side and outsole, verify quarter-view registration, then confirm the material crops, near-boot mask and camera angles for this SKU. Use the [existing fit workflows](README.md#replay-the-two-additional-blacksmith-fits). Update `tools/patch-render.mjs` when the material layout changes.
+3. Trace the actual rear photograph in `tools/patch-seams.mjs` using original source pixel coordinates. Give the vertical path increasing y and crosswise paths increasing x. Verify heel regions for all three poses. The coverage indicator needs four views, 100 tested cells, a sole and three observable traces.
+4. Inspect high-priority cells and long seam gaps. If several views show the same structural error after camera correction, revise the mesh or create a different template. For local defects, adjust the relevant mask, material projection or seam. Replay all finishes sharing that code.
+5. Compare against the reserved reference and inspect a full orbit on the actual viewer. Record which parts remain inferred. A complete coverage count alone cannot approve a new model.
+
+## Publish a numeric comparison
+
+After reviewing **all four** current fits with the same baseline, run `node tools/patch-export.mjs /tmp/after/metrics.json`, then `node --test`. The compact file contains numeric differences and trace coordinates. It excludes image bytes and source hashes. Never copy the offline report into the site or its source archive.
+
+On `patches.html`, choose a boot and an angle. Use **Map** to see the surface without overlay marks. The linked crops follow clicks on either image. Use the arrows to move down the list by the highest ratio to a limit. Line and color checks can be blank when foreground overlap is low. A patch can pass all four checks and still contain an individual weak seam sample. Conversely, removing an unwanted shadow can increase the measured color difference from a photo that contains that shadow.
+
+**Before and after** loads the archived v21 texture mapping in `dist/patch-reference.js` on demand, then compares it with current mapping on the same geometry. It covers the upper rear seam, underside and arch. Update that reference and the numeric baseline together when changing baselines. Do not use this replay to measure changes to mesh geometry.

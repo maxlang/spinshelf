@@ -2,9 +2,21 @@
 
 A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Four Red Wing SKUs have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
+## Play shop
+
+[Pull an object off the conveyor](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#belt), [open a free box](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#box), [deal three cards](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#cards) or [try a budget](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#room). The four demos share 12 interactive objects and two baskets on this device. Prices are fictional. Pick the balance to set a whole-dollar limit. A swap proposes which pieces to set aside, lets you change the selection and shows the result before you commit. Undo reverses the latest basket or budget change within the page.
+
+Try an exact $500 kit with the Iron Ranger, field watch and bifold. Now try the camera. Would you give up your boots? Keep the alternatives in Maybe, then select **Flat lay** and **Lay out my bag** to make a photo. The layout transfers a list of product IDs only. Undo in the editor restores its previous layout.
+
+Tap or drag to choose. Drag the model to spin, pinch or scroll to zoom, or double tap to toggle magnification. With the model focused, use the arrow keys to turn, plus or minus to zoom, 0 to reset, Space to spin and Enter for its moving part or sole view. The conveyor has a pause button and starts still with reduced motion. Sound is opt-in. To regenerate the seven extra thumbnails, see `tools/play-thumbnails.mjs`.
+
+## Review boot details
+
+[Compare Copper before and after](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&proof=1) and select any square to inspect matched crops. Four whole views per fit supply 1,618 qualifying patches. [Run the local checks](PATCH-AUDIT.md) to compare two revisions with matching photos. The replay in the browser renders from live sources, so measurements come from the saved audit.
+
 ## Everyday carry
 
-[Arrange a flat lay](https://spin-shelf-studio.maxlang.chatgpt.site/carry.html) or [browse the aisle](https://spin-shelf-studio.maxlang.chatgpt.site/?gear=1#aisle). There are 12 illustrated pieces of gear and clothing and 14 boot choices. The gear is concept artwork generated for this store. The boot tiles use the original illustrated shelf or a local render of the fitted mesh. The EDC view adds no prices or sales to the resale data.
+[Arrange a flat lay](https://spin-shelf-studio.maxlang.chatgpt.site/carry.html) or [browse the aisle](https://spin-shelf-studio.maxlang.chatgpt.site/?gear=1#aisle). There are 15 pieces of gear and clothing and 14 boot choices. Gear combines concept art and rendered studio miniatures. The boot tiles use the original illustrated shelf or a local render of the fitted mesh. The EDC view adds no prices or sales to the resale data.
 
 Pick a layout, drag items into place and use two fingers to turn or resize the selection. The same actions are available as buttons. With an item focused, use arrow keys to move it, Shift for a larger step, square brackets to turn, plus or minus to resize and Delete to remove. The last layout stays in this browser. Save photo exports a 2400 × 1800 PNG with no controls, or offers the system share sheet where available. The photo is composed entirely from local assets. Real sizes will vary.
 

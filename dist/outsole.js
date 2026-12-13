@@ -7,26 +7,41 @@ export function outsoleMap(pixels,size){
     throw Error('Invalid outsole photograph');
   const rows=trace({pixels,size},'sole');
   const scale=size/1200,pad=Math.ceil(6*scale);
-  // Studio shadows beside a dark arch can pass the silhouette threshold.
-  // Walk only through edge-connected neutral gray, and require a sharp
-  // drop into darker rubber. Never key out a pale stitch inside the sole.
-  function rubberEdge(y,x,step,span){
-    const start=4*(y*size+x);
-    const limit=Math.min(Math.ceil(22*scale),Math.floor(span*.16));
-    for(let d=0;d<limit;d++){
-      const i=start+4*d*step;
+  // A cast shadow can extend beyond the rubber in *both* axes. Near
+  // the rounded heel it sometimes occupies most of a row, including
+  // the entire row at the very bottom. Scan from each outside edge
+  // to rubber or colored material. Never erode bright interior thread.
+  function rubberEdge(y,x,step,end){
+    for(;x!==end;x+=step){
+      const i=4*(y*size+x);
       const lo=Math.min(pixels[i],pixels[i+1],pixels[i+2]);
-      if(lo<125){
-        return pixels[start+1]-pixels[i+1]>34?x+d*step:x;
-      }
-      if(Math.max(pixels[i],pixels[i+1],pixels[i+2])-lo>24)return x;
+      if(pixels[i+3]>150&&(lo<125||Math.max(pixels[i],pixels[i+1],pixels[i+2])-lo>24))break;
     }
     return x;
   }
-  for(const row of rows){
-    const [y,l,r]=row;
-    row[1]=rubberEdge(y,l,1,r-l);
-    row[2]=rubberEdge(y,r,-1,r-l);
+  // A pale wedge sole may itself be neutral gray. Only apply the dark
+  // rubber mask if a majority of the tread centerline is dark.
+  const dark=rows.filter(([y,l,r])=>pixels[4*(y*size+((l+r)>>1))+1]<125).length>rows.length/2;
+  const inset=Math.ceil(scale*2);
+  let heelInset=inset;
+  if(dark){
+    let first=-1,last=-1;
+    for(const [index,row] of rows.entries()){
+      const [y,l,r]=row;
+      const a=rubberEdge(y,l,1,r+1);
+      if(a>r)continue;
+      row[1]=a;row[2]=rubberEdge(y,r,-1,a);
+      if(first<0)first=index;
+      last=index;
+    }
+    // Ignore shadow-only end rows before extending the edge colors or
+    // building mip levels. Keep the y indices of the original photograph.
+    if(first<0||last-first+1<.53*size)throw Error('Missing outsole material');
+    // At a cast-shadow boundary the last few rubber pixels still have
+    // a gray fringe. Extend from a clean sample inside the heel instead.
+    if(last+1<rows.length)heelInset=pad;
+    rows.length=last+1;
+    rows.splice(0,first);
   }
   const left=Math.max(0,Math.min(...rows.map(r=>r[1]))-pad);
   const right=Math.min(size-1,Math.max(...rows.map(r=>r[2]))+pad);
@@ -34,9 +49,13 @@ export function outsoleMap(pixels,size){
   const data=new Uint8ClampedArray(4*width*height);
   // Extend edge colors *before* minification. An interior white stitch
   // must stay white, while even a wide filter cannot pick up the backdrop.
-  for(const [y,l,r] of rows){
-    const trim=Math.min(Math.ceil(scale*2),(r-l)>>1);
-    for(let x=0,j=4*width*(y-top);x<width;x++,j+=4){
+  for(let row=0;row<height;row++){
+    // Pull the vertical end samples inward too. On a shadowed heel
+    // widen the horizontal padding gradually around the round end.
+    const [y,l,r]=rows[Math.max(inset,Math.min(height-heelInset-1,row))];
+    const edgeInset=inset+Math.round((heelInset-inset)*Math.max(0,1-(height-row)/(12*pad)));
+    const trim=Math.min(edgeInset,(r-l)>>1);
+    for(let x=0,j=4*width*row;x<width;x++,j+=4){
       const k=4*(size*y+Math.min(r-trim,Math.max(l+trim,left+x)));
       data[j]=pixels[k];data[j+1]=pixels[k+1];data[j+2]=pixels[k+2];data[j+3]=255;
     }

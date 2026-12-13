@@ -2,12 +2,12 @@ import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
 // Shared fitted boot decoder. No photo bytes in the mesh.
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
-import {loadOutsole,soleLevel} from './outsole.js?v=18';
+import {loadOutsole,soleLevel} from './outsole.js?v=22';
 import {studioLight,removeMatte} from './studio-light.js';
 import {FACING,NAP} from './iron-trim.js?v=17';
 import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=17';
-import {fits,hasFit} from './boot-fits.js?v=21';
-import {projectRound} from './round-charts.js?v=17';
+import {fits,hasFit} from './boot-fits.js?v=22';
+import {projectRound} from './round-charts.js?v=22';
 import {heelAt,taper,registerCounter} from './iron-heel.js?v=17';
 const W=640,HEELS=W/2;
 // Keep the full resolution of the upper without keeping its white margins.
@@ -15,7 +15,7 @@ const seam={x:228,y:602,w:552,h:310};
 const side={x:168,y:392,w:912,h:608};
 const frontCrop={x:304,y:340,w:368,h:556};
 const crop={x:380,y:84,w:330,h:660};
-export function decodeIron(buffer,baseline=false,id='iron'){
+export function decodeIron(buffer,baseline=false,id='iron',roundChart=projectRound){
   if(!hasFit(id))throw Error('Unknown fitted boot');
   const spec=fits[id],plain=!!spec.frame;
   const d=new DataView(buffer),n=d.getUint32(0,true),len=d.getUint32(4,true);
@@ -60,7 +60,7 @@ export function decodeIron(buffer,baseline=false,id='iron'){
     }
     const t=v[a+9]=d.getInt8(b+12)/127;
     if(plain){
-      projectRound(spec.frame,v,a,x,y,z,d.getUint8(b+13)/255,rear,frontUV);
+      roundChart(spec.frame,v,a,x,y,z,d.getUint8(b+13)/255,rear,frontUV);
       continue;
     }
     if(t<0){
@@ -164,12 +164,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=21',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=22',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=21',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=22',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.

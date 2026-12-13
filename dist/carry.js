@@ -1,7 +1,7 @@
 import {paths} from './icons.js';
-import {W,H,catalog,lookup,finishes,layout,presets,contain,recover,place,resizeTurn,clamp} from './carry-model.js';
-import {decodeSheet,preview} from './boot-model.js?v=21';
-import {hasFit} from './boot-fits.js?v=21';
+import {W,H,catalog,lookup,finishes,layoutFromBag,layout,presets,contain,recover,place,resizeTurn,clamp} from './carry-model.js?v=22';
+import {decodeSheet,preview} from './boot-model.js?v=22';
+import {hasFit} from './boot-fits.js?v=22';
 
 const $=id=>document.getElementById(id);
 const drawings={
@@ -328,7 +328,12 @@ async function init(){
   state.items.forEach(it=>contain(it,aspect(it.id)));
   $('load').hidden=true;$('bench').inert=false;$('placed').disabled=false;
   const url=new URL(location.href),id=url.searchParams.get('add');
-  if(lookup.has(id)){
+  const kit=layoutFromBag(url.searchParams.get('kit')||'',aspect);
+  if(kit){
+    url.searchParams.delete('kit');history.replaceState(null,'',url);
+    edit(()=>{state=kit;});
+    notify('Bag laid out · Undo to restore your last layout');
+  }else if(lookup.has(id)){
     url.searchParams.delete('add');history.replaceState(null,'',url);
     paint();add(id);notify(lookup.get(id).name+' on the table');
   }else paint();

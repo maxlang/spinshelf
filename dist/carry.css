@@ -223,3 +223,6 @@ header{background:#fff}
   #bench{position:static}
   #board{width:min(98%,88dvh)}
 }
+
+@media(min-width:656px) and (max-width:925px){nav a{padding:0 8px}}
+@media(max-width:445px){nav a i{display:none}}

@@ -1,6 +1,6 @@
 // Photo destinations are independent of fitting inputs. An alternate
 // pair or a mirrored view is identified before AND after a snap.
-import {photoPoses,cropPhoto,detailWindow,referenceWindow,orientedCrop} from './iron-snap.js?v=21';
+import {photoPoses,cropPhoto,detailWindow,referenceWindow,orientedCrop} from './iron-snap.js?v=22';
 import {aim} from './iron-views.js?v=17';
 import {projectedBounds} from './inspection.js?v=10';
 const half=Math.PI/2;

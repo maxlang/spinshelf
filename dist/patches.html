@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+  <title>Boot detail audit — Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="stylesheet" href="quality.css?v=22">
+  <link rel="stylesheet" href="patches.css">
+  <script type="module" src="patches.js"></script>
+</head>
+<body>
+<header>
+  <a href="./" class="brand"><img src="assets/spin.svg" alt="" width="35" height="35">Spinshelf</a>
+  <nav><a href="quality.html">Photo angles</a><a href="play.html">Play</a></nav>
+</header>
+<main>
+  <h1>Boot detail audit</h1>
+  <p id="overall"></p>
+  <div class="selectors">
+    <select id="boot" aria-label="Boot"></select>
+    <select id="view" aria-label="Angle"></select>
+    <select id="filter" aria-label="Review filter">
+      <option value="flags">All flags</option>
+      <option value="seams">Rear stitches</option>
+      <option value="shape">Shape</option>
+      <option value="color">Color</option>
+      <option value="lost">Lost lines</option>
+      <option value="added">Added lines</option>
+      <option value="every">All patches</option>
+    </select>
+    <label><input id="grid" type="checkbox" checked> Map</label>
+  </div>
+  <details id="proof">
+    <summary>Before and after · Rear stitching and heel</summary>
+    <p id="proofStatus" role="status"></p>
+    <div id="proofRows" hidden>
+      <div class="proofGrid"><b>Previous fit</b><b>Current fit</b></div>
+      <div id="proofImages"></div>
+      <p class="fine">Both columns use the same mesh, lighting and live source images. The previous fit replays the earlier texture mapping. These close-ups show why a shadow in the photo can survive a photo comparison.</p>
+    </div>
+  </details>
+  <div class="compare" id="maps">
+    <figure><div class="square"><canvas id="photo"></canvas><span id="photoStatus"></span><canvas id="photoMap" class="overlay" aria-label="Select a patch in the photo"></canvas></div>
+    <figcaption><a id="source" rel="noreferrer" target="_blank">Source photo ↗</a></figcaption></figure>
+    <figure><div class="square"><canvas id="render"></canvas><span id="renderStatus"></span><canvas id="renderMap" class="overlay" aria-label="Select a patch in the render"></canvas></div>
+    <figcaption><a id="turn">Turn this boot in 3D ↗</a></figcaption></figure>
+  </div>
+  <p id="legend" class="fine"></p>
+  <div class="review">
+    <div class="closeups">
+      <figure><canvas id="pc"></canvas><figcaption>Photo</figcaption></figure>
+      <figure><canvas id="rc"></canvas><figcaption>Render</figcaption></figure>
+    </div>
+    <div>
+      <div class="step"><button id="prev" aria-label="Previous patch">←</button><strong id="position"></strong><button id="next" aria-label="Next patch">→</button></div>
+      <div id="values" aria-live="polite"></div>
+      <p id="note" class="fine"></p>
+    </div>
+  </div>
+  <p class="fine" id="live" role="status"></p>
+  <section>
+    <h2 id="model"></h2>
+    <p id="result"></p>
+    <table><thead><tr><th scope="col">Check</th><th scope="col">Previous</th><th scope="col">Current</th></tr></thead><tbody id="checks"></tbody></table>
+    <p class="fine">The three stitching checks measure the longest run of weak contrast, sampled every 8 pixels. The heel checks count pixels in the largest pale region touching the rubber edge. Select a row to see the corresponding photo angle.</p>
+  </section>
+  <section>
+    <h2>Review queue</h2>
+    <table><thead><tr><th scope="col">Boot</th><th scope="col">Patches</th><th scope="col">Flagged</th><th scope="col">≥2× limit</th></tr></thead><tbody id="all"></tbody></table>
+    <details open><summary>How to read a flag</summary>
+      <p>Each 64 × 64 patch needs at least 16% foreground in a 1024 px frame. A flag means the silhouettes disagree over 35% or more of their combined area, mean interior color differs by at least 16 ΔE76, or at least 82% of narrow lines lack a match within four pixels. Dashes mean too little evidence. Grain and shadows can look like lines.</p>
+      <p>Three weak seam samples in a row or 60 connected pale heel pixels trigger separate checks. A sample is weak when less than 55% of visible photo contrast survives. These checks catch different problems, including the same studio shadow baked into both a reference photo and its texture.</p>
+    </details>
+    <details><summary>When to fit a new boot</summary>
+      <p>Reserve an independent angle before fitting. Verify the finish, camera, outline, heel and hardware against the nearest template. Fit the side and sole, trace the rear seams and check both quarter views. Correct a local mask or material if the outline matches. Rebuild the mesh if the same structural mismatch persists from several angles after camera correction.</p>
+      <p>Check at least 100 usable patches per SKU, three seams and three heel angles. Recheck all finishes that share the code. Approve only after inspecting the reserved photo and turning the live boot. The current four fits use their fitting photos for these measurements, so the audit cannot certify hidden surfaces or motion.</p>
+    </details>
+  </section>
+</main>
+</body></html>

@@ -22,7 +22,10 @@ const gear=[
   ['watch','Field watch','Pocket','Tan leather','A dark dial with warm ivory markers on a stitched strap.',87],
   ['card','Card wallet','Pocket','Black leather','A low-profile case with curved pockets and tonal stitching.',178],
   ['shades','Sunglasses','Pocket','Tortoiseshell','A warm acetate frame with dark green lenses.',231],
-  ['chambray','Work shirt','Clothing','Blue chambray','Contrast stitching and a pair of buttoned chest pockets.',310]
+  ['chambray','Work shirt','Clothing','Blue chambray','Contrast stitching and a pair of buttoned chest pockets.',310],
+  ['pack','Ridgeline daypack','Bags','Safety orange','A high-visibility shell with mesh side pockets and a front zipper.',361],
+  ['audio','Orbit headphones','Pocket','Cobalt blue','Soft pads and earcups that turn in for travel.',234],
+  ['buds','Citrus earbuds','Pocket','Lemon yellow','Two earbuds tucked into a hinged charging case.',150]
 ].map(([id,name,group,finish,description,width])=>({id,name,group,finish,description,width,src:'assets/edc-'+id+'.webp'}));
 const boots=products.map(({id,name,brand,variant,material},tile)=>({id,name,group:'Boots',tile,finish:brand+' · '+variant,description:material,width:326}));
 for(const {id,sku,finish,upper} of series)boots.push({id,name:'Blacksmith',group:'Boots',finish:sku+' · '+finish,description:upper,width:326,src:'assets/edc-'+id+'.webp'});
@@ -96,4 +99,22 @@ export function resizeTurn(origin,start,now,aspect){
   const p=mid(start),q=mid(now),dx=origin.x-p.x,dy=origin.y-p.y;
   return contain({...origin,w:origin.w*k,r:origin.r+a*180/Math.PI,
     x:q.x+k*(dx*Math.cos(a)-dy*Math.sin(a)),y:q.y+k*(dx*Math.sin(a)+dy*Math.cos(a))},aspect);
+}
+
+// Import only recognized IDs. Pack them in aspect-aware rows, keeping
+// the previous board available through the regular undo stack.
+export function layoutFromBag(raw,aspect){
+  const ids=[...new Set(raw.split(',').filter(id=>lookup.has(id)))].slice(0,12);
+  if(!ids.length)return null;
+  const n=ids.length,cols=Math.ceil(Math.sqrt(n*1.15)),rows=Math.ceil(n/cols);
+  const cellW=(W-84)/cols,cellH=(H-84)/rows;
+  const items=ids.map((id,i)=>{
+    const row=Math.floor(i/cols),rowN=Math.min(cols,n-row*cols);
+    const x=W/2+((i%cols)-(rowN-1)/2)*cellW,y=42+cellH*(row+.5);
+    const ratio=aspect(id),r=[-5,4,2,-3,6,-2][i%6];
+    const box=bounds({r,w:1},ratio);
+    const w=.9*Math.min(cellW/box.w,cellH/box.h,lookup.get(id).width*(n<3?2.3:1.48));
+    return contain({id,x,y,r,w},ratio);
+  });
+  return {name:'Custom',finish:0,items};
 }

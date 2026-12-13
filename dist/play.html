@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Play shop — Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="preload" href="assets/dmb.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/play-iron.webp" as="image">
+  <link rel="stylesheet" href="play.css">
+  <script type="module" src="play.js"></script>
+</head>
+<body data-mode="belt">
+<header>
+  <a class="logo" href="carry.html" aria-label="Spinshelf · Everyday carry"><img src="assets/spin.svg" width="37" height="37" alt="">Spinshelf</a>
+  <nav aria-label="Ways to shop">
+    <a href="#belt" aria-current="page"><i data-icon="Belt"></i>Conveyor</a>
+    <a href="#box"><i data-icon="Box"></i>Mystery<span> box</span></a>
+    <a href="#cards"><i data-icon="Cards"></i>Cards</a>
+    <a href="#room"><i data-icon="Hanger"></i>Fitting room</a>
+  </nav>
+  <div class="tools">
+    <button class="round" id="sound" title="Sound" aria-label="Sound" aria-pressed="false"><i data-icon="Mute"></i></button>
+    <button class="round" id="help" title="How to play" aria-label="How to play"><i data-icon="CircleHelp"></i></button>
+    <button id="budget" title="Edit play budget"><span class="coin">$</span><strong>$500 left</strong><i data-icon="ChevronDown"></i></button>
+  </div>
+</header>
+<main>
+  <h1 class="sr">Spinshelf play shop</h1>
+  <section id="stream" aria-label="Choose a piece to try">
+    <div id="belt">
+      <div class="horizon"></div>
+      <div id="track"><div id="rubber"></div></div>
+      <div id="conveyor" aria-label="Items on the conveyor" role="group"></div>
+      <div class="fascia"><b></b><div class="inset"></div><b></b></div>
+      <button class="round glass" id="pause" aria-label="Pause belt" title="Pause belt"><i data-icon="Pause"></i></button>
+    </div>
+    <div id="box" hidden>
+      <div class="cartons" aria-label="Three surprise boxes"></div>
+      <button class="round glass" id="hints" aria-label="Show box hints" title="Show hints" aria-pressed="false"><i data-icon="Bulb"></i></button>
+    </div>
+    <div id="cards" hidden>
+      <div id="hand"></div>
+      <button id="deal" class="round glass" title="Deal three cards"><i data-icon="Shuffle"></i><span>Deal</span></button>
+    </div>
+    <div id="room" hidden>
+      <div id="filters" role="group" aria-label="Browse fitting room"></div>
+      <div id="clothes" aria-label="Fitting room shelf"></div>
+      <button class="round glass" id="rackBack" aria-label="Previous items" hidden><i data-icon="ChevronLeft"></i></button>
+      <button class="round glass" id="rackNext" aria-label="More items" hidden><i data-icon="ChevronRight"></i></button>
+    </div>
+  </section>
+  <section id="table" aria-label="Try and sort">
+    <div class="hint"><i data-icon="Hand"></i><span id="tip">Pull an item down to try it</span><button id="edit">Set budget</button></div>
+    <div id="bench">
+      <div id="plinth">
+        <div class="disc"><div></div></div><div class="shade"></div>
+        <div id="toy" role="group" tabindex="0"><img id="preview" src="assets/play-iron.webp" alt="" draggable="false"><canvas hidden></canvas></div>
+      </div>
+      <div class="caption">
+        <div id="captionLine"><h2 id="pieceName">Iron Ranger</h2><strong id="tag">$350</strong></div>
+        <div class="sub"><span id="finish">8111 · Amber Harness</span><span id="location" hidden></span></div>
+        <div class="controls">
+          <button id="spin"><i data-icon="Rotate3d"></i><span>Spin</span></button>
+          <button id="act"><i data-icon="Scan"></i><span>See sole</span></button>
+          <button id="swap" aria-label="Make a trade" title="Make a trade" hidden><i data-icon="ArrowLeftRight"></i></button>
+          <button id="info" aria-label="Inspect item" title="Inspect item"><i data-icon="Maximize"></i></button>
+        </div>
+      </div>
+    </div>
+    <section id="maybe" class="station" data-bin="maybe" aria-label="Maybe basket">
+      <button class="crate" aria-label="Open Maybe basket"><span class="pile"></span></button>
+      <button class="storeItem"><i data-icon="Plus"></i><span>Maybe</span></button>
+    </section>
+    <section id="bag" class="station" data-bin="bag" aria-label="Shopping bag">
+      <button class="crate" aria-label="Open bag"><span class="pile"></span></button>
+      <button class="storeItem"><i data-icon="Plus"></i><span>Bag</span></button>
+    </section>
+  </section>
+  <footer>
+    <button id="undo" disabled><i data-icon="Undo2"></i>Undo</button>
+    <div class="total">
+      <button id="summary" title="Review your bag"><i data-icon="ShoppingBag"></i><span>$0 of $500</span></button>
+      <div class="gauge"><div></div></div>
+      <span>Play money</span>
+    </div>
+    <button id="lay"><i data-icon="LayoutGrid"></i>Flat lay</button>
+  </footer>
+</main>
+<div id="flight" aria-hidden="true"></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <div class="modalHead"><h2 id="panelTitle"></h2><button id="close" class="round" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div id="contents"></div>
+</dialog>
+<noscript>Turn on JavaScript to try the interactive shop.</noscript>
+</body>
+</html>

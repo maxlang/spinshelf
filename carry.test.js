@@ -6,7 +6,7 @@ import {catalog,lookup,presets,layout,recover,contain,bounds,place,resizeTurn,W,
 test('each aisle item has a unique flat lay identity and a local preview',()=>{
   assert.equal(lookup.size,catalog.length);
   assert.equal(catalog.filter(it=>it.group==='Boots').length,14);
-  assert.equal(catalog.filter(it=>it.group!=='Boots').length,12);
+  assert.equal(catalog.filter(it=>it.group!=='Boots').length,15);
   for(const item of catalog){
     if(item.src)assert.ok(existsSync('dist/'+item.src));
     else assert.ok(Number.isInteger(item.tile)&&item.tile>=0&&item.tile<12);

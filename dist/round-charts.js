@@ -3,6 +3,23 @@
 // are in the same 640-unit virtual square as the shared sampling code.
 import {taper,heelAt,backstayArc} from './iron-heel.js?v=17';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Per-SKU measurements in 1200px gallery coordinates. In the side
+// view, rim and collar are the lip and its stitch at x=320, sideThread
+// is the light thread at x=300. In the back quarter, topThread is the
+// collar stitch at x=710, cross is the light thread at the panel edge,
+// and edge holds outer stay x positions every 20px from y=500 to 880.
+const profiles={
+  '3343':{rim:481,collar:510,topThread:515,cross:715,sideThread:729,
+    edge:[733,733,734,734,735,738,741,745,749,753,755,760,762,761,759,758,756,751,745,739]},
+  '3340':{rim:478,collar:508,topThread:516,cross:706,sideThread:717,
+    edge:[726,726,725,725,726,729,733,737,742,745,748,752,755,755,754,753,749,745,739,730]},
+  '3345':{rim:503,collar:531,topThread:528,cross:723,sideThread:738,wrap:6,
+    edge:[751,751,751,752,754,757,760,764,768,773,776,779,785,787,786,782,779,774,767,760]}
+};
+function edgeAt(profile,row){
+  const t=clamp((row-500)/20,0,profile.edge.length-1),n=Math.floor(t);
+  return profile.edge[n]+(t-n)*((profile.edge[n+1]??profile.edge[n])-profile.edge[n]);
+}
 export function projectRound(frame,v,a,x,y,z,aux,rear,front){
   const {len,left,span,top,origin,heelBand,mounts}=frame;
   const t=v[a+9],j=a/4;
@@ -41,21 +58,51 @@ export function projectRound(frame,v,a,x,y,z,aux,rear,front){
     const p=heelBand[n-1],q=heelBand[n],k=clamp((Y-p[0])/(q[0]-p[0]),0,1);
     const h=heelAt(y),shift=Math.abs(z-h.center);
     const radius=h.width*(1-.063*taper(832,883,y)),arc=backstayArc(y);
-    const inside=radius*Math.sin(arc/radius)-shift;
-    const offset=inside>18?16.56+13*Math.tanh((inside-18)/15):.92*inside;
-    const u=p[1]+k*(q[1]-p[1])-10+offset-(1-taper(594,743,Y))*(frame.vamp?8:4);
-    const row=p[2]+k*(q[2]-p[2]);
+    // At the wide heel, a pixel measured across the boot spans more
+    // than one pixel of curved leather. Unroll the panel locally so the
+    // two stitch tracks stay the same width down to the welt.
+    const inset=radius*Math.sin(arc/radius)-shift;
+    const fan=taper(657,831,y);
+    const inside=(inset-4*fan)*(1+fan*(1/Math.cos(arc/radius)-1));
+    const profile=profiles[frame.sku];
     const spread=arc-35;
-    rear[j]=aux*(1-taper(51+.68*spread,94+.47*spread,shift))*taper(495,515,Y)*(1-taper(873,897,Y));
-    // At the center of the fan the photo is almost tangent to the
-    // surface. A single stretched texel would read as horizontal ribs.
-    // Retain the crossing thread and let the fitted hide show elsewhere.
-    const crossing=1-taper(3,12,Math.abs(row-(frame.vamp?704:712)));
-    const core=taper(15,35,inside)*(1-crossing);
-    rear[j]*=1-core*.94;
+    const rim=profile?.rim??504;
+    const collar=profile?1-taper(profile.collar+9,profile.collar+49,Y):0;
+    const limit=7+3*collar;
+    const offset=inside>18?17+limit*Math.tanh((inside-18)/limit):.945*inside;
+    const baseRow=p[2]+k*(q[2]-p[2]);
+    const edge=profile?edgeAt(profile,baseRow):p[1]+k*(q[1]-p[1])-10;
+    // Above the shaft, continue the upper row around the curved corner,
+    // matching the height in both photographs before feathering them.
+    // In the Black Prairie exposure the bright thread turns farther
+    // around the heel. Move both edges together over the whole bend.
+    const wrap=profile?.wrap?profile.wrap*(1-taper(15,110,Math.abs(Y-715))):0;
+    const u=edge+offset+wrap-.51*collar*Math.max(0,X-277);
+    const topRow=profile?profile.topThread+.055*(u-710)+(Y-profile.collar):baseRow;
+    const row=baseRow+collar*(topRow-baseRow);
+    // Preserve the original crossing on an uncalibrated last until
+    // matching side coordinates have been measured for that exposure.
+    const fade=profile?1:taper(3,12,Math.abs(row-(frame.vamp?704:712)));
+    const core=taper(17,29,inside)*fade;
+    const across=1-taper(51+.68*spread,94+.47*spread,shift);
+    rear[j]=aux*across*taper(rim-3,rim+5,Y)*(1-taper(873,897,Y));
+    rear[j]*=1-core*.94*(1-collar);
     rear[j+1]=clamp((u-550)*320/330,0,318);
     rear[j+2]=clamp((row-360)*640/660,0,638);
-    v[a+9]*=(1-rear[j])*(1-core);
+    v[a+9]*=(1-rear[j]*(1-collar))*(1-core);
+    if(profile&&aux){
+      v[a+11]-=collar*.099*(X-320)*(1-taper(321,354,X));
+      // Across the middle of the broad heel panel, the quarter view
+      // foreshortens the light thread into a bright strip. Carry the
+      // corresponding stitches from the same boot's side view across it.
+      const gap=row-profile.cross+.21*clamp(inside,-30,36);
+      if(inside>4&&Math.abs(gap)<60){
+        const dx=z-h.center;
+        v[a+10]=300+dx-168;
+        v[a+11]=profile.sideThread+.346*dx+.00096*dx*dx+gap-392;
+        v[a+9]=core*(1-taper(9,27,Math.abs(gap)))*aux;
+      }
+    }
   }else if(X>785&&frame.vamp){
     // Register a clean patch from the same SKU. The other angles may
     // show different lacing and the next shoe in the pair.

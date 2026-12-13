@@ -1,10 +1,10 @@
-import {fits} from './boot-fits.js?v=21';
-import {photoTour,targetAtAngle,detailProjection,referenceProjection} from './photo-tour.js?v=21';
-import {photoLayer} from './iron-snap.js?v=21';
+import {fits} from './boot-fits.js?v=22';
+import {photoTour,targetAtAngle,detailProjection,referenceProjection} from './photo-tour.js?v=22';
+import {photoLayer} from './iron-snap.js?v=22';
 import {projectedBounds,frameBounds} from './inspection.js?v=10';
-import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=21';
+import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=22';
 import {overlap} from './quality-data.js';
-import {lookup} from './carry-model.js';
+import {lookup} from './carry-model.js?v=22';
 
 const $=id=>document.getElementById(id),n=420;
 const port=$('actual'),ctx=$('render').getContext('2d'),pixels=ctx.createImageData(n,n);

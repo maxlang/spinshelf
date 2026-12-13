@@ -1,22 +1,22 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
 import {turntable} from './turntable.js?v=17';
-import {photoLayer,photoViewport,orientedCrop,clampPhotoView} from './iron-snap.js?v=21';
-import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection,referenceProjection,soleWindow} from './photo-tour.js?v=21';
+import {photoLayer,photoViewport,orientedCrop,clampPhotoView} from './iron-snap.js?v=22';
+import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection,referenceProjection,soleWindow} from './photo-tour.js?v=22';
 import {series} from './series.js';
-import {catalog as edc} from './carry-model.js';
+import {catalog as edc} from './carry-model.js?v=22';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
-import {createAisle,displaySequence} from './aisle.js?v=21';
-import {compactAisle} from './aisle-canvas.js?v=21';
+import {createAisle,displaySequence} from './aisle.js?v=22';
+import {compactAisle} from './aisle-canvas.js?v=22';
 import {gesture,decide,viewerGesture,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=20';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,shelfRows,manualLayout,arrange,swapSlots,moveTo,removeList,money,percent} from './collections.js?v=17';
 import {body,grabBody,stepBody,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=21';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=22';
 import {aim,closeups,inspecting} from './iron-views.js?v=17';
-import {fits,hasFit} from './boot-fits.js?v=21';
-import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=21';
-import {openPhotos} from './iron-photos.js?v=21';
+import {fits,hasFit} from './boot-fits.js?v=22';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=22';
+import {openPhotos} from './iron-photos.js?v=22';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -203,7 +203,7 @@ async function loadAngles(){
     heels=await decodeSheet('heel');
     views=front;
     try{
-      builder=new Worker(new URL('boot-worker.js?v=21',import.meta.url),{type:'module'});
+      builder=new Worker(new URL('boot-worker.js?v=22',import.meta.url),{type:'module'});
       builder.onmessage=e=>haveModel(e.data.tile,e.data.model);
       builder.onerror=e=>{
         e.preventDefault();builder?.terminate();builder=null;working=false;
@@ -1698,7 +1698,7 @@ function startViewer(r,model){
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=21').then(({timingPanel})=>{
+      import('./iron-timing.js?v=22').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;

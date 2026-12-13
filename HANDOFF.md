@@ -1,5 +1,28 @@
 # Spinshelf handoff · December 12, 2026
 
+## v22 · Play shop
+
+[Conveyor](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#belt) · [Mystery box](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#box) · [Cards](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#cards) · [Fitting room](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#room)
+
+The play budget, Bag and Maybe are shared. They persist in local storage when available. Undo lasts until reload. The budget is fictional and separate from the boot resale figures. No sign-in or checkout is involved. The three pocket models have separate moving parts. The daypack, headphones, earbud case and six boots reuse the studio and shelf renderers. Four boots have photo-fitted meshes. The Classic Moc and Lug 2239 use three illustrated views. The flat lay uses the corresponding local thumbnails.
+
+Try the belt first. Pick a boot and use its sole view, then try a small object like the camera. The key question is whether people go back to a piece they put in Maybe once they have tried several alternatives. Test each starting point with the same budget and catalog. Watch for a voluntary second turn, a proposed trade that gets changed, and a saved kit. No analytics are installed.
+
+## v22 · Boot review
+
+[Copper before and after](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&view=back-quarter&proof=1) · [Sole comparison](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&view=sole) · [Offline audit](PATCH-AUDIT.md)
+
+The dark outsole filter now scans in from both edges and discards rows containing only a studio shadow before minification. The rear projection follows each Blacksmith's own stitch geometry through the collar and ankle. The mapping in v21 is preserved separately to reproduce the visual comparison. All 87 photo views still pass the existing framing checks. The four aligned source angles per boot below supply an additional 16 full-resolution comparisons at 1024 px.
+
+| Boot | Patches | Review flags v21 → v22 | Longest weak vertical run | Largest pale heel region in sole view | At least 2× threshold |
+|---|---:|---:|---:|---:|---:|
+| 8111 Amber | 410 | 115 → 115 | 4 → 4 | 0 → 0 | 8 |
+| 3345 Black | 401 | 105 → 106 | 4 → 3 | 13 → 0 | 11 |
+| 3343 Copper | 404 | 154 → 148 | 14 → 3 | 1,662 → 0 | 6 |
+| 3340 Briar | 403 | 110 → 104 | 5 → 1 | 1,669 → 0 | 5 |
+
+All 12 measured heel regions are clear. The Copper collar's longest weak run fell from 12 to 3. Black Prairie has one additional patch flag despite an improvement in the two longest rear gaps. Review that boot first, then inspect the remaining gaps at the Iron Ranger backstay and Briar heel counter. These are warnings from a still render against its fitting images. They need visual review and independent references. The 10 other shelf models have illustration-based previews and lack this measured coverage.
+
 ## v21 · Everyday carry and photo registration
 
 [Build a flat lay](https://spin-shelf-studio.maxlang.chatgpt.site/carry.html) · [Walk the EDC aisle](https://spin-shelf-studio.maxlang.chatgpt.site/?gear=1#aisle) · [Compare photos](https://spin-shelf-studio.maxlang.chatgpt.site/quality.html) · [Black Prairie opening](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=collar&expand=1&snap=1#boots)
