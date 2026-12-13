@@ -2,8 +2,8 @@
 // Each camera view is segmented in the browser before fitting the surface.
 import {analyze} from './photo.js';
 import {carve,atlas} from './hull.js';
-import {renderIron} from './iron.js?v=18';
-import {project} from './fusion.js?v=18';
+import {renderIron} from './iron.js?v=21';
+import {project} from './fusion.js?v=21';
 export function cameraCrop(tile){
   const edges=[0,336,676,1024],k=Math.floor(tile/4);
   return [tile%4*384,edges[k],384,edges[k+1]-edges[k]];

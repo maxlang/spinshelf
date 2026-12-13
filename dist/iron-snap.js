@@ -15,15 +15,15 @@ const rearQuarter={source:gallery[3],box:[99,428,744,553],scale:1.027,
 const heel={source:rearView,box:[483,218,358,701],format:[960,960],alpha:true};
 const front={source:frontView,box:[214,0,202,368],format:[416,400],
   clip:'M213 0H416V359 Q349 375 220 361Z'};
-const top={source:overhead,box:[457,90,258,723],format:[900,900],alpha:true,polar:1};
-const sole={source:gallery[4],box:[405,109,366,979],polar:-1};
+const top={source:overhead,box:[457,90,258,723],format:[900,900],alpha:true,polar:1,polarYaw:-half,axis:[711,-5.5,1]};
+const sole={source:gallery[4],box:[405,109,366,979],polar:-1,polarYaw:half};
 export const photoPoses=[
-  {label:'Side',yaw:0,pitch:.045,crop:profile,mirror:true},
-  {label:'Quarter',yaw:.61,pitch:.046,crop:quarter,mirror:true},
+  {label:'Side',yaw:.02,pitch:-.067,crop:{...profile,scale:1.02},mirror:true},
+  {label:'Quarter',yaw:.65,pitch:-.02,crop:{...quarter,scale:1.02},mirror:true},
   {label:'Front',yaw:half-.055,pitch:.245,crop:front},
   {label:'Quarter',yaw:Math.PI-.76,pitch:.052,crop:quarter},
-  {label:'Side',yaw:Math.PI,pitch:.045,crop:profile},
-  {label:'Back quarter',yaw:-Math.PI+.594,pitch:-.018,crop:rearQuarter,mirror:true},
+  {label:'Side',yaw:Math.PI-.066,pitch:-.034,crop:{...profile,scale:1.02}},
+  {label:'Back quarter',yaw:-Math.PI+.424,pitch:-.018,crop:rearQuarter,mirror:true},
   {label:'Heel',yaw:-half-.044,pitch:.112,crop:heel},
   {label:'Back quarter',yaw:-.594,pitch:-.018,crop:rearQuarter},
   {label:'Top',pitch:half,crop:top},
@@ -118,6 +118,25 @@ export function photoViewport(target,w,h){
     x:w/2,y:h/2-(reference?18:0)};
 }
 
+// The native toe direction belongs to the source. The projected rectangle,
+// not the unrotated JPEG, sets the zoom, pan limits and resize ratio.
+export function orientedCrop({crop,yaw},width=crop.box[2],height=crop.box[3]){
+  const {polar=0,polarYaw=-half*polar}=crop;
+  const turn=polar*(polarYaw-(yaw??polarYaw));
+  const rotation=Math.atan2(Math.sin(turn),Math.cos(turn));
+  const a=Math.abs(Math.cos(rotation)),b=Math.abs(Math.sin(rotation));
+  const w=width*a+height*b,h=height*a+width*b;
+  return {rotation,w,h,aspect:w/h};
+}
+
+export function referenceWindow(target,view,w,h,width=target.crop.box[2],height=target.crop.box[3]){
+  const rect=orientedCrop(target,width,height);
+  const viewport=photoViewport(target,w,h);
+  const win=detailWindow(target.start??view,view,viewport.width,viewport.height,rect.aspect);
+  return {x:viewport.x+win.x,y:viewport.y+win.y,scale:win.size/rect.h,rotation:rect.rotation,
+    width:win.size*rect.aspect,height:win.size};
+}
+
 // Use one pan/zoom window for the photograph and its 3D comparison.
 export function detailWindow(start,view,w,h,aspect=1){
   const ratio=Math.max(1,view.zoom/start.zoom);
@@ -144,6 +163,7 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     port.classList.remove('photographic');
     port.classList.remove('macroPhoto');
     port.classList.remove('referencePhoto');
+    port.classList.remove('overheadPhoto');
     port.style?.setProperty('--detail-window','none');
   }
   function dispose(){
@@ -167,12 +187,10 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
     if(!ready)return;
     const {yaw,crop,mirror}=ready;
     if(ready.presentation==='reference'){
-      const aspect=photo.width/photo.height;
-      const viewport=photoViewport(ready,port.clientWidth,port.clientHeight);
-      const win=detailWindow(ready.start??view,view,viewport.width,viewport.height,aspect);
-      photo.style.width=win.size*aspect+'px';photo.style.height=win.size+'px';
-      photo.style.transform='translate3d('+(viewport.x+win.x)+'px,'+
-        (viewport.y+win.y)+'px,0) translate(-50%,-50%)';
+      const win=referenceWindow(ready,view,port.clientWidth,port.clientHeight,photo.width,photo.height);
+      photo.style.width=photo.width*win.scale+'px';photo.style.height=photo.height*win.scale+'px';
+      photo.style.transform='translate3d('+win.x+'px,'+win.y+'px,0) translate(-50%,-50%) rotate('+win.rotation+'rad)';
+      if(crop.polar)port.classList.add('overheadPhoto');
       const text='Photo · '+ready.label+(mirror?' · Mirrored':ready.pair?' · '+ready.pair:'');
       if(badge.textContent!==text)badge.textContent=text;
       port.style?.setProperty('--detail-window','none');
@@ -195,9 +213,8 @@ export function photoLayer(port,badge,redraw,decode=cropPhoto){
       port.classList.add('macroPhoto');port.classList.add('photographic');
       return;
     }
-    const rotation=crop.polar?-half-yaw*crop.polar:0;
-    const a=Math.abs(Math.cos(rotation)),b=Math.abs(Math.sin(rotation));
-    const scale=(crop.scale??1)*Math.min(w/(photo.width*a+photo.height*b),h/(photo.width*b+photo.height*a));
+    const rect=orientedCrop(ready,photo.width,photo.height),rotation=rect.rotation;
+    const scale=(crop.scale??1)*Math.min(w/rect.w,h/rect.h);
     photo.style.width=photo.width*scale+'px';
     photo.style.height=photo.height*scale+'px';
     photo.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) rotate('+rotation+'rad) scaleX('+(mirror?-1:1)+')';

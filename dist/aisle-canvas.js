@@ -1,4 +1,4 @@
-import {hasFit} from './boot-fits.js?v=17';
+import {hasFit} from './boot-fits.js?v=21';
 // Small-screen camera. Project vertical faces into a single viewport rather
 // than putting a full-size compositing surface behind every rack and wall.
 import {BAY,HEIGHT,SLOTS,bayCount,bound,slotOf} from './aisle-plan.js?v=7';

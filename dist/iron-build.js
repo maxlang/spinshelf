@@ -421,6 +421,7 @@ export function buildIron({plan,instep,colors,shape}){
     const brim=tip*(1-taper(.36,.64,a))*8;
     return [x+h*(.78-.45*toe)-brim,y-h*(.2+.81*toe)-brim*.6,z+s*h*(.72-.41*toe)];
   }
+  const panels={};
   for(const s of [-1,1]){
     // The last few rings roll under. The inner and forward cuts have
     // thickness even when looking into the opening from the toe.
@@ -464,6 +465,7 @@ export function buildIron({plan,instep,colors,shape}){
       for(let j=19;j<=20;j++)d[j]=d[j-1]+hypot(...sub(strip(i,j),strip(i,j-1)));
       return d;
     });
+    panels[s]={first:V.length,offset:I.length,columns:arc.length};
     grid(arc.length-1,20,(u,t,i,j)=>strip(i,j),(_,u,t)=>{
       const i=Math.round(u*(arc.length-1));
       return fabric(FACING,along[i][Math.round(t*20)],(arc[i]-.3)/.78);
@@ -484,6 +486,46 @@ export function buildIron({plan,instep,colors,shape}){
     },
       (_,u,t)=>shape?color([136,72,43],.95-.64*t):color(dark,.98-.65*t));
   }
+  // Mount against the triangles of the finished facing, including the
+  // curl near the last eyelet. Rows after the fold turn under the panel.
+  function seatFitting({first,offset,columns},P,A,D,N,hook){
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const foldRow=18,local=V.slice(first,first+(foldRow+1)*columns).map(({p})=>{
+      const r=sub(p,P);
+      return [dot(r,A),dot(r,D),dot(r,N)];
+    });
+    const faces=[];
+    for(let j=offset;j<offset+6*foldRow*(columns-1);j+=3){
+      const a=local[I[j]-first],b=local[I[j+1]-first],c=local[I[j+2]-first];
+      // The widest piece is the leather impression, radius 15.
+      if(min(a[0],b[0],c[0])>16||max(a[0],b[0],c[0])<-16||
+         min(a[1],b[1],c[1])>16||max(a[1],b[1],c[1])<-16)continue;
+      faces.push([a,sub(b,a),sub(c,a)]);
+    }
+    function surface(x,y){
+      for(const [[u,v,h],a,b] of faces){
+        const d=a[0]*b[1]-a[1]*b[0];
+        if(abs(d)<1e-6)continue;
+        const f=((x-u)*b[1]-(y-v)*b[0])/d,g=((y-v)*a[0]-(x-u)*a[1])/d;
+        if(f>=-1e-5&&g>=-1e-5&&f+g<=1.00001)return h+f*a[2]+g*b[2];
+      }
+      throw Error('Review fitting outside leather facing');
+    }
+    // Fit a plane to evenly spaced samples around the rim. Keep the
+    // underside in contact and ease the visible metal toward this plane.
+    const radius=13.45,count=20;
+    let h0=0,du=0,dv=0;
+    for(let j=0;j<count;j++){
+      const x=cos(TAU*j/count),y=sin(TAU*j/count),z=surface(radius*x,radius*y);
+      h0+=z/count;du+=2*x*z/(radius*count);dv+=2*y*z/(radius*count);
+    }
+    return (x,y,h)=>{
+      const fit=h0+du*x+dv*y,actual=surface(x,y);
+      const correction=actual+clamp(fit-actual,-.65,.95)*taper(-.4,1.8,h);
+      // Leave measured hole centers and cord clearance under hooks alone.
+      return h+correction*taper(.5,6,hypot(x,y))*(hook?1-taper(3,11,h):1);
+    };
+  }
   // Construct each fitting in the coordinate system of its own piece
   // of leather. A is outward across the facing, D down toward the toe.
   const laceLevels=shape?[1,2,3,4,5,6,7]:[.87,2.23,3.48,4.63,5.64,6.73,7.88];
@@ -495,14 +537,15 @@ export function buildIron({plan,instep,colors,shape}){
     let N=norm(cross(A,slope));if(N[0]<0)N=N.map(x=>-x);
     const D=norm(sub(slope,A,A.reduce((s,x,i)=>s+x*slope[i],0)));
     const world=(x,y,h)=>plus(plus(plus(P,A,x),D,y),N,h);
-    const hook=index<3;
+    const hook=index<3,seat=seatFitting(panels[side],P,A,D,N,hook);
     function spin(rows,n,kind=NICKEL,lip=false){
       grid(n,rows.length-1,(u,v,i,j)=>{
         const [rad,h]=rows[j],x=cos(TAU*u),y=sin(TAU*u);
+        if(!lip)return world(rad*x,rad*y,seat(rad*x,rad*y,h));
         // The folded tongue extends inwards over the cord. Flatten the
         // end of the lip and saddle it gently between its two corners.
-        const bend=lip?taper(.36,.78,-x)*taper(3,11,rad):0;
-        if(shape&&lip)return world(rad*x-bend*(3+7*y*y),rad*y*(1-.28*bend),h-bend*3);
+        const bend=taper(.36,.78,-x)*taper(3,11,rad);
+        if(shape)return world(rad*x-bend*(3+7*y*y),rad*y*(1-.28*bend),h-bend*3);
         return world(rad*x-bend*(.5+12.4*y*y),rad*y,h-bend*(1.26+2.6*y*y));
       },(p,u,v)=>fabric(kind,u,rows[Math.round(v*(rows.length-1))][2]*(shape&&!hook&&kind===NICKEL?.69:1)),true);
     }
@@ -514,8 +557,8 @@ export function buildIron({plan,instep,colors,shape}){
       spin([[.1,11,.24],[9.8,11.1,.34],[11.6,11.5,.65],[12,12.9,.98],
         [11.6,14,1],[9.1,16.5,1],[5.6,18,1],[2.4,18.55,1],[.05,18.65,1]],30,NICKEL,true);
     }else{
-      spin([[13.45,-1,.25],[13.5,1,shape?.47:.68],[12.9,2.25,shape?.82:.98],[11.5,3.17,1],
-        [9.7,3.2,1],[8.2,2.55,shape?.77:.95],[7.65,1.35,shape?.36:.52],[7.5,-1,.15]],shape?32:21);
+      spin([[13.45,-1,.25],[13.45,.82,shape?.43:.54],[12.7,1.85,shape?.82:.98],[11.5,2.52,1],
+        [9.7,2.64,1],[8.2,2.26,shape?.77:.95],[7.65,1.35,shape?.36:.52],[7.5,-1,.15]],shape?32:21);
       spin([[7.8,1.27,.1],[6.55,1.3,.38],[.05,1.46,.16]],14,THROAT);
     }
     return {world,A,D,N,hook};
@@ -572,7 +615,9 @@ export function buildIron({plan,instep,colors,shape}){
     const lift=taper(2,6,index);
     const offset=shape?(bar&&index===6?7:bar?9:sign>0?7:14):bar?8:sign>0?6.5:16;
     const mid=plus(start,sub(end,start),.5);
-    const h=offset+2.9+1.1*cos(index*2.1+sign);
+    // The final crossing of the flat lace rests lower with its newly
+    // seated rims. Move both strands equally, keeping the bar and holes.
+    const h=offset+2.9+1.1*cos(index*2.1+sign)-(shape&&index===5?1:0);
     const crest=plus(mid,[1-.39*lift,-.30-.71*lift,0],h);
     // Two cubic curves meet with the same tangent. For an eyelet the
     // cord initially exits the hole almost perpendicular to the leather.

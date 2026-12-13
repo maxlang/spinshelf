@@ -1,21 +1,22 @@
 import {motionQuality,motionScale,tiers,modes} from './motion-quality.js';
 import {turntable} from './turntable.js?v=17';
-import {photoLayer,photoViewport,clampPhotoView} from './iron-snap.js?v=20';
-import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection} from './photo-tour.js?v=20';
+import {photoLayer,photoViewport,orientedCrop,clampPhotoView} from './iron-snap.js?v=21';
+import {photoTour,photoRail,photoFrames,glide as glideCamera,projectionToView,destination,targetAtAngle,detailProjection,referenceProjection,soleWindow} from './photo-tour.js?v=21';
 import {series} from './series.js';
+import {catalog as edc} from './carry-model.js';
 import {projectedBounds,frameBounds,limitPan,magnify,maxZoom} from './inspection.js?v=10';
 import {aisleFiles,aisleRecords,thumbnailQueue} from './walk-import.js?v=7';
-import {createAisle,displaySequence} from './aisle.js?v=17';
-import {compactAisle} from './aisle-canvas.js?v=17';
+import {createAisle,displaySequence} from './aisle.js?v=21';
+import {compactAisle} from './aisle-canvas.js?v=21';
 import {gesture,decide,viewerGesture,HOLD_MS,viewAngle,packRows,updateLanes} from './gestures.js?v=20';
 import {paths} from './icons.js';
 import {defaults,records,initial,readLists,groups,metrics,sorted,shelfRows,manualLayout,arrange,swapSlots,moveTo,removeList,money,percent} from './collections.js?v=17';
 import {body,grabBody,stepBody,clamp} from './dynamics.js';
-import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=18';
+import {preview,decodeSheet,buildBoot,drawBoot} from './boot-model.js?v=21';
 import {aim,closeups,inspecting} from './iron-views.js?v=17';
-import {fits,hasFit} from './boot-fits.js?v=17';
-import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=18';
-import {openPhotos} from './iron-photos.js?v=17';
+import {fits,hasFit} from './boot-fits.js?v=21';
+import {loadFitted,finishIron,refineIron,seamDetail,soleDetail,releaseIron} from './iron.js?v=21';
+import {openPhotos} from './iron-photos.js?v=21';
 import {studio} from './studio.js';
 const $=id=>document.getElementById(id);
 const compact=compactAisle(navigator,innerWidth,new URLSearchParams(location.search).get('lite')==='1');
@@ -202,7 +203,7 @@ async function loadAngles(){
     heels=await decodeSheet('heel');
     views=front;
     try{
-      builder=new Worker(new URL('boot-worker.js?v=18',import.meta.url),{type:'module'});
+      builder=new Worker(new URL('boot-worker.js?v=21',import.meta.url),{type:'module'});
       builder.onmessage=e=>haveModel(e.data.tile,e.data.model);
       builder.onerror=e=>{
         e.preventDefault();builder?.terminate();builder=null;working=false;
@@ -565,7 +566,35 @@ function toggleImport(on){
   if(!on)keepFilter='';
   trayButtons();
 }
+// Display the same products in the walkable store, keeping the boot
+// resale sample and imported files independent of catalog previews.
+function openGear(){
+  if(temporary)return;
+  incoming=edc.map(item=>({
+    id:'gear-'+item.id,gear:item,name:item.name==='Blacksmith'?item.name+' '+fits[item.id].sku:item.name,temporary:true,
+    src:item.src??sprites[item.tile].toDataURL()
+  }));
+  for(const r of incoming)catalog.set(r.id,r);
+  importQueue={photo:r=>r.src,constrain(){},close(){}};
+  $('walk').setAttribute('aria-label','Walk down the everyday carry aisle');
+  $('bootTitle').textContent='EDC aisle';document.title='EDC aisle — Spinshelf';
+  $('exitUpload').textContent='Boot aisle';
+  $('sortFile').options[0].textContent='Shelf order';
+  document.querySelector('.dragTip b').textContent='Drag to swap or save';
+  document.querySelector('.dragTip span').textContent='Tap to see gear';
+  toggleImport(true);zoomControl();resetWalk=true;
+  const u=new URL(location.href);u.searchParams.set('gear','1');
+  window.history.replaceState(window.history.state,'',u);
+}
 function removeImported(){
+  if(incoming[0]?.gear){
+    const u=new URL(location.href);u.searchParams.delete('gear');
+    window.history.replaceState(window.history.state,'',u);
+    $('walk').setAttribute('aria-label','Walk down the boot aisle');
+    $('bootTitle').textContent='Boot aisle';document.title='Boot aisle — Spinshelf';
+    $('exitUpload').textContent='Close catalog';
+    $('sortFile').options[0].textContent='File order';
+  }
   importQueue?.close();importQueue=null;
   for(const r of incoming)catalog.delete(r.id);
   incoming=[];inspected=null;
@@ -586,6 +615,18 @@ function inspectImported(r){
   const url=importQueue.photo(r);
   $('incomingImg').hidden=!url;if(url)$('incomingImg').src=url;
   $('incomingNote').textContent=url?'Imported photo · Saved picks last until you leave this catalog.':url===null?'No preview. Check the image link and cross-origin access.':'Loading photo…';
+  if(r.gear){
+    const g=r.gear;
+    $('incomingNote').textContent=g.finish+' · '+(g.group==='Boots'?'Boot preview':'Concept illustration')+' · Picks last for this visit.';
+    const lay=node('a','layFromAisle','Add to EDC flat lay');
+    lay.href='carry.html?add='+g.id;
+    $('incomingLink').append(lay);
+    if(g.group==='Boots'){
+      const inspect=node('a','layFromAisle','Inspect in 3D');
+      inspect.href='./?boot='+g.id+'&expand=1#boots';
+      $('incomingLink').append(inspect);
+    }
+  }
   const picks=$('incomingLists');picks.replaceChildren();
   for(const list of collection.lists){
     const selected=savedList(r.id)===list;
@@ -605,16 +646,16 @@ function fileRows(){
 function importedWalk(){
   $('fileManual').disabled=!collection.fileOrder;
   const set=fileRows().filter(r=>!keepFilter||collection.saved[r.id]===keepFilter);
-  $('demoStatus').textContent=set.length+' imported · This visit';
+  $('demoStatus').textContent=set.length+(incoming[0]?.gear?' items · EDC':' imported · This visit');
   $('emptyWalk').hidden=set.length>0;
-  $('clearWalk').textContent='Show all imported pairs';
-  const rows=set.map(r=>({r,family:keepFilter?collection.lists.find(l=>l.id===keepFilter)?.title:'Your catalog'}));
+  $('clearWalk').textContent=incoming[0]?.gear?'Show all gear':'Show all imported pairs';
+  const rows=set.map(r=>({r,family:keepFilter?collection.lists.find(l=>l.id===keepFilter)?.title:(r.gear?'Everyday carry':'Your catalog')}));
   aisle.show(rows,resetWalk);resetWalk=false;
 }
 $('incomingItem').onclose=()=>{inspected=null;};
 $('importButton').onclick=()=>{$('importProblem').textContent='';$('loadAisle').showModal();};
 $('sortFile').onchange=()=>{resetWalk=true;updateWalk();};
-$('exitUpload').onclick=()=>{removeImported();resetWalk=true;repaint();};
+$('exitUpload').onclick=()=>{removeImported();zoomControl();resetWalk=true;repaint();};
 $('aisleForm').onsubmit=async e=>{
   e.preventDefault();
   const files=$('fileItems').files,json=$('walkJson').value.trim();
@@ -680,7 +721,7 @@ function initWalk(){
     visible:set=>importQueue?.constrain(set),
     badge:r=>savedList(r.id),
     metric:r=>r.temporary?'':metrics[state.metric].show(r),
-    caption:r=>r.temporary?'Imported photo':r.brand+' · '+metrics[state.metric].show(r)+' '+metrics[state.metric].name,
+    caption:r=>r.temporary?(r.gear?.finish??'Imported photo'):r.brand+' · '+metrics[state.metric].show(r)+' '+metrics[state.metric].name,
     select:r=>r.temporary?inspectImported(r):detail(r),
     hold:(r,pick,e)=>{startDrag(tiles.get(r.id)||{el:pick.canvas,r},e,pick);return true;}
   });
@@ -701,12 +742,18 @@ function initWalk(){
     (active?navLink:shelfLink).setAttribute('aria-current','page');
     if(active){
       waiting=[];desktopArt();
+      if(new URLSearchParams(location.search).get('gear')==='1')openGear();
       if(ready)updateWalk();
     }else{aisle.hide();layout(false);rack.scrollTop=lastShelfTop;}
     zoomControl();
   };
   window.addEventListener('hashchange',route);
   function syncSize(){
+    if($('aisleCount').value==='gear'){
+      $('aisleCount').value=String(walkSize);
+      if(walking&&!temporary){openGear();updateWalk();}
+      return;
+    }
     const next=Number($('aisleCount').value);
     if(next===walkSize||temporary)return;
     walkSize=next;resetWalk=true;walkLarge=false;zoomControl();
@@ -721,7 +768,7 @@ function initWalk(){
 function zoomControl(){
   const large=walking?walkLarge:enlarged,b=$('enlarge');
   toggle(b,large);b.innerHTML=sym(large?'ZoomOut':'ZoomIn');
-  b.title=b.ariaLabel=large?'Fit more boots':'Larger boots';
+  b.title=b.ariaLabel=temporary?(large?'Fit more items':'Larger items'):(large?'Fit more boots':'Larger boots');
 }
 $('enlarge').onclick=()=>{
   if(walking){walkLarge=!walkLarge;aisle.setZoom(walkLarge?1.32:1);}
@@ -1182,7 +1229,8 @@ function startViewer(r,model){
         if(!inheritedFraming&&!(locked?.presentation==='aligned'&&locked.crop.detail))limitPan(view,frame,W,H);
         if(snapMode&&!locked&&!transition)showGuides();
         guides.hidden=!snapMode||!!locked||!!transition;
-        projection=locked?.presentation==='aligned'&&locked.crop.detail?detailProjection(locked,model.mesh.v,view,W,H):
+        projection=locked?.presentation==='reference'?referenceProjection(locked,model.mesh.v,locked.photoView,W,H):
+          locked?.crop.detail?detailProjection(locked,model.mesh.v,view,W,H):
           {yaw:angle,pitch,size:frame.scale*view.zoom,x:frame.x*view.zoom+view.x,y:frame.y*view.zoom+view.y};
         if(transition)projection=glideCamera(transition.from,projection,transition.q);
         if(hardware){
@@ -1217,7 +1265,13 @@ function startViewer(r,model){
       shadow.style.width=Math.abs(tx-hx)+base*.64+'px';
       shadow.style.transform='translate(-50%,-50%) rotate('+Math.atan((hy-ty)*(hx-tx)/((hx-tx)**2+base*base*.044))+'rad)';
       if(!transition){
-        const ground=photo.show(W/2+view.x,floor+view.y,frame.w*view.zoom,frame.h*view.zoom,activeView());
+        let soleFit;
+        if(locked?.crop.polar===-1){
+          locked.native??=projectedBounds(model.mesh.v,locked.crop.polarYaw,locked.pitch);
+          soleFit=soleWindow(locked,locked.native,projection);
+        }
+        const ground=photo.show(W/2+(soleFit?.x??view.x),floor+(soleFit?.y??view.y),
+          soleFit?.w??frame.w*view.zoom,soleFit?.h??frame.h*view.zoom,activeView());
         if(hand?.intent.mode==='carry'&&port.classList.contains('photographic'))$('photoBadge').textContent='3D · Release for photo';
         if(ground){
           shadow.style.left=ground.x+'px';shadow.style.top=ground.y+'px';
@@ -1247,13 +1301,13 @@ function startViewer(r,model){
       if(start){
         start.x*=ratio;start.y*=ratio;
         if(locked.crop.detail||locked.crop.scene){
-          const aspect=locked.crop.box[2]/locked.crop.box[3];
+          const aspect=orientedCrop(locked).aspect;
           const photoScale=Math.min(W/aspect,H)/Math.min(oldW/aspect,oldH);
           view.x=start.x*z+pan.x*photoScale;view.y=start.y*z+pan.y*photoScale;
         }
       }
       if(locked?.presentation==='reference'){
-        const aspect=locked.crop.box[2]/locked.crop.box[3];
+        const aspect=orientedCrop(locked).aspect;
         const next=photoViewport(locked,W,H),before=photoViewport(locked,oldW,oldH);
         const photoScale=Math.min(next.width/aspect,next.height)/Math.min(before.width/aspect,before.height);
         locked.photoView.x*=photoScale;locked.photoView.y*=photoScale;
@@ -1271,9 +1325,8 @@ function startViewer(r,model){
     if(full){back3D.hidden=true;guides.hidden=!snapMode;}
   }
   function continue3D(){
-    // A registered close-up can use a different camera than its tour
-    // direction. Start a new gesture from the image actually on screen.
-    if(full&&(locked&&locked.presentation!=='reference'||transition)&&projection){
+    // Preserve the displayed camera, including a partially completed glide.
+    if(full&&(locked||transition)&&projection){
       angle=projection.yaw;pitch=projection.pitch;
       const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
       view=projectionToView(projection,box);focus=null;inheritedFraming=true;
@@ -1283,7 +1336,7 @@ function startViewer(r,model){
   function activeView(){return locked?.presentation==='reference'?locked.photoView:view;}
   function fitZoom(){return locked?.presentation==='aligned'&&locked.crop.detail?locked.start.zoom:1;}
   function constrainPhoto(current){
-    const viewport=photoViewport(locked,W,H),aspect=locked.crop.box[2]/locked.crop.box[3];
+    const viewport=photoViewport(locked,W,H),aspect=orientedCrop(locked).aspect;
     return clampPhotoView(locked.start,current,viewport.width,viewport.height,aspect);
   }
   function rememberPose(){
@@ -1342,13 +1395,11 @@ function startViewer(r,model){
   function jumpPhoto(target){
     if(!target)return;
     const saved=locked?returnPose:rememberPose();
-    if(target.presentation==='reference'){
-      continue3D();returnPose=saved;spin=false;panning=false;updatePlay();autoFocus();
-      snap(true,targetAtAngle(target,angle));syncControls();return;
-    }
     free();returnPose=saved;spin=false;updatePlay();autoFocus();
     inheritedFraming=false;
-    const to=targetAtAngle(target,target.yaw==null?(H>W?-target.pitch:0):angle);
+    // Keep the user's roll when they are already above or below the boot.
+    const polar=target.yaw==null&&Math.abs(target.pitch-pitch)>.61;
+    const to=targetAtAngle(target,polar?(H>W?-target.pitch:0):angle);
     angle=to.yaw;pitch=to.pitch;focus=to.focus;
     if(focus)centerDetail();
     else view={zoom:1,x:0,y:0};
@@ -1368,7 +1419,7 @@ function startViewer(r,model){
       to.start??={...view};
     }
     photo.load(to);
-    if(to.presentation==='aligned'&&!immediate&&!reduced.matches&&projection)
+    if(!immediate&&!reduced.matches&&projection)
       transition={from:projection,start:performance.now(),q:0};
   }
   function syncControls(){
@@ -1590,7 +1641,7 @@ function startViewer(r,model){
       const saved=returnPose,box=frameBounds(projectedBounds(model.mesh.v,saved.angle,saved.pitch),W,H);
       pose={...saved,focus:saved.focus?.[0],panning:false,
         view:{zoom:saved.view.zoom,x:saved.view.x*box.scale,y:saved.view.y*box.scale}};
-    }else if(locked&&locked.presentation!=='reference'&&projection){
+    }else if(locked&&projection){
       const box=frameBounds(projectedBounds(model.mesh.v,projection.yaw,projection.pitch),W,H);
       pose={angle:projection.yaw,pitch:projection.pitch,view:projectionToView(projection,box),
         focus:undefined,panning:false,inheritedFraming:true};
@@ -1600,7 +1651,7 @@ function startViewer(r,model){
   for(const el of document.querySelectorAll('#angleButtons button,#inspectTools button'))el.disabled=false;
   if(photoButton&&!full){photoButton.remove();$('photoBadge').remove();$('checkPhoto').remove();}
   if((resume?.expanded??(options.get('expand')==='1'))&&full)focusView(true);
-  if(firstView==='sole'){angle=H>W?Math.PI/2:0;pitch=-Math.PI/2;}
+  if(firstView==='sole'||firstView==='top'){pitch=(firstView==='sole'?-1:1)*Math.PI/2;angle=H>W?-pitch:0;}
   function centerDetail(){
     const box=frameBounds(projectedBounds(model.mesh.v,angle,pitch),W,H);
     const zoom=clamp(Math.min(W*focus[6],H*(focus[7]??Infinity))/box.scale,1,maxZoom);
@@ -1636,16 +1687,18 @@ function startViewer(r,model){
   resume=null;
   let chosen;
   if(startTarget&&snapMode){
-    chosen=targetAtAngle(startTarget,angle);
-    angle=chosen.yaw;pitch=chosen.pitch;
+    chosen=targetAtAngle(startTarget,startTarget.crop.polar&&!photoStart?(H>W?-startTarget.pitch:0):angle);
+    angle=chosen.yaw;pitch=chosen.pitch;focus=chosen.focus;
+    if(focus&&!photoStart)centerDetail();
     if(photoStart)chosen.start={...photoStart};
   }
+  if(full&&snapMode)rail.enable(true);
   snap(true,chosen);syncControls();
   draw(performance.now());$('modelPoster').hidden=true;updatePlay();
   if(full){
     v.abort=new AbortController();
     if($('ironBench')){
-      import('./iron-timing.js?v=18').then(({timingPanel})=>{
+      import('./iron-timing.js?v=21').then(({timingPanel})=>{
         if(v!==viewer)return;
         timingPanel($('ironBench'),v.abort.signal,rebuilt=>{
           model.mesh=rebuilt.mesh;model.rear=rebuilt.rear;model.frontUV=rebuilt.frontUV;
@@ -1739,6 +1792,7 @@ function detail(r){
     <div class="retentionLine"><span style="width:${r.kept*100}%"></span></div>
     <p class="range">${r.sales.length} gently used sales · ${money(r.min)} to ${money(r.max)}</p>
     <div id="detailLists" aria-label="Save to a list"></div>`}
+    <a class="layBoot" href="carry.html?add=${r.id}">${sym('Backpack')}Add to EDC flat lay</a>
     <div class="specGroup"></div>
     ${r.unranked?'':`<details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>`}
     <div class="source"></div>
@@ -1786,7 +1840,7 @@ function detail(r){
 }
 $('details').onclose=()=>{
   const current=new URL(location.href);
-  if(hasFit(current.searchParams.get('boot'))){
+  if(catalog.has(current.searchParams.get('boot'))){
     for(const key of ['boot','view','bench','snap','expand'])current.searchParams.delete(key);
     window.history.replaceState(window.history.state,'',current);
   }
@@ -1851,6 +1905,6 @@ async function setup(){
   initWalk();
   ready=true;$('bootLoad').hidden=true;repaint();
   const boot=new URLSearchParams(location.search).get('boot');
-  if(hasFit(boot))detail(catalog.get(boot));
+  if(catalog.has(boot)&&!catalog.get(boot).temporary)detail(catalog.get(boot));
 }
 setup().catch(()=>{$('bootLoad').textContent='The boots did not load. Refresh the shelf to try again.';});

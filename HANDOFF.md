@@ -1,5 +1,32 @@
 # Spinshelf handoff · December 12, 2026
 
+## v21 · Everyday carry and photo registration
+
+[Build a flat lay](https://spin-shelf-studio.maxlang.chatgpt.site/carry.html) · [Walk the EDC aisle](https://spin-shelf-studio.maxlang.chatgpt.site/?gear=1#aisle) · [Compare photos](https://spin-shelf-studio.maxlang.chatgpt.site/quality.html) · [Black Prairie opening](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&view=collar&expand=1&snap=1#boots)
+
+### Store
+
+The flat lay uses three starting arrangements, an empty table, five surfaces, 12 new concept illustrations and all 14 boot choices. The EDC aisle and boot detail pages link into the same editable table. The boot resale sample and existing shelf stay intact. The local key `spinshelf.carry.v1` stores the layout. Aisle picks are temporary. The 2400 × 1800 export uses only local artwork. Original product photos load from their hosts on demand in the viewer and audit.
+
+### Photo behavior
+
+- A tap chooses a photo. Releasing a turn never chooses one. Hold to compare, drag to keep turning from the displayed comparison, or use Back to 3D to restore the orbit saved before the first photo. Two fingers pan and pinch. One finger turns unless Pan is explicitly selected. Changing leather restores the explored pose.
+- Black Prairie and Amber Harness have opposite native top orientations. Measure the photographed length and center in the source crop. Rotate these with the orbit and use the projected rectangle for zoom, pan limits and resize. The sole's camera scale also follows the roll. Registered details use the actual parent angle.
+- Opening and other independent close-ups have separate camera estimates. In particular 3345 Opening is a side view of the foreground boot. The rear boot, tied state, tongue, lace paths and shaft geometry can differ. Review these with the draggable divider.
+
+### Review results
+
+| Model | Whole | Detail | Reference | Whole outline overlap | Exposed base samples before → after |
+|---|---:|---:|---:|---:|---:|
+| Iron Ranger 8111 | 7 | 8 | 7 | 90.7–97.4% | 352 → 0 of 1,104 |
+| Black Prairie 3345 | 4 | 6 | 13 | 92.6–95.4% | 412 → 0 of 1,456 |
+| Copper 3343 | 4 | 7 | 11 | 94.7–96.1% | 496 → 0 of 1,456 |
+| Briar 3340 | 4 | 9 | 7 | 94.6–95.8% | 487 → 0 of 1,456 |
+
+All 87 photo and render pairs were reviewed. Whole silhouette intersection over union uses a 420 px square and a 50% alpha threshold, including three mirrored views. The metric only covers framing and shape, and the photos also inform the fit. It is not a held-out reconstruction benchmark. The 56 hardware bases were seated against the finished leather. Check low angles near the lower laces and rear seams for differences between the texture and modeled leather.
+
+The twelve shelf previews were also rebuilt and checked at six angles. Upward-facing interior surfaces beneath tall pull tabs now take a shaded edge tone. The ten boots without a fitted model have no photographed tread. Desktop and phone-width browser checks include 390 × 844 and 320 × 640. Physical iPhone multi-touch and frame rate are still unverified. See README for audit replay commands.
+
 ## v20 · Drag back into 3D
 
 Start with the [Blacksmith viewer](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&snap=1#aisle) or [Iron Ranger viewer](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=iron&expand=1&snap=1#aisle). Select a photo, then drag it to resume turning.

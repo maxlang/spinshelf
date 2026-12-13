@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+  <title>Photo quality audit — Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="stylesheet" href="quality.css">
+  <script type="module" src="quality.js"></script>
+</head>
+<body>
+<header>
+  <a href="./" class="brand"><img src="assets/spin.svg" alt="" width="35" height="35">Spinshelf</a>
+  <nav aria-label="Store"><a href="carry.html">EDC</a><a href="./#boots">Boots</a><a href="./?gear=1#aisle">Aisle</a></nav>
+</header>
+<main>
+  <h1>Photo quality audit</h1>
+  <p>Compare all 87 photo views across four fitted boots. Each render shows the camera angle you get when you start turning the boot.</p>
+  <div class="controls">
+    <select aria-label="Boot" id="boot"></select>
+    <select aria-label="Photo view" id="view"></select>
+    <div class="step"><button id="prev" aria-label="Previous photo">←</button><span id="count"></span><button id="next" aria-label="Next photo">→</button></div>
+  </div>
+  <div id="pair" class="compare">
+    <label id="split" hidden>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal source photo over 3D render">
+      <span aria-hidden="true">↔</span>
+    </label>
+    <figure>
+      <div class="square"><div id="actual"></div><span id="problem" role="status"></span></div>
+      <figcaption><a id="source" target="_blank" rel="noopener">Source photo ↗</a></figcaption>
+    </figure>
+    <figure>
+      <div class="square"><canvas width="420" height="420" id="render" aria-label="3D reconstruction"></canvas><span id="status" role="status"></span></div>
+      <figcaption>3D reconstruction</figcaption>
+    </figure>
+  </div>
+  <div class="modes">
+    <button id="toggle" aria-pressed="false" aria-controls="pair">Slide to compare</button>
+    <span id="hint" hidden>Drag across the image</span>
+  </div>
+  <div class="result" aria-live="polite">
+    <div><strong id="kind"></strong><p id="description"></p></div>
+    <a id="inspect">Inspect in 3D →</a>
+  </div>
+  <section>
+    <h2>How closely the shapes match</h2>
+    <p>Of the 49 aligned views, 19 show a complete outline and 30 zoom in on a detail. The other 38 are reference photos. They may show another pair, different lacing or an angle the model can only approximate.</p>
+    <table>
+      <thead><tr><th>Boot</th><th>Aligned</th><th>Reference</th><th>Outline overlap</th></tr></thead>
+      <tbody id="summary"></tbody>
+    </table>
+    <p class="fine">For each full outline, we divided the area covered by both silhouettes by the area covered by either one, at 420 × 420 pixels. The 19 scores include three mirrored views. This measures framing and shape only. It cannot tell you whether the stitching, leather or tread is accurate.</p>
+  </section>
+  <section>
+    <h2>What changed</h2>
+    <h3>Top and opening</h3>
+    <p>The Black Prairie top photo arrived toe-down. It now turns with the boot. For the opening, we used the positions of the hooks and eyelets to match the angle of the camera looking in from the side.</p>
+    <h3>Eyelets and hooks</h3>
+    <p>We checked 5,472 points around the bases of 56 metal fittings. Before the repair, 1,747 points sat above the leather. After reshaping the bases to follow the leather, all 5,472 sit against or inside it. The raised metal rims are intentional.</p>
+    <h3>Close-ups</h3>
+    <p>Aligned details now share the camera angle of the wider view they came from. In the boot viewer, hold a photo to compare. Drag to turn the boot, or use two fingers to pan and zoom.</p>
+  </section>
+  <section>
+    <h2>Where the model still differs</h2>
+    <p>Check the rear seam, the leather below the laces and the edges of the sole at low angles. These surfaces are partly inferred. Loose tongues, individual laces and the shape of the opening can shift between a studio shot and 3D.</p>
+    <p>We checked all twelve shelf previews at six angles each. Two preview tiles open a fitted boot. The ten others use three illustrated angles each, with simpler shading inside the collar and under the sole. The twelve new carry items are illustrations for arranging a flat lay. The sizes in a layout are adjustable and do not represent real measurements.</p>
+    <p class="fine">The viewer loads product photography from its original hosts. If a photograph is unavailable, the boot can still render with a simpler finish. Browser checks include phone-sized layouts. Testing on a physical iPhone is still pending.</p>
+  </section>
+</main>
+</body>
+</html>

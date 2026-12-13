@@ -1,5 +1,5 @@
 import {BAY,WIDTH,HEIGHT,SLOTS,bound,bayCount,windowBays,slotOf} from './aisle-plan.js?v=7';
-import {createCanvasAisle} from './aisle-canvas.js?v=17';
+import {createCanvasAisle} from './aisle-canvas.js?v=21';
 import {stopAt,beginSwipe,trackSwipe,destination} from './wayfinding.js';
 export * from './aisle-plan.js?v=7';
 const make=(tag,cls,text)=>{
@@ -184,7 +184,7 @@ export function createAisle(options){
     lastState=state;
     if(light){
       const more=which<getMax();
-      hint.textContent=here.face?'Tap a boot to inspect':'Tap a shelf to turn';
+      hint.textContent=here.face?(slots[0]?.r.temporary?'Tap an item to inspect':'Tap a boot to inspect'):'Tap a shelf to turn';
       second.textContent=here.face?'Drag to swap or save':more?'Swipe up to walk':which?'Swipe down to go back':'Swipe to turn';
       el('walkNav').classList.toggle('singleBay',getMax()===0);
       el('floorNext').hidden=!!here.face||!more||!!trip?.axis;
@@ -269,7 +269,7 @@ export function createAisle(options){
     const n=bayCount(slots.length);
     backdrop(n);
     // Recess the two end walls. Extend the ceiling and parquet to meet them.
-    for(const [z,rot,word] of [[(n+.46)*BAY,0,'Spinshelf'],[-1.55*BAY,180,'Boots']]){
+    for(const [z,rot,word] of [[(n+.46)*BAY,0,'Spinshelf'],[-1.55*BAY,180,slots[0]?.r.gear?'EDC':'Boots']]){
       const end=plane('endWall',0,HEIGHT/2,z,rot);
       const logo=make('img');logo.src='assets/spin.svg';logo.alt='';
       end.append(logo,make('strong','',word));world.append(end);

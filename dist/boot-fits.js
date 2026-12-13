@@ -18,9 +18,9 @@ export const blackQuarter={source:smith[2],box:[191,431,694,543],roll:-.02,
   clip:'M178 420H417L450 495H480L477 511Q480 531 475 534L477 549L475 553Q486 564 481 579L487 590L489 601L496 624Q507 620 511 638L507 638L517 648Q525 643 532 659L528 660L548 681Q557 676 565 688L560 690L579 705Q588 697 598 709L594 711L608 718C628 707 655 748 660 772L708 798Q723 803 749 802C811 779 861 835 851 885L872 885L880 918Q814 940 735 952Q668 971 534 968Q448 964 416 949Q351 914 292 912L294 954Q208 950 190 935Z'};
 const rearQuarter={source:smith[3],box:[115,431,739,546],roll:.025,scale:1.009,
   clip:'M104 420H784L785 500Q783 568 798 615C803 641 819 675 828 704C848 757 848 832 838 878L845 880L851 960Q790 983 585 970L585 928Q522 922 447 941C340 970 287 955 245 949Q152 928 118 893Z'};
-const sole={source:smith[4],box:[408,118,375,985],polar:-1};
+const sole={source:smith[4],box:[408,118,375,985],polar:-1,polarYaw:Math.PI/2};
 const poses=[
-  {label:'Side',yaw:Math.PI,pitch:.022,crop:profile},
+  {label:'Side',yaw:Math.PI-.01,pitch:-.057,crop:{...profile,scale:1.01}},
   {label:'Quarter',yaw:Math.PI-.705,pitch:.029,crop:blackQuarter},
   {label:'Back quarter',yaw:-.53,pitch:.036,crop:rearQuarter},
   {label:'Sole',pitch:-Math.PI/2,crop:sole}
@@ -68,8 +68,14 @@ function seriesPoses({gallery,frame}){
     clip:'M155 400H450L460 492L461 518L470 548L483 579L507 616L536 646L585 676Q619 690 649 737Q709 773 744 775C818 753 860 777 865 859L881 862L889 897Q805 923 710 942Q535 977 451 954C415 943 365 907 317 914L317 957Q220 960 159 940Z'};
   const rear={source:gallery[3],box:[80,431,750,552],roll:.025,scale:1.014,
     clip:'M77 425H763L761 500C760 572 775 623 794 677Q838 782 819 875L823 879V970Q788 985 554 974L554 933Q491 928 406 946Q307 975 217 947Q110 922 81 893Z'};
-  const sole={source:gallery[4],box:[413,top-4,374,span+8],polar:-1};
-  return poses.map((p,i)=>({...p,...(i===2?{yaw:-.568,pitch:-.012}:{}),crop:[profile,quarter,rear,sole][i]}));
+  const sole={source:gallery[4],box:[413,top-4,374,span+8],polar:-1,polarYaw:Math.PI/2};
+  const copper=frame.sku==='3343';
+  return [
+    {label:'Side',yaw:Math.PI-(copper?.042:.076),pitch:copper?-.012:.001,crop:{...profile,scale:1.02}},
+    {label:'Quarter',yaw:Math.PI-(copper?.781:.715),pitch:copper?.013:.029,crop:{...quarter,scale:copper?1.05:1.03}},
+    {label:'Back quarter',yaw:-.568,pitch:-.012,crop:rear},
+    {label:'Sole',pitch:-Math.PI/2,crop:sole}
+  ];
 }
 for(const item of series){
   const {id,sku,gallery:g,frame,macro,extras}=item;

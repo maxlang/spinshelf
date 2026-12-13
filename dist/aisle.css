@@ -466,3 +466,10 @@
   .detailShot .shotLabel i,#inspectTools #photoSnap i{display:none}
   #inspectTools #photoSnap{padding:0 7px}
 }
+
+/* No tilted white card behind an isolated top view. */
+#modelPort.overheadPhoto #modelPhoto{background:none;border:0;box-shadow:none}
+#modelPort.referencePhoto #modelPhoto{box-sizing:content-box}
+
+#incomingLink:has(.layFromAisle){display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#incomingLink .layFromAisle{padding:11px 16px;border-radius:24px;background:#193f37;color:white;text-decoration:none;font-weight:bold}

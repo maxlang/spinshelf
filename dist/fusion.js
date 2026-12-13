@@ -27,9 +27,14 @@ export function project(item,w,h,angle,tilt,size,out) {
       a[j+6]=v[j+8];
       // Broad softbox on the outside of the boot. Shade the insole and
       // tread at high pitch instead of showing a stretched welt there.
-      const top=ny<-.28&&v[j+1]<-.32&&u>.55;
+      // Tall pull tabs can tower over the opening. A side photograph
+      // has only background between them, so shade the upward-facing
+      // interior using the boot's edge tone instead of stretching it.
+      const top=ny<-.28&&v[j+1]<-.20&&u>.55;
       const under=ny>.47&&v[j+1]>.36;
-      if(blend)blend[j/9]=Math.min(1,Math.max(0,(ny-.28)*2.1))*Math.min(1,Math.max(0,(v[j+1]-.28)*14));
+      if(blend)blend[j/9]=top?
+        -Math.min(1,(-ny-.28)*2.5,(u-.55)*16,(-v[j+1]-.20)*22,Math.max(0,2.8-6*Math.abs(v[j+2]/item.mesh.rz))):
+        Math.min(1,Math.max(0,(ny-.28)*2.1))*Math.min(1,Math.max(0,(v[j+1]-.28)*14));
       const light=.83+.15*Math.max(0,-.45*x-.42*ny+.81*d)+.058*Math.max(0,d);
       a[j+7]=light*(top?1-.69*Math.pow(-ny,3):under?1-.52*ny*ny:1);
       a[j+8]=top||under?0:4.8*Math.max(0,1-Math.abs(x+.36)*4);
@@ -75,7 +80,8 @@ export function project(item,w,h,angle,tilt,size,out) {
           const f=fade>.999?0:((crop[A]*(1-fx)+crop[A+4]*fx)*(1-fy)+(crop[A+row]*(1-fx)+crop[A+row+4]*fx)*fy);
           const side=fade<.001?0:((crop[B]*(1-fz)+crop[B+4]*fz)*(1-fy)+(crop[B+row]*(1-fz)+crop[B+row+4]*fz)*fy);
           const ink=(1-fade)*f+fade*side;
-          out[4*at+ch]=(base?ink+(rubber[ch]-ink)*base:ink)*light+spec;
+          const tone=base<0?ink+(ink-item.photo.edge[ch]*.67)*base:base?ink+(rubber[ch]-ink)*base:ink;
+          out[4*at+ch]=tone*light+spec;
         }
         zbuf[at]=z;out[4*at+3]=255;
       }

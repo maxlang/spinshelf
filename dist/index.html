@@ -11,19 +11,20 @@
   <link rel="preload" href="assets/dmb.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/boot-profile.webp" as="image">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="boots.css?v=12">
-  <link rel="stylesheet" href="aisle.css?v=20">
-  <script type="module" src="boots.js?v=20"></script>
+  <link rel="stylesheet" href="boots.css?v=21">
+  <link rel="stylesheet" href="aisle.css?v=21">
+  <script type="module" src="boots.js?v=21"></script>
 </head>
 <body class="boots">
 <header>
   <a href="./" class="brand" aria-label="Spinshelf home"><img src="assets/spin.svg" width="43" height="43" alt="">Spinshelf</a>
   <div class="modes" aria-label="View">
+    <a href="carry.html"><i data-icon="Backpack"></i>EDC</a>
     <a id="shelfLink" href="#boots" aria-current="page"><i data-icon="Boot"></i>Boots</a>
     <a id="aisleLink" href="#aisle"><i data-icon="Aisle"></i>Aisle</a>
-    <a href="studio.html"><i data-icon="Store"></i>Store</a>
-    <a href="studio.html#spin"><i data-icon="Box"></i>3D shelf</a>
-    <a href="studio.html#photos"><i data-icon="Image"></i>Originals</a>
+    <a href="studio.html"><i data-icon="Store"></i>Studio</a>
+    <a class="studioExtra" href="studio.html#spin"><i data-icon="Box"></i>3D shelf</a>
+    <a class="studioExtra" href="studio.html#photos"><i data-icon="Image"></i>Originals</a>
   </div>
   <nav>
     <button id="explain" aria-label="How it works"><i data-icon="CircleHelp"></i><span>How it works</span></button>
@@ -36,7 +37,7 @@
     <div class="collectionTitle">
       <h1 id="bootTitle">Leather boots</h1>
       <select hidden id="aisleCount" aria-label="Aisle size">
-        <option value="0">Actual models</option><option value="100" selected>100 display pairs</option><option value="1000">1,000 display pairs</option>
+        <option value="0">Actual models</option><option value="100" selected>100 display pairs</option><option value="1000">1,000 display pairs</option><option value="gear">Everyday carry</option>
       </select><span hidden id="demoStatus"></span>
       <button id="sourceInfo" aria-label="About the resale data"><span id="totals">12 pairs · 66 sales</span><i data-icon="Info"></i></button>
     </div>
@@ -99,6 +100,8 @@
   <div class="modalHead"><h2 id="methodHeading">How this shelf works</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <p>Group the boots by a feature. Each shelf sorts independently. Choose <b>All together</b> to rank every pair, or <b>My lists</b> to move boots between your own shelves.</p>
   <p>Drag a boot onto another boot to swap places or onto Wishlist to save it. My order remembers the arrangement. Pick a price or resale sort to rank again. Swipe the labels or empty space to scroll. Tap a boot for details or a list to see its pairs. With a boot focused, use M for Maybe or W for Wishlist.</p>
+  <h3>Everyday carry</h3>
+  <p>Choose EDC to arrange gear, clothing and boots on a table. Save photo exports the layout as a PNG. Choose Everyday carry in the aisle menu to browse the same collection on shelves. You can move an item from its shelf to your flat lay.</p>
   <h3>Walk the aisle</h3>
   <p>On a phone, tap a shelf to face it, then tap a boot to inspect it. Swipe the aisle to move or turn. Tap the floor arrows to move forward. Use the slider to jump to a bay, or the arrow keys to walk and turn. Repeated display pairs share their order and list membership.</p>
   <p>The 100 and 1,000 pair demos repeat the visible models to test a full store. Saving a pair marks every copy. Choose Actual models to show each just once.</p>
@@ -110,6 +113,7 @@
   <h3>3D and privacy</h3>
   <p>The Iron Ranger 8111 and Blacksmith 3345, 3343 and 3340 have 3D models fitted to product photos. Open the Blacksmith to change leathers. Copper and Briar are outside the resale sample. The other boots use three illustrations each. All models are estimates. Open Photos to check construction details. With Photo frames on, turn to see available shots. Tap a frame or thumbnail to open a photo. Drag the photo to turn in 3D again, or hold still for a temporary comparison. Use two fingers to pan and pinch to zoom. With a mouse, Shift-drag pans. Tied pairs and mirrored views are labeled.</p>
   <p>Opening a fitted boot requests photos for leather, hardware and tread directly from the image hosts. Closing the viewer releases those textures. The optional Iron Ranger benchmark reads eight gallery photos in sequence. The browser saves your lists, selections and motion quality preference.</p>
+  <p><a class="downloadBoot" href="carry.html">Build an everyday carry flat lay</a> · <a class="downloadBoot" href="quality.html">Quality audit</a></p>
   <a class="downloadBoot" href="spinshelf-source.zip" download>Download prototype source</a>
 </dialog>
 <dialog id="filters" aria-labelledby="filtersTitle">

@@ -918,7 +918,7 @@ test('snaps use the shortest turn, mirror only the paired directions and retain 
     }
   }
   const across=nearestPhoto(-Math.PI+.04,0);
-  assert.equal(across.label,'Side');assert.ok(Math.abs(across.yaw+Math.PI)<1e-6);
+  assert.equal(across.label,'Side');assert.ok(Math.abs(across.yaw+2*Math.PI-photoPoses.find(p=>p.label==='Side'&&!p.mirror).yaw)<1e-6);
   assert.equal(nearestPhoto(.69,.12).label,'Quarter');
   assert.equal(nearestPhoto(-.6,.05).label,'Back quarter');
   assert.equal(nearestPhoto(Math.PI/2,0).label,'Front');
@@ -1577,11 +1577,15 @@ test('back quarter, heel stitching and sole inspections each have a live photo m
     const rear=tour.find(t=>t.key==='back-quarter');
     assert.equal(snapDestination(tour,rear.yaw,rear.pitch).key,'back-quarter');
     assert.equal(rear.crop.source,f.gallery[3]);
-    assert.equal(snapDestination(tour,-.96,.22).key,'heel-seam');
-    assert.equal(snapDestination(tour,-1.13,-.27,{zoom:2}).key,'heel-stack');
+    // Two details now share each source camera. Zoom and center must
+    // distinguish them without inventing different capture angles.
+    for(const key of ['heel-seam','heel-stack','tread','mark']){
+      const t=tour.find(t=>t.key===key);
+      const a=aim(t.focus,400);
+      const selected=snapDestination(tour,t.yaw,t.pitch,{zoom:2,x:a.x*2,y:a.y*2},{scale:400,x:0,y:0});
+      assert.equal(selected.key,key);
+    }
     assert.equal(snapDestination(tour,1.1,-Math.PI/2).key,'sole');
-    assert.equal(snapDestination(tour,1.1,-Math.PI/2,{zoom:2}).key,'tread');
-    assert.equal(snapDestination(tour,1.1,-1.22,{zoom:2}).key,'mark');
     for(const key of ['front','heel','toe','hardware','eyelet','braid','welt'])
       assert.ok(tour.some(t=>t.key===key));
     if(f.frame)assert.ok(tour.every(t=>!t.mirror));

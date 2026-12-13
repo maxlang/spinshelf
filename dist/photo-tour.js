@@ -1,6 +1,6 @@
 // Photo destinations are independent of fitting inputs. An alternate
 // pair or a mirrored view is identified before AND after a snap.
-import {photoPoses,cropPhoto,detailWindow} from './iron-snap.js?v=20';
+import {photoPoses,cropPhoto,detailWindow,referenceWindow,orientedCrop} from './iron-snap.js?v=21';
 import {aim} from './iron-views.js?v=17';
 import {projectedBounds} from './inspection.js?v=10';
 const half=Math.PI/2;
@@ -16,38 +16,61 @@ export function photoTour(spec){
   if(black){
     const [front,back]=spec.references;
     const tied={pair:'Tied',credit:front.credit};
-    push('front','Front',half-.055,.245,{source:front.source,box:[433,72,519,985],format:[2000,1125]},tied);
-    push('heel','Heel',-half-.044,.112,{source:back.source,box:[476,90,524,957],format:[2000,1125]},tied);
+    push('front','Front',half,.32,{source:front.source,box:[433,72,519,985],format:[2000,1125]},tied);
+    push('heel','Heel',-half,.145,{source:back.source,box:[476,90,524,957],format:[2000,1125]},tied);
     push('top','Top',undefined,half,{source:'https://www.caineclothiers.com/cdn/shop/products/redwing_3345_5_740x.jpg?v=1767494279',
-      box:[176,76,181,571],format:[740,740],polar:1},{credit:'Caine Clothiers',pair:'Tied'});
+      box:[176,76,181,571],format:[740,740],polar:1,polarYaw:half,axis:[558,1.5,-.5]},{credit:'Caine Clothiers',pair:'Tied'});
     // Keep the two staggered toes together in this shot.
-    push('pair','Pair',.24,.13,{source:front.source.replace('_Front.jpg','_Left.jpg'),
+    push('pair','Pair',.035,.06,{source:front.source.replace('_Front.jpg','_Left.jpg'),
       box:[280,0,1440,1125],format:[2000,1125],scene:true},tied);
   }
   if(spec.id==='copper'){
     const shot=n=>'https://reservesupplycompany.com/cdn/shop/products/red-wing-blacksmith-3343-'+n+'.jpg?v=1663354375';
     const tied={pair:'Tied',credit:'Reserve Supply Company'};
-    push('front','Front',half-.055,.245,{source:shot(2),box:[112,102,976,976],format:[1200,1200],scene:true},tied);
-    push('heel','Heel',-half-.044,.112,{source:shot(3),box:[176,192,417,765],format:[1200,1200]},tied);
-    push('pair','Pair',.18,.112,{source:shot(4),box:[121,345,966,644],format:[1200,1200],scene:true},tied);
+    push('front','Front',half,.145,{source:shot(2),box:[112,102,976,976],format:[1200,1200],scene:true},tied);
+    push('heel','Heel',-half,.136,{source:shot(3),box:[176,192,417,765],format:[1200,1200]},tied);
+    push('pair','Pair',.075,.067,{source:shot(4),box:[121,345,966,644],format:[1200,1200],scene:true},tied);
   }
   if(spec.id==='briar'){
     const pair=n=>({source:'https://stuf-f.com/cdn/shop/products/red-wing-blacksmith-3340-briar-oil-slick-'+n+'.jpg?v=1706332145',
       box:[0,0,1512,1512],format:[1512,1512],scene:true});
     const studio={credit:'stuf|f',pair:'Pair'};
-    push('front','Front',half-.055,.58,pair(5),studio);
-    push('heel','Heel',-1.91,.19,pair(4),studio);
+    push('front','Front',half,.65,pair(5),studio);
+    push('heel','Heel',-2.04,.19,pair(4),studio);
   }
-  // Every macro is an actual square crop of an original. Its landmark
-  // places the guide on the model; that alone does not align a photograph.
+  // Independent studio shoots. Estimate a camera from hook and eyelet
+  // centers and the outline of the foreground boot. [scale, origin X, Y]
+  // are in source pixels. Loose shafts and two-boot scenes stay references.
+  const opening={
+    black:[2.38,.39,538,474,607],
+    copper:[.63,.84,517,719,660],
+    briar:[1.88,.30,590,588,636],
+    iron:[2,.42,499,441,599]
+  }[spec.id];
+  const detailShots=new Map([[g[black?7:6],opening]]);
+  if(spec.id==='briar')detailShots.set(g[7],[2.47,1.17]);
+  // A detail of a registered view uses its actual parent camera. A
+  // reference shares direction with its shoot but has no fitted parent.
   function macro(key,label,yaw,pitch,index,x,y,size,point,z=2.3,extra={}){
     const source=typeof index==='string'?index:g[index];
     const crop={source,box:[x,y,size,size],detail:true};
     if(typeof index==='string')crop.format=extra.format??[2000,1125];
-    // The gesture's destination can be between two studio poses. For
-    // comparison use the camera that actually photographed this crop.
-    const parent=targets.find(t=>t.presentation==='aligned'&&!t.crop.detail&&!t.mirror&&t.crop.source===source);
-    push(key,label,yaw,pitch,crop,{focus:[key,yaw,pitch,...point,z],parent,
+    const shot=targets.find(t=>!t.crop.detail&&!t.mirror&&t.crop.source===source);
+    const parent=shot?.presentation==='aligned'?shot:undefined;
+    let placement;
+    if(shot){
+      yaw=shot.yaw??shot.crop.polarYaw;
+      pitch=shot.pitch;
+    }else if(detailShots.has(source)){
+      const [a,p,...camera]=detailShots.get(source);
+      yaw=a;pitch=p;
+      if(camera.length)placement=camera;
+      // The Copper opening belongs to the second boot on the left.
+      if(key==='collar'&&spec.id==='copper')placement=[496,505,497];
+    }
+    if(key==='instep')placement=black?[844,1135,519]:[552,627,597];
+    if(key==='toe'&&spec.id==='briar')placement=[896,60,368];
+    push(key,label,yaw,pitch,crop,{focus:[key,yaw,pitch,...point,z],parent,placement,
       presentation:parent?'aligned':'reference',...extra});
   }
   // In the 8111 crop the turns of the thread span about 6% more of the
@@ -73,12 +96,19 @@ export function photoTour(spec){
     }
   }
   macro('welt','Welt',-.19,-.25,3,iron?87:98,705,338,[929,903,82],2.15);
-  macro('quarter-seam','Stitching',2.94,.15,5,0,0,1200,[565,795,-110],2.18);
+  // The same slot spans a side seam, heel strip or curved counter.
+  const stitching={
+    iron:[3.1,.05,[565,713,-105],3.18],
+    black:[-1.96,.02,[252,665,-62],5.4],
+    copper:[-.94,.02,[267,724,65],4.6],
+    briar:[2.96,.09,[445,787,-108],4.15]
+  }[spec.id];
+  macro('quarter-seam','Stitching',stitching[0],stitching[1],5,0,0,1200,stitching[2],stitching[3]);
   macro('eyelet','Eyelets',2.59,.37,2,iron?369:403,iron?585:581,190,[720,756,-83],2.48);
   const hook=iron?7:black?6:spec.macro;
-  if(hook!=null)macro('hardware','Hooks',2.19,.37,hook,0,0,1200,iron?[536,550,-68]:[564,567,-62],2.27);
+  if(hook!=null)macro('hardware','Hooks',black?.99:.55,black?.20:.08,hook,0,0,1200,iron?[552,582,45]:[562,582,38],black?2.96:2.76);
   else macro('hardware','Hooks',2.19,.37,0,406,420,268,[564,567,-62],2.27);
-  if(hook!=null)macro('braid','Laces',1.78,.63,hook,iron?75:black?133:293,iron?551:black?213:489,590,[654,667,-27],2.28);
+  if(hook!=null)macro('braid','Laces',black?.99:.55,black?.20:.08,hook,iron?75:black?133:293,iron?551:black?213:489,590,black?[541,549,8]:[596,632,35],5.1);
   else macro('braid','Laces',1.78,.63,2,322,475,215,[654,667,-27],2.28);
   if(black){
     const [front,back]=spec.references,extra={pair:'Tied',credit:front.credit};
@@ -113,7 +143,7 @@ export function detailProjection(target,vertices,view,w,h){
     const point=aim(focus,size);
     return {yaw,pitch,size,x:win.x+point.x,y:win.y+point.y};
   }
-  const a=parent.yaw??half,p=parent.pitch;
+  const a=parent.yaw??parent.crop.polarYaw,p=parent.pitch;
   const bounds=projectedBounds(vertices,a,p);
   const [left,top,width,height]=parent.crop.box;
   const [x,y,span]=crop.box;
@@ -124,6 +154,60 @@ export function detailProjection(target,vertices,view,w,h){
     x:win.x+scale*(left+width/2-x-span/2)-bounds.cx*size+win.size*(1-factor)*(u-.5),
     y:win.y+scale*(top+height/2-y-span/2)-bounds.cy*size+win.size*(1-factor)*(v-.5)};
 }
+// At a pole, the whole projection rotates rigidly except for the
+// renderer's yaw-dependent focal length. An axis-aligned bounding box
+// gets longer at 45 degrees even when the actual sole does not.
+function focal(yaw){return 1+.059*Math.sin(yaw)**2;}
+function turnOffset(x,y,r){
+  return {x:x*Math.cos(r)-y*Math.sin(r),y:x*Math.sin(r)+y*Math.cos(r)};
+}
+// Fit the original sole once, then roll its center and extent with the
+// model. Leave zoom, user pan and the unrotated photo fit unchanged.
+export function soleWindow(target,native,projection){
+  const {crop,yaw}=target,[,,width,height]=crop.box;
+  const rect=orientedCrop(target);
+  const size=projection.size*focal(crop.polarYaw)/focal(yaw);
+  const center=turnOffset(native.cx*size,native.cy*size,rect.rotation);
+  const scale=Math.min(native.w/width,native.h/height)*size;
+  return {x:projection.x+center.x,y:projection.y+center.y,w:rect.w*scale,h:rect.h*scale};
+}
+// Hold and drag should reveal the photographed part at the same scale,
+// even though a second pair can only be compared approximately.
+export function referenceProjection(target,vertices,view,w,h){
+  const {yaw,pitch,focus,placement,crop}=target;
+  const win=referenceWindow(target,view,w,h);
+  let x=win.x-w/2,y=win.y-h/2,size;
+  if(crop.axis){
+    // The tied pair is narrower than the model. Match the measured
+    // toe-to-heel length and center in crop pixels, with no stretching.
+    const [length,u,v]=crop.axis;
+    const native=projectedBounds(vertices,crop.polarYaw,pitch);
+    const s=length*win.scale/native.h;
+    size=s*focal(yaw)/focal(crop.polarYaw);
+    const center=turnOffset(u*win.scale-native.cx*s,v*win.scale-native.cy*s,win.rotation);
+    x+=center.x;y+=center.y;
+  }else if(placement){
+    const [s,u,v]=placement,[left,top,width,height]=crop.box;
+    size=s*win.scale;
+    x+=(u-left-width/2)*win.scale;
+    y+=(v-top-height/2)*win.scale;
+  }else if(focus){
+    size=win.width*focus[6];
+    const at=aim(focus,size);
+    x+=at.x;y+=at.y;
+  }else{
+    const b=projectedBounds(vertices,yaw,pitch);
+    size=Math.min(win.width/b.w,win.height/b.h);
+    if(crop.scene&&target.key!=='pair'){
+      // Match the offset of the chosen boot in a two-boot scene.
+      size*=target.key==='heel'?.84:target.pair==='Pair'?.70:.78;
+      x+=win.width*(target.key==='heel'?.17:target.pair==='Pair'?-.13:-.22);
+    }
+    x-=b.cx*size;y-=b.cy*size;
+  }
+  return {yaw,pitch,size,x,y};
+}
+
 export function targetAtAngle(target,yaw){
   if(!target)return null;
   const a=yaw+wrap((target.yaw??yaw)-yaw);
@@ -149,7 +233,7 @@ export function destination(targets,yaw,pitch,view={zoom:1},frame=null,selected=
       if(!zoomed){
         // Preserve whole-product stops when the boot fits in view.
         // Tilt or turn into the intervening angles to reach the macros.
-        if(t.key==='tread'||t.key==='mark'&&pitch<-1.26)continue;
+        if(t.key==='tread'||t.key==='mark')continue;
         d+=.195;
       }else{
         d-=.18;
@@ -177,8 +261,8 @@ export function photoRail(el,targets,choose){
     b.setAttribute('aria-pressed','false');
     const hint=t.mirror?' · Mirrored':t.pair?' · '+t.pair:'';
     label.textContent=t.label;
-    b.title=t.label+hint+(t.credit?' · '+t.credit:'');
-    b.setAttribute('aria-label','Show '+t.label+' photo'+hint);
+    b.title=t.label+hint+(t.credit?' · '+t.credit:'')+(t.presentation==='reference'?' · Reference photo':' · Matched view');
+    b.setAttribute('aria-label','Show '+t.label+' photo'+hint+(t.presentation==='reference'?' · Reference':''));
     if(t.crop.detail)b.className='closeShot';
     if(t.mirror||t.pair)b.dataset.note=t.mirror?'Flip':t.pair;
     b.append(label);el.append(b);buttons.set(t.key,b);
@@ -193,6 +277,7 @@ export function photoRail(el,targets,choose){
         const c=await cropPhoto(t.crop,signal,true,downloads);
         if(signal.aborted){c.width=0;return;}
         if(t.mirror)c.style.transform='scaleX(-1)';
+        if(t.crop.polar===1&&t.crop.polarYaw===half)c.style.transform='rotate(180deg)';
         c.setAttribute('aria-hidden','true');
         buttons.get(t.key).prepend(c);
       }catch{
