@@ -1,10 +1,12 @@
 import {fits} from './boot-fits.js?v=24';
-import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=26';
+import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=28';
 import {photoTour} from './photo-tour.js';
 import {cropPhoto} from './iron-snap.js';
 import {partFits} from './fit-coefficients.js';
 import {loadMaterials} from './fit-loading.js';
 import {applyParts} from './fit-parts.js';
+import {sewFit} from './fit-laces.js';
+import {routes} from './fit-paths.js';
 import {refit} from './refit.js';
 import {views} from './fit-data.js';
 import {alignment,framing,measure,projectPoint} from './fit-camera.js';
@@ -17,15 +19,16 @@ const options=new URLSearchParams(location.search);
 const valid=(key,values)=>values.includes(options.get(key))?options.get(key):values[0];
 let id=valid('boot',['black','briar']),view=valid('view',views);
 let mode=valid('mode',['parts','refit','store','surface','camera']);
-let focus=valid('focus',['','hardware','heel','lace']);
+let focus=valid('focus',['','hardware','heel','lace','front']);
 if(focus==='hardware'||focus==='heel')view='back-quarter';
-if(focus==='lace')view='quarter';
-const macro=()=>focus==='heel'||focus==='lace';
+if(focus==='lace'||focus==='front')view='quarter';
+const macro=()=>focus==='heel'||focus==='lace'||focus==='front';
 if(macro()&&mode==='surface')mode='refit';
 const labels={'back-quarter':'Back quarter',quarter:'Front quarter',side:'Side'};
 const names={parts:'Part fit',store:'Store 3D',camera:'Camera only',refit:'Refit 3D',surface:'Photo mesh'};
 const cameraName={store:'base',camera:'calibrated',refit:'camera',surface:'camera'};
 const hot={
+  front:[Math.PI/2,.4,655,639,-7,1.28],
   heel:[-1.52,.065,235,716,-19,3.22],
   lace:[1.84,.245,770,739,-11,2.92]
 };
@@ -34,6 +37,7 @@ let optimized,playback=0;
 const last=()=>partFits[id].length-1;
 let step=clamp(Math.round(Number(options.get('step')??last())),0,last());
 if(!Number.isFinite(step))step=last();
+$('sewn').checked=options.get('sewn')!=='off';
 $('tone').checked=options.get('tone')!=='off';
 $('fixed').checked=options.get('lens')==='fixed';
 const stage=()=>partFits[id][step];
@@ -42,16 +46,20 @@ function stopReplay(){
   clearInterval(playback);playback=0;
   $('replay').textContent='Replay';
 }
+function fitStep(){
+  const state=stage();
+  applyParts(optimized,next.mesh.v,$('tone').checked?state:{...state,tones:null});
+  sewFit(optimized,next.light,$('sewn').checked?routes[id][step]:null);
+}
 function setStep(n){
   if(!optimized||!reg)return;
   step=n;
-  const state=stage();
-  applyParts(optimized,next.mesh.v,$('tone').checked?state:{...state,tones:null});
+  fitStep();
   compare=compare==='show'?'':compare;
   scoreRows();refresh();request(true);
 }
 $('step').oninput=()=>{stopReplay();setStep(+$('step').value);};
-$('tone').onchange=()=>{stopReplay();setStep(step);};
+$('sewn').onchange=$('tone').onchange=()=>{stopReplay();setStep(step);};
 $('fixed').onchange=()=>{stopReplay();setStep(step);};
 $('replay').onclick=()=>{
   if(playback){stopReplay();return;}
@@ -89,8 +97,8 @@ function reference(){
   const other=photoTour(fits[id]).find(t=>t.key===(focus==='heel'?'heel':'front'));
   const gallery=id==='briar'&&focus==='lace';
   const crop=gallery?{source:fits[id].gallery[2],box:[431,571,261,191]}:
-    {...other.crop,box:id==='briar'?[610,514,620,405]:focus==='heel'?[488,478,450,275]:[519,449,390,268]};
-  detailLabel=gallery?'Red Wing · Front quarter':other.credit+' · Tied pair';
+    {...other.crop,box:focus==='front'?(id==='briar'?[355,274,445,575]:[452,127,497,550]):id==='briar'?[610,514,620,405]:focus==='heel'?[488,478,450,275]:[519,449,390,268]};
+  detailLabel=gallery?'Red Wing · Front quarter':other.credit+' · '+(id==='briar'?'Pair':'Tied pair');
   cropPhoto({...crop,detail:true},token.signal).then(c=>{
     if(token.signal.aborted)return;
     detail=c;refresh();request();
@@ -123,7 +131,9 @@ function scoreRows(){
     const data=measure(m,reg,framing(m,pose(key)));
     if(key==='parts'){
       const iou=($('fixed').checked?stage().fixed:stage().iou)[views.indexOf(view)];
-      $('quality').textContent=labels[view]+' · '+iou.toFixed(1)+'% overlap · '+data.error.toFixed(1)+' px error';
+      $('quality').textContent=macro()?
+        (optimized.sewn?'14 lace spans · One continuous heel seam':'Original laces and photographed heel seam'):
+        labels[view]+' · '+iou.toFixed(1)+'% '+(optimized.sewn?'base ':'')+'overlap · '+data.error.toFixed(1)+' px error';
     }
     const row=document.createElement('tr');
     row.dataset.key=key;
@@ -148,14 +158,14 @@ function refresh(){
   $('progress').textContent='Step '+step+' / '+last();
   $('step').max=last();$('step').value=step;
   $('step').disabled=$('replay').disabled=!optimized;
-  $('tone').disabled=!optimized;
+  $('sewn').disabled=$('tone').disabled=!optimized;
   $('fixed').disabled=!optimized||macro();
   $('lockRow').hidden=macro();
   for(const row of $('rows').children)row.className=row.dataset.key===mode?'sel':'';
   $('explain').textContent=macro()?
-    'Switch models at the same angle. Photo shows a separate reference with a different pose.':
+    (mode==='parts'?'Toggle Laces & stitching to compare at this angle. ':'Switch models at this angle. ')+'Photo shows a separate reference in a different pose.':
     ({parts:$('fixed').checked?'The lens and angle stay at Refit 3D while the leather and hardware move. Framing still follows the boot.':
-        'Step 0 is Refit 3D. Drag the slider to see the leather, hardware and cameras move together.',
+        'Try Lace crossings or Heel seam below. Toggle Laces & stitching to see the change at any step.',
       store:'The current store model. Turn it a full 360° or isolate the camera change below.',
       camera:'The store mesh with a recalibrated lens and angle. Switch to Refit to include shape changes.',
       refit:'A full 360° model with reshaped leather and repositioned hardware. Split the view to check it against the photo.',
@@ -169,6 +179,7 @@ function refresh(){
   const query=new URLSearchParams({boot:id,view,mode});
   if(mode==='parts'){
     query.set('step',step);
+    if(!$('sewn').checked)query.set('sewn','off');
     if(!$('tone').checked)query.set('tone','off');
     if($('fixed').checked)query.set('lens','fixed');
   }
@@ -222,7 +233,7 @@ async function load(){
       finish:{...model.finish,uv:model.finish.uv.slice()}});
     current=model;next=variant;
     optimized={...variant,mesh:{...variant.mesh,v:variant.mesh.v.slice()}};
-    applyParts(optimized,next.mesh.v,$('tone').checked?stage():{...stage(),tones:null});
+    fitStep();
     setPhoto();
     const present=await loadMaterials(model,signal,slots=>finishIron(model,()=>{
       if(signal.aborted)return;
@@ -337,12 +348,12 @@ function navigate(nextView,nextFocus=''){
   if(macro()&&mode==='surface')mode='refit';
   reference();
   if(nextView!==view){view=nextView;setPhoto();}
-  else{refresh();request();}
+  else{scoreRows();refresh();request();}
 }
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>navigate(b.dataset.view);
 for(const b of document.querySelectorAll('[data-focus]'))b.onclick=()=>{
   const key=b.dataset.focus;
-  navigate(key==='lace'?'quarter':'back-quarter',focus===key?'':key);
+  navigate(key==='lace'||key==='front'?'quarter':'back-quarter',focus===key?'':key);
 };
 for(const b of document.querySelectorAll('[data-id]'))b.onclick=()=>{
   if(b.dataset.id===id)return;
@@ -353,7 +364,7 @@ function change(which){
   if(mode==='surface'||which==='surface'){
     yaw=pitch=0;
     if(macro())clearMotion();
-    if(macro()){focus='';reference();}
+    if(macro()){focus='';reference();if(reg)scoreRows();}
   }
   mode=which;if(compare!=='split')compare='';refresh();request();
 }

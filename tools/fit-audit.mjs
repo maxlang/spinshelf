@@ -5,6 +5,9 @@ import {sharp,loadModel,paired,wholeViews,sourcesIn,fits} from './patch-render.m
 import {aim} from '../dist/iron-views.js';
 import {renderIron} from '../dist/iron.js';
 import {partFits} from '../dist/fit-coefficients.js';
+import {sewFit} from '../dist/fit-laces.js';
+import {routes} from '../dist/fit-paths.js';
+import {threadPitch} from './comparison/fit-pitch.mjs';
 import {applyParts} from '../dist/fit-parts.js';
 import {refit} from '../dist/refit.js';
 import {views} from '../dist/fit-data.js';
@@ -104,10 +107,22 @@ for(const id of ['black','briar']){
   const old=await loadModel(fits[id],file),next=refit(await loadModel(fits[id],file));
   const final=partFits[id].at(-1);
   const parts=applyParts({...next,mesh:{...next.mesh,v:next.mesh.v.slice()}},next.mesh.v,final);
+  const sewn=process.argv.includes('--sewn');
+  let prior;
+  if(sewn){
+    prior={...parts,mesh:{...parts.mesh,v:parts.mesh.v.slice()}};
+    sewFit(parts,next.light,routes[id].at(-1));
+    for(const yaw of [-Math.PI/2,-1.08]){
+      const before=threadPitch(prior,yaw),after=threadPitch(parts,yaw);
+      console.log(JSON.stringify({id,yaw:+yaw.toFixed(3),before,after}));
+      if(!(after.stitches>=9&&after.pitchCV<before.pitchCV&&after.pitchCV<.26))
+        throw Error('Unexpected heel spacing');
+    }
+  }
   if(id==='black'){
     const photo=await sharp(file(fits.black.references[1].source)).ensureAlpha().raw().toBuffer();
     const target=profile(photo,2000,610,793,560,622);
-    console.log(JSON.stringify({id,heel:{base:heel(old,target),refit:heel(next,target),parts:heel(parts,target)}}));
+    console.log(JSON.stringify({id,heel:{base:heel(old,target),refit:heel(next,target),parts:heel(prior||parts,target),...(sewn?{sewn:heel(parts,target)}:{})}}));
   }
   for(const view of views){
     old.lens=null;
@@ -116,8 +131,9 @@ for(const id of ['black','briar']){
     {
       const camera=final.cameras[views.indexOf(view)];
       const {error,iou,forward}=assess(parts,reg,camera,photo,1024,new Uint8ClampedArray(1024**2*4));
-      console.log(JSON.stringify({id,view,name:'parts',camera,error:+error.toFixed(2),iou:+iou.toFixed(4),forward}));
+      console.log(JSON.stringify({id,view,name:sewn?'sewn':'parts',camera,error:+error.toFixed(2),iou:+iou.toFixed(4),forward}));
     }
+    if(sewn)continue;
     for(const name of alt){
       const model=name==='camera'?next:old;
       const camera=solve&&name!=='base'?search(model,reg,reg[name],photo):reg[name];

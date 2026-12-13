@@ -1,3 +1,4 @@
+import {skincare,carryItems,homeItems,source} from './objects.js';
 import {catalog} from './carry-model.js?v=22';
 import {records,money,percent} from './collections.js?v=17';
 
@@ -33,13 +34,13 @@ export const products=makeup.flatMap(([id,brand,name,price,area,host,shades,colo
     const suffix=id==='tint'?finish.toLowerCase().replaceAll(' ','-'):id==='eye'?encodeURIComponent(finish).replaceAll('%20','+'):'';
     return {key,id,finish,series,hues,name,price,area,brand,link:'https://'+host+suffix,src:'assets/beauty-'+key+'.webp',type:'Makeup'};
   })
-).concat(catalog.filter(x=>x.group!=='Boots'&&x.id!=='knife').map(x=>({...x,key:x.id,brand:x.group,type:'Everyday carry'})),
+).concat(skincare,carryItems,homeItems,catalog.filter(x=>x.group!=='Boots'&&x.id!=='knife').map(x=>({...x,key:x.id,brand:x.group,type:'Everyday carry'})),
 catalog.filter(p=>p.group==='Boots'&&p.src).map(x=>({...x,key:x.id,brand:'Red Wing',type:'Boots',unranked:true})),
 records.map(x=>({...x,key:x.id,finish:x.variant,price:x.retail,type:'Boots',src:'assets/'+(['black','iron','moc','blund'].includes(x.id)?'play-':'board-')+x.id+'.webp'})));
 export const product=new Map(products.map(p=>[p.key,p]));
-export const types=['All','Makeup','Everyday carry','Boots'];
-export const MAX=28;
-export const TRAY=8;
+export const types=['All','Makeup','Everyday carry','Boots','Skincare','Buy it for life'];
+export const MAX=48;
+export const TRAY=48;
 export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export const angle=v=>((Math.round(v)%360+540)%360)-180;
 export const swatch=key=>key.startsWith('~');
@@ -70,24 +71,40 @@ export function validBoard(b){
   const maybe=b.maybe===undefined?[]:b.maybe;
   if(!Array.isArray(maybe)||maybe.length>TRAY||maybe.some(k=>!product.has(k)||b.limit&&!product.get(k).hues))return null;
   for(const row of b.items){
-    if(!Array.isArray(row)||row.length!==5)return null;
+    if(!Array.isArray(row)||![5,7].includes(row.length))return null;
+    if(row.length===7&&(!inRange(row[5],-180,180)||!inRange(row[6],-90,90)))return null;
     const [k,x,y,s,r]=row;
-    if(typeof k!=='string'||!object(k)||(swatch(k)&&!shades(k))||!inRange(x,0,1000)||!inRange(y,0,b.h)||
-      !inRange(s,100,1150)||!inRange(r,-180,180)||(b.limit&&object(k).type!=='Makeup'))return null;
+    if(typeof k!=='string'||!object(k)||(row.length===7&&(swatch(k)||!(object(k).hues||object(k).vessel)))||(swatch(k)&&!shades(k))||!inRange(x,0,1000)||!inRange(y,0,b.h)||
+      !inRange(s,42,1150)||!inRange(r,-180,180)||(b.limit&&object(k).type!=='Makeup'))return null;
   }
-  return {title:titleOf(b.title),tone:b.tone,h:b.h,items:b.items.map(r=>r.slice()),limit:b.limit,maybe:maybe.slice()};
+  if(b.budget!==undefined&&(!inRange(b.budget,1,100000000)||b.limit))return null;
+  if(b.deal!==undefined&&(typeof b.deal!=='string'||!/^(skin|edc|home)\.\d{1,7}$/.test(b.deal)))return null;
+  if(b.origin!==undefined&&(typeof b.origin!=='string'||!Object.hasOwn(source,b.origin)))return null;
+  return {...(b.budget?{budget:b.budget}:{}),...(b.deal?{deal:b.deal}:{}),...(b.origin?{origin:b.origin}:{}),title:titleOf(b.title),tone:b.tone,h:b.h,items:b.items.map(r=>r.slice()),limit:b.limit,maybe:maybe.slice()};
 }
 export function pack(b){
   const v=validBoard(b);
   if(!v)throw Error('The board contains an invalid item.');
-  const bytes=new TextEncoder().encode(JSON.stringify([1,v.title,v.tone,v.h,v.items,v.limit,v.maybe]));
+  // The public catalogue can grow. Keep keys stable but compact repeated keys.
+  const keys=[...new Set([...v.items.map(r=>r[0]),...v.maybe])];
+  const rows=v.items.map(([k,...nums])=>[keys.indexOf(k),...nums].map(n=>n.toString(36)).join('.')).join(',');
+  const bytes=new TextEncoder().encode(JSON.stringify([2,v.title,v.tone,v.h,rows,v.limit,v.maybe.map(k=>keys.indexOf(k)),keys,v.origin||'',v.budget||0,v.deal||'']));
   return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 export function unpack(token){
   if(typeof token!=='string'||token.length>3500||!/^[a-zA-Z0-9_-]+$/.test(token))return null;
   try{
     const data=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-    const [v,title,tone,h,items,limit,maybe]=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+    const [v,title,tone,h,items,limit,maybe,keys,origin,budget,deal]=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+    if(v===2){
+      if(typeof items!=='string'||!Array.isArray(keys)||!Array.isArray(maybe)||keys.length>MAX+TRAY||maybe.some(i=>!Number.isInteger(i)))return null;
+      const rows=items?items.split(',').map(s=>{
+        if(!/^[0-9a-z.-]+$/.test(s))return null;
+        const [i,...nums]=s.split('.').map(n=>/^-?[0-9a-z]+$/.test(n)?parseInt(n,36):NaN);
+        return [keys[i],...nums];
+      }):[];
+      return validBoard({title,tone,h,items:rows,limit,maybe:maybe.map(i=>keys[i]),origin:origin||undefined,budget:budget||undefined,deal:deal||undefined});
+    }
     return v===1?validBoard({title,tone,h,items,limit,maybe}):null;
   }catch{return null}
 }
@@ -117,7 +134,8 @@ export function place(board,key){
   let best=null,score=-Infinity;
   const flat=object(key).type==='Boots';
   let size=swatch(key)?410:flat?515:['eye','balm','glow','buds','wallet','card','camera','shades'].includes(object(key).id)?370:540;
-  if(board.items.length>=6)size=Math.round(size*.78);
+  const n=board.items.length;
+  size=Math.round(size*(n<4?.77:n<8?.61:n<13?.5:n<22?.4:.32));
   for(const x of [300,700,500,200,800])for(const f of [.295,.705,.5,.17,.83]){
     const y=Math.round(f*board.h),d=Math.min(...board.items.map(([,u,v,s])=>Math.hypot(x-u,y-v)-s*.28),600);
     const n=d-.45*Math.hypot(x-490,y-board.h*.49)-2*Math.max(0,size*.43-Math.min(x,1000-x,y,board.h-y));
@@ -134,5 +152,6 @@ export function setAside(b,i){
 }
 export function trade(b,i,j){
   if(!b.items[i]||swatch(b.items[i][0])||!b.maybe[j])return false;
-  [b.items[i][0],b.maybe[j]]=[b.maybe[j],b.items[i][0]];return true;
+  [b.items[i][0],b.maybe[j]]=[b.maybe[j],b.items[i][0]];
+  b.items[i].length=5;return true;
 }

@@ -1,0 +1,37 @@
+// Single full-size pack, USD list-price snapshot checked Dec 13, 2026.
+// Unit is the package label basis. Do not compare weight with volume.
+// s13 is labeled 1 US fl oz, converted to 29.57 ml. s29 is the SPF 30 variant.
+export const skinPrices={
+  s01:[29.00,200,'ml','https://www.yesstyle.com/en/ma-nyo-pure-cleansing-oil-200ml/info.html/pid.1112313883'],
+  s02:[10.90,240,'ml','https://buymejapan.com/products/kose-softymo-speedy-cleansing-oil-230ml'],
+  s03:[17.00,150,'ml','https://roundlab.com/products/1025-dokdo-cleanser'],
+  s04:[38.00,200,'ml','https://us.sulwhasoo.com/products/gentle-cleansing-foam'],
+  s05:[28.00,200,'ml','https://www.yesstyle.com/en/round-lab-1025-dokdo-cleansing-milk-200ml/info.html/pid.1123980132'],
+  s06:[25.00,150,'ml','https://www.cosrx.com/products/the-6-peptide-skin-booster-serum'],
+  s07:[43.00,150,'ml','https://www.stylekorean.com/product/time-revolution-the-first-essence-enriched-150ml/1663226869'],
+  s08:[27.95,30,'ml','https://www.timelessha.com/products/20-vitamin-c-e-ferulic-acid-serum-1-oz'],
+  s09:[28.95,30,'ml','https://www.timelessha.com/products/coenzyme-q10-serum-1-oz'],
+  s10:[82.00,30,'ml','https://decortecosmetics.com/products/liposome-advanced-repair-serum'],
+  s11:[43.20,30,'ml','https://globalvt-cosmetics.com/products/pdrn-essence-100'],
+  s12:[35.00,50,'ml','https://www.stylevana.com/en_US/ma-nyo-bifida-biome-complex-ampoule-50ml360.html'],
+  s13:[30.00,29.57,'ml','https://remedyskin.com/products/azelaic-acid-serum'],
+  s14:[22.00,75,'ml','https://www.stylekorean.com/product/madagascar-centella-soothing-cream-75ml/1688626331'],
+  s15:[32.00,80,'ml','https://www.sephora.com/product/atobarrier365-cream-with-ceramides-niacinamide-for-skin-moisture-barrier-repair-P515494'],
+  s16:[22.00,200,'ml','https://www.stylekorean.com/product/ceramide-ato-concentrate-cream-200ml-tube-type/1667442581'],
+  s17:[24.96,50,'ml','https://www.yesstyle.com/en/vt-pdrn-air-cloud-sunscreen-50ml/info.html/pid.1137536921'],
+  s18:[25.00,70,'g','https://www.target.com/p/-/A-1003302069'],
+  s19:[28.00,50,'ml','https://www.yesstyle.com/en/round-lab-birch-juice-moisturizing-mild-up-sunscreen-50ml/info.html/pid.1123980112'],
+  s20:[24.00,50,'ml','https://www.yesstyle.com/en/info.html/pid.1136216664'],
+  s21:[15.60,50,'ml','https://www.yesstyle.com/en/skin-1004-madagascar-centella-hyalu-cica-water-fit-sun-serum-50ml/info.html/pid.1113888108'],
+  s22:[22.00,50,'ml','https://www.stylekorean.com/product/black-rice-moisture-airyfit-daily-sunscreen-50ml/1696576350'],
+  s23:[13.90,50,'g','https://buymejapan.com/products/kiss-me-mommy-uv-aqua-milk-spf50-pa-50g'],
+  s24:[21.00,50,'ml','https://www.stylekorean.com/product/benton-air-fit-uv-defense-sun-cream-spf50-pa-50ml/1628221477'],
+  s25:[28.00,50,'ml','https://stylekorean.com/product/round-lab-renewal-1025-dokdo-sunscreen-50ml/1756373128'],
+  s26:[28.00,50,'ml','https://www.yesstyle.com/en/info.html/pid.1122974582'],
+  s27:[15.00,50,'ml','https://www.yesstyle.com/en/tage-cica-tree-water-jelly-sun-serum-50ml/info.html/pid.1137389052'],
+  s28:[31.90,60,'ml','https://buymejapan.com/products/anessa-perfect-uv-sunscreen-skincare-milk-spf-50-pa-90ml'],
+  s29:[13.32,59,'ml','https://www.vitacost.com/products/alba-botanica-sheer-mineral-face-sunscreen-lotion-spf-30-fragrance-free-2-fl-oz-59-ml-140120'],
+  s30:[24.99,50,'ml','https://roundlab.com/products/birch-juice-moisturizing-sun-serum-spf50'],
+  s31:[28.00,50,'ml','https://roundlab.com/products/birch-moisturizing-uv-sunscreen'],
+  s32:[42.00,150,'ml','https://eadem.co/products/cashmere-peel']
+};

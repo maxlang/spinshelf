@@ -1,11 +1,24 @@
+import {upkeep} from './upkeep.js';
 import {paths} from './icons.js';
-import {seeds} from './board-seeds.js';
+import {seeds as original} from './board-seeds.js';
+import {community,originSources} from './field-boards.js';
+import {controller,tidy,move as reposition} from './board-controls.js';
+import {canSpin,mountVanity,poseRatio} from './vanity.js';
+import {source} from './objects.js';
+import {valueDialog,valueTag} from './value.js';
+import {boardChallenge} from './keeper-model.js';
+import {openGame} from './keeper.js';
+const seeds=original.concat(community);
 import {types,product,products,object,swatch,shades,itemsOf,hasType,keywords,matches,totals,caption,titleOf,validBoard,pack,unpack,shuffled,rounds,ranked,blank,place,angle,surfaces,clamp,money,percent,MAX,TRAY,trade,setAside} from './board-model.js';
 import {prepare,hit,paint,thumbnail,fetchArt,findGap} from './board-art.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const app=$('#app'),dialog=$('#sheet'),search=$('#search input'),header=$('#top');
 const custom={
+ hand:'<path d="M7 12V5a1.6 1.6 0 1 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v7.5a6.5 6.5 0 0 1-6.5 6.5H12c-1.8 0-3.3-.7-4.6-2.1l-5-6.3c-1.2-1.6 1-3.5 2.5-2.3L7 13z"/>',
+ size:'<path d="M9 4H4v5M4 4l16 16m-5 0h5v-5"/>',
+ fit:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+ redo:'<path d="M15 4l6 6-6 6m6-6H9a6 6 0 0 0-6 6v3"/>',
  game:'<path d="M7 4h10v7a5 5 0 0 1-10 0zM7 6H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 16v4m-4 1h8"/>',
  search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
  bookmark:'<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
@@ -25,7 +38,7 @@ const img=p=>'<img draggable="false" alt="" src="'+p.src+'">';
 const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const storage='spinshelf.boards.v1';
 const draftKey='spinshelf.draft.v1';
-let saved=[],draft=null,edit=null,mode='explore',type=0,view='boards',order=seeds.slice(),timer,game,sort='kept',minimum=1,scrollPos=0;
+let saved=[],draft=null,edit=null,mode='explore',type=0,view='boards',order=[...community.slice(0,4),original.find(b=>b.limit),...community.slice(4,6),original[1],...community.slice(6),...original.filter((b,i)=>!b.limit&&i!==1)],timer,game,sort='kept',minimum=1,scrollPos=0;
 function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function write(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{return false}}
 function reload(){
@@ -53,17 +66,21 @@ function dropLocal(key){
   if(!write(storage,saved.filter(s=>s.id!==key)))return false;
   reload();return true;
 }
+let spinner;
+function disposeSpin(){spinner?.destroy();spinner=null}
+dialog.oncancel=disposeSpin;
 function show(title,body,cl=''){
+  disposeSpin();
   dialog.className=cl;
   dialog.innerHTML='<div class="modalhead"><h2>'+esc(title)+'</h2>'+btn('close','X','Close')+'</div>'+body;
   dialog.setAttribute('aria-label',title);
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
 }
-function close(){dialog.close()}
+function close(){disposeSpin();dialog.close()}
 function menu(){
   show('More from Spinshelf','<div class="destinations">'+[
-    ['#challenge','Sparkles','The $100 makeup bag'],['#ranks','value','Resale rankings'],['./#boots','ShoppingBag','Boot shelf'],['carry.html','Backpack','Everyday carry'],['play.html','Play','Play shop'],['./?gear=1#aisle','Box','3D aisle'],['studio.html','Scan','Photo studio'],['fit.html?mode=parts&boot=black&view=quarter','Layers','Blacksmith fit lab'],['patches.html','grid','Patch audit']
+    ['#play','game','Play Keepers'],['#game','value','Guess the resale value'],['#challenge','Sparkles','The $100 makeup bag'],['#ranks','value','Resale rankings'],['./#boots','ShoppingBag','Boot shelf'],['carry.html','Backpack','Everyday carry'],['play.html','Play','Play shop'],['./?gear=1#aisle','Box','3D aisle'],['studio.html','Scan','Photo studio'],['fit.html?boot=black&focus=front','Layers','Blacksmith fit lab'],['patches.html','grid','Patch audit']
   ].map(([href,i,t])=>'<a href="'+href+'">'+ic(i)+t+'</a>').join('')+'</div><p class="note">Boards are saved in this browser. Shared links carry a separate, editable snapshot. Products are illustrations. Shades and US prices are approximate.</p>');
 }
 
@@ -73,7 +90,7 @@ function tab(key,label){
 function openFeed(){
   const mine=mode==='mine';
   app.innerHTML=(mine?'<div class="myhead"><h1>My boards</h1><p>Saved on this device</p></div>':'')+
-    '<div class="tools"><div class="filters">'+types.map((t,i)=>tab(i,i?t:mine?'All':'For you')).join('')+'</div>'+
+    '<div class="tools"><div class="filters">'+[0,4,1,2,5,3].map(i=>tab(i,i===2?'EDC':i?types[i]:mine?'All':'For you')).join('')+'</div>'+
     (mine?'':'<div class="right">'+btn('shuffle','Shuffle','Shuffle boards')+'<div class="switch"><button data-cmd="boards">'+ic('grid')+'Boards</button><button data-cmd="products">'+ic('Box')+'Products</button></div></div>')+'</div>'+
     '<div id="feed"></div>';
   drawFeed();
@@ -84,7 +101,7 @@ function renderCard({b,key,isDraft},i){
   const tile=document.createElement('article');tile.className='tile';
   tile.innerHTML='<a class="cover" href="'+href+'"><canvas class="photo" aria-hidden="true"></canvas>'+
     (b.limit?'<span class="ribbon">'+ic('Sparkles')+'Challenge</span>':'')+
-    '<div class="meta"><h2>'+esc(b.title)+'</h2><p>'+(isDraft?'Draft · ':'')+esc(caption(b))+'</p></div></a>'+
+    '<div class="meta"><h2>'+esc(b.title)+'</h2><p>'+(isDraft?'Draft · ':'')+esc(b.origin?totals(b).n+" items · "+source[b.origin][0]:caption(b))+'</p></div></a>'+
     (isMine?btn(isDraft?'discard':'localMenu/'+key,'dots','Options for '+b.title,'overflow'):
     btn('pin/'+key,copy?'Check':'bookmark',copy?'Open saved copy of '+b.title:'Save '+b.title,'pin'+(copy?' marked':'')));
   const c=tile.querySelector('canvas');c.style.aspectRatio='1000/'+b.h;c.style.background=surfaces[b.tone][1];
@@ -114,11 +131,11 @@ function drawFeed(){
   const mine=mode==='mine',list=$('#feed'),query=search.value;
   if(!list)return;
   lazy.disconnect();
-  $$('.filters button').forEach((n,i)=>n.setAttribute('aria-pressed',String(i===type)));
+  $$('.filters button').forEach((n,i)=>n.setAttribute('aria-pressed',String(n.dataset.cmd==="type/"+type)));
   $$('.switch button').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.cmd===view)));
   if(!mine)$('[data-cmd="shuffle"]').hidden=view!=='boards';
   const data=mine?[...(draft?[{b:draft,isDraft:true}]:[]),...saved.map(s=>({b:s.b,key:s.id}))]:order.map(b=>({b,key:seeds.indexOf(b)}));
-  const cards=data.filter(({b})=>hasType(b,types[type])&&matches(b.title+' '+itemsOf(b).map(keywords).join(' '),query));
+  const cards=data.filter(({b})=>hasType(b,types[type])&&matches(b.title+' '+(source[b.origin]?.[0]||'')+' '+itemsOf(b).map(keywords).join(' '),query));
   if(!mine&&view==='products'){
     const objects=products.filter(p=>(!type||p.type===types[type])&&matches(keywords(p),query));
     if(objects.length){
@@ -134,8 +151,8 @@ function drawFeed(){
     (empty?'<a class="pill dark" href="#explore">Explore boards</a>':'<button class="pill dark" data-cmd="clear">Clear filters</button>')+'</div>';
 }
 function productCard(p){
-  return '<article class="product"><button class="face" data-cmd="detail/'+p.key+'"><span>'+img(p)+'</span><b>'+esc(p.name)+'</b><small>'+esc(p.brand+' · '+p.finish)+'</small><strong>'+
-    (p.price?money(p.price)+(p.kept?' · '+percent(p.kept)+' kept':''):p.unranked?'No resale sample':'Concept')+'</strong></button>'+btn('choose/'+p.key,'Plus','Add '+p.name+' to a board','pin')+'</article>';
+  return '<article class="product"><button class="face" data-cmd="detail/'+p.key+'"><span>'+img(p)+(canSpin(p)?'<span class="tag3d">'+ic('Box')+'3D</span>':'')+'</span><b>'+esc(p.name)+'</b><small>'+esc(p.brand+' · '+p.finish)+'</small><strong>'+
+    (p.price?money(p.price)+(p.kept?' · '+percent(p.kept)+' kept':''):p.unranked?'No resale sample':p.rx?'Prescription':p.ref?upkeep[p.key]?.[0]||p.owner||'Unpriced':'Concept')+'</strong></button>'+btn('choose/'+p.key,'Plus','Add '+p.name+' to a board','pin')+'</article>';
 }
 function swatches(p,action){
   if(!p.hues)return '';
@@ -145,17 +162,17 @@ function swatches(p,action){
     return '<button data-cmd="'+action+'/'+k+'" aria-label="'+esc(q.finish)+'" title="'+esc(q.finish)+'" aria-pressed="'+(k===p.key)+'"><span style="background:'+bg+'"></span></button>';
   }).join('')+'<strong>'+esc(p.finish)+'</strong></div>';
 }
-const bootPath=p=>'./?boot='+p.id+'&expand=1#boots';
+const bootPath=p=>['black','briar'].includes(p.id)?'fit.html?mode=parts&view=quarter&boot='+p.id:'./?boot='+p.id+'&expand=1#boots';
 function info(key){
   const p=object(key);if(!p)return;
   const isBoot=!!p.kept;
-  show(p.name,'<div class="detailpic">'+img(p)+'</div><div class="price"><b>'+esc(p.brand)+'</b><b>'+(p.price?money(p.price):p.unranked?'No resale sample':'Concept')+'</b></div>'+
+  show(p.name,'<div class="detailpic">'+img(p)+'</div><div class="price"><b>'+esc(p.brand)+'</b><b>'+(p.price?money(p.price):p.unranked?'No resale sample':p.rx?'Prescription':p.ref?upkeep[p.key]?.[0]||p.owner||'Unpriced':'Concept')+'</b></div>'+
     (p.series?swatches(p,'detail'):'<p>'+esc(p.finish)+'</p>')+
     (isBoot?'<div class="facts"><div><b>'+percent(p.kept)+'</b>Kept</div><div><b>'+money(p.sold)+'</b>Median sold</div><div><b>'+money(p.gap)+'</b>Price gap</div></div>'+
       '<details><summary>'+p.n+' sold listings on Grailed</summary><div class="sales">'+p.sales.map(([price,size,slug])=>external('https://www.grailed.com/listings/'+slug,money(price)+' · US '+size)).join('')+'</div><p class="note">'+esc(p.note)+'</p></details>'+
       '<p class="note">Median sale divided by US retail. Small sample checked Dec 11, 2026. Age, wear and size vary. Fees excluded.</p>':
-      '<p class="note">'+(p.hues?'Illustrative shades and packaging. US list price snapshot from December 2026. No resale data.':esc(p.description)+' No price or resale data.')+'</p>')+
-    '<div class="actions">'+(edit&&(!edit.b.limit||p.series)?'<button data-cmd="insert/'+key+'" class="pill gray">Add here</button>':'')+(isBoot||p.unranked?'<a class="pill gray" href="'+bootPath(p)+'">Inspect in 3D</a>':'')+
+      '<p class="note">'+(p.hues?'Illustrative shades and packaging. US list price snapshot from December 2026. No resale data.':p.ref?(p.rx?'Listed in the original collection only.':p.quantity?p.quantity+' '+p.unit+' · '+valueTag(p)+' · US dollar price snapshot. Sizes and formulas can vary by market.':esc(p.owner||'Community selection')+' · Illustrative model. No price recorded.')+' '+external(source[p.ref][2],source[p.ref][0]):esc(p.description)+' No price or resale data.')+'</p>')+
+    '<div class="actions">'+spinAction(p)+worthAction(p)+'</div><div class="actions">'+(edit&&(!edit.b.limit||p.series)?'<button data-cmd="insert/'+key+'" class="pill gray">Add here</button>':'')+(isBoot||p.unranked?'<a class="pill gray" href="'+bootPath(p)+'">Inspect in 3D</a>':'')+
     '<button class="pill dark" data-cmd="choose/'+key+'">'+ic('Plus')+'Add to board</button></div>'+
     (p.link?'<p class="source">'+external(p.link,'View original product')+'</p>':''));
 }
@@ -176,26 +193,52 @@ function localMenu(key){
 }
 
 // Board editor. Work on a copy until Save, even when following a shared URL.
+const spinAction=p=>canSpin(p)?'<button class="pill dark" data-cmd="spin/'+p.key+'">'+ic('Box')+'Spin in 3D</button>':'';
+const worthAction=p=>p.rx?'':'<button class="pill gray" data-cmd="worth/'+p.key+'">'+ic('value')+esc(valueTag(p))+'</button>';
+function inspect(i){
+  const r=edit.b.items[i],p=object(r[0]);
+  if(swatch(r[0])||!canSpin(p))info(p.key);
+  else spin(p);
+}
+function spin(p){
+  if(!canSpin(p))return;
+  const row=current(),use=row&&row[0]===p.key;
+  show(p.name,'<div class="spinStage"><canvas id="orbit"></canvas><span>'+esc(p.brand)+'</span></div>'+
+    '<div class="orbittools">'+btn('turnL','RotateCcw','Turn left')+btn('zoomL','Minus','Zoom out')+'<button data-cmd="reset3d">Reset</button>'+btn('zoomR','Plus','Zoom in')+btn('turnR','RotateCw','Turn right')+'</div>'+
+    '<div class="note">Drag to turn. Pinch or scroll to zoom. Packaging is illustrative.</div>'+
+    '<div class="actions">'+(use?'<button class="pill dark" data-cmd="pose">Use this angle</button>'+(row.length===7?'<button class="pill gray" data-cmd="defaultPose">Original angle</button>':''):'<button class="pill dark" data-cmd="detail/'+p.key+'">Product details</button>')+'</div>', 'spinView');
+  spinner=mountVanity($('#orbit'),p,use&&row.length===7?row.slice(5):null);
+}
+function origins(){
+  show('Behind this board',originSources(edit.b).map(([sub,title,url,desc])=>'<div class="origin"><small>'+esc(sub)+'</small>'+external(url,title+' ↗')+'<p>'+esc(desc)+'</p></div>').join('')+
+    '<p class="note">The link credits the starting collection. Anyone can edit their copy. Products are illustrations, and prices are US dollar snapshots. A shelf can include alternatives and prescriptions. It does not give instructions for use.</p>');
+}
 function openBoard(board,key=null,staged=false){
+  edit?.view?.destroy();
   const b=validBoard(board);
   if(!b){
     app.innerHTML='<div class="empty"><h1>Board unavailable</h1><p>This copy is missing or its link is incomplete.</p><a class="pill dark" href="#explore">Explore boards</a></div>';return;
   }
-  const canSelect=b.items.findIndex(r=>!swatch(r[0]));
-  edit={b,key,sel:canSelect,history:[],dirty:staged,stamp:0,drag:false,touches:new Map()};
+  edit={b,key,sel:b.items.length>6?-1:b.items.findIndex(r=>!swatch(r[0])),history:[],future:[],dirty:staged,stamp:0,drag:false,loading:!!b.items.length};
   app.innerHTML='<div class="editbar">'+btn('leave','X','Close board')+
     '<button class="title" data-cmd="rename"><span></span>'+ic('pen')+'</button>'+
+    btn('undo','Undo2','Undo')+btn('redo','redo','Redo')+
     '<button aria-label="Share" class="pill gray" data-cmd="share">'+ic('share')+'<span>Share</span></button>'+
     '<button class="pill create" data-cmd="save">Save</button></div>'+
-    '<section class="desk"><div class="stage"><canvas tabindex="0" id="work" aria-label="Move products with a finger, mouse or arrow keys. Pinch to turn and resize."></canvas>'+
+    '<section class="desk"><div id="workspace"><div id="artspace"><canvas tabindex="0" id="work" aria-label="Drag a piece to move it. Pinch or scroll to zoom. Use arrow keys to nudge."></canvas>'+
+    '<div class="boardLoad" role="status" hidden>Loading products…</div><div class="selection" hidden><button data-grip="turn" title="Drag to rotate" aria-label="Drag to rotate">'+ic('RotateCw')+'</button><button data-grip="scale" title="Drag to resize" aria-label="Drag to resize">'+ic('size')+'</button></div>'+
     '<button class="brushTip" data-cmd="unpaint" hidden>Drag to swatch · Cancel</button><button class="start" data-cmd="add">'+ic('Plus')+'Add a product</button></div>'+
-    '<aside id="panel"><div id="tally"></div><div id="palette"></div><div class="editing"></div><div id="maybe"></div><div id="props"></div><div id="pieces"></div></aside></section>';
-  const c=$('#work');
-  c.style.setProperty('--ratio',1000/b.h);c.style.background=surfaces[b.tone][1];
-  c.width=1000;c.height=b.h;
-  attach(c);refresh();
+    '<div class="zoomdock"><button id="moveBoard" data-cmd="pan" aria-pressed="false" title="Move board" aria-label="Move board">'+ic('hand')+'</button>'+btn('zoomout','Minus','Zoom out')+
+    '<button id="scaleRead" data-cmd="fit" aria-label="Fit whole board" title="Fit whole board">100%</button>'+btn('zoomin','Plus','Zoom in')+
+    '<button data-cmd="arrange">'+ic('LayoutGrid')+'Tidy</button>'+btn('expand','fit','Toggle large canvas')+'</div></div>'+
+    '<aside id="panel"><div id="tally"></div><div id="palette"></div><div class="editing"></div><div id="props"></div><div id="maybe"></div><div id="pieces"></div></aside></section>';
+  if(edit.loading)$('.boardLoad').hidden=false;
+  edit.view=controller(edit,{snapshot,refresh,draft:keepDraft,open:inspect});
+  refresh();
   if(staged)keepDraft();
 }
+
+
 function current(){return edit?.b.items[edit.sel]}
 function keepDraft(){
   if(!edit?.dirty)return;
@@ -203,7 +246,7 @@ function keepDraft(){
 }
 function snapshot(){
   const e=edit;
-  e.history.push({b:validBoard(e.b),sel:e.sel,dirty:e.dirty});
+  e.future=[];e.history.push({b:validBoard(e.b),sel:e.sel,dirty:e.dirty});
   if(e.history.length>45)e.history.shift();e.dirty=true;
 }
 function mutate(run){
@@ -211,47 +254,99 @@ function mutate(run){
   snapshot();run();refresh();keepDraft();
   if(!before&&totals(edit.b).complete)toast('Bag complete! You’re within $100.','Share',()=>share(edit.b));
 }
-function redraw(){
-  const e=edit,c=$('#work');if(!e||!c)return;
-  const width=clamp(Math.round(c.clientWidth*Math.max(2,devicePixelRatio)),680,1350);
-  paint(c,e.b,{width,active:e.sel,lift:e.drag});
+function redraw(){edit?.view?.draw()}
+function budgetLine(b,t){
+  const game=boardChallenge(b);
+  if(game)return '<a class="boardPlay" href="'+game.href+'">'+ic('game')+(game.score?'Can you match '+game.score+' points?':'Play the original deal')+'</a>';
+  const link=({shelf:'skin',ritual:'skin',office:'edc',tech:'edc',kitchen:'home',cheap:'home'})[b.origin];
+  const over=b.budget&&t.cost*100>b.budget;
+  return '<div class="boardLine">'+
+    (t.cost||b.budget||!t.n?'<button data-cmd="budget" class="'+(over?'red':'')+'">'+(b.budget?money(Math.abs(b.budget/100-t.cost))+(over?' over · ':' left · ')+money(b.budget/100)+' budget':'Set budget')+ic('pen')+'</button>':'')+
+    (link?'<a class="boardPlay" href="#play/'+link+'">'+ic('game')+'Play '+({skin:'skincare',home:'kitchen',edc:'EDC'})[link]+'</a>':'')+'</div>';
+}
+function setBudget(){
+  const b=edit.b;
+  show('Set a board budget','<p class="note">Enter a US dollar limit. Only priced products on the board count. You can go over while trying things out. Move extras to Maybe or swap them back in.</p><input id="amount" aria-label="Board budget in dollars" placeholder="e.g. 100" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" value="'+(b.budget?b.budget/100:'')+'"><div class="actions">'+
+    (b.budget?'<button data-cmd="noBudget" class="pill gray">Remove limit</button>':'')+'<button data-cmd="applyBudget" class="pill dark">Set budget</button></div><small class="note">Your board budget is included in the share link. Personal cost estimates stay here.</small>');
+  const a=$('#amount');a.required=true;a.focus();a.select();a.onkeydown=ev=>{if(ev.key==='Enter')handle('applyBudget')};
 }
 function refresh(){
   const e=edit,b=e.b,row=current(),p=row&&object(row[0]),stroke=row&&swatch(row[0]);
+  $('#tally').classList.toggle('budgeted',!!(b.budget||b.deal));
   e.brush=null;$('.brushTip').hidden=true;
   const n=++e.stamp;
-  prepare(b).then(()=>{if(edit===e&&n===e.stamp)redraw()}).catch(()=>toast('An illustration failed to load.'));
+  prepare(b).then(()=>{if(edit===e&&n===e.stamp){e.loading=false;$('.boardLoad').hidden=true;redraw()}}).catch(()=>{
+    if(edit!==e||n!==e.stamp)return;
+    e.loading=false;$('.boardLoad').hidden=true;redraw();toast('An illustration failed to load.','Retry',refresh);
+  });
   $('.title span').textContent=document.title=b.title;
   $('[data-cmd=save]').textContent=e.key&&!e.dirty?'Saved':e.key||!b.items.length?'Save':'Save copy';
   $('[data-cmd=save]').disabled=!!e.key&&!e.dirty;
   $('.start').hidden=!!b.items.length;
+  $('#work').style.background=surfaces[b.tone][1];
   const t=totals(b),hasMakeup=b.items.some(r=>object(r[0]).series?.length>1);
   $('#tally').innerHTML=b.limit?'<div class="goal'+(t.complete?' won':t.cost>100?' over':'')+'"><b>'+money(t.cost)+' / $100</b><span>'+
       (t.cost>100?'Remove '+money(t.cost-100):t.complete?'Complete · '+money(100-t.cost)+' left':t.missing.length===1?'Needs '+({'Eyes':'eye makeup','Lips':'lip color','Cheeks':'cheek color'}[t.missing[0]]):'Missing '+t.missing.join(' + ').toLowerCase())+'</span></div><div class="meter"><i style="width:'+Math.min(t.cost,100)+'%"></i></div>':
      '<b>'+t.n+(t.n===1?' product':' products')+'</b>'+
      (t.cost?'<span>'+money(t.cost)+(t.unpriced?' + '+t.unpriced+' unpriced':'')+'</span>':'')+
-     (t.kept?'<button class="kept" data-cmd="basis">'+percent(t.kept)+' kept on boots</button>':'');
+     (b.origin?'<button class="originlink" data-cmd="sources">'+esc(source[b.origin][0])+' · '+(b.origin==='shelf'||b.origin==='ritual'?'Shelf inventory':'Source')+' ↗</button>':'')+
+     (t.kept?'<button class="kept" data-cmd="basis">'+percent(t.kept)+' kept on boots</button>':'')+budgetLine(b,t);
   $('#palette').innerHTML='<button class="pill dark" data-cmd="add">'+ic('Plus')+'Add products</button>'+
     '<button class="pill gray" data-cmd="tone"><i class="tone" style="background:'+surfaces[b.tone][1]+'"></i>Surface</button>'+
-    (hasMakeup?btn('remix','Shuffle','Shuffle shades','gray'):'')+btn('undo','Undo2','Undo','gray');
+    (hasMakeup?btn('remix','Shuffle','Shuffle shades','gray'):'');
+  $('[data-cmd=redo]').disabled=!e.future.length;
   $('[data-cmd=undo]').disabled=!e.history.length;
   $('.editing').innerHTML=row?btn('minus','Minus','Shrink')+btn('plus','Plus','Enlarge')+btn('left','RotateCcw','Rotate left')+btn('right','RotateCw','Rotate right')+btn('layer','stack','Bring to front')+btn('remove','Trash2','Remove'):'';
   $('#maybe').innerHTML=(p&&!stroke?'<button data-cmd="aside">'+ic('Archive')+'Set aside</button>':'')+
-    (b.maybe.length||b.limit?'<button data-cmd="tray">'+ic('ShoppingBag')+'Maybe ('+b.maybe.length+')</button>':'');
+    (p&&!stroke||b.maybe.length||b.limit?'<button data-cmd="tray">'+ic('ShoppingBag')+'Maybe ('+b.maybe.length+')</button>':'');
   const drawBtn='<button class="pill gray" data-cmd="paint">'+ic('swatch')+'Paint a swatch</button>';
-  $('#props').innerHTML=!p?(b.limit?'<p class="guide">Put together a look for eyes, lips and cheeks for $100 or less. Set aside any extras in Maybe.</p>':'<p class="guide">Tap a product to select it. Drag to move, or use two fingers to turn and resize.</p>'):
+  $('#props').innerHTML=!p?(b.limit?'<p class="guide">Put together a look for eyes, lips and cheeks for $100 or less. Set aside any extras in Maybe.</p>':'<p class="guide">Drag a product to move it. Use the handles to turn or resize. Pinch or scroll to zoom.'+(b.items.some(r=>canSpin(object(r[0])))?' Double-tap a beauty product for 3D.':'')+'</p>'):
     '<div class="label"><button class="name" data-cmd="detail/'+p.key+'">'+(stroke?'Swatch · ':'')+esc(p.name)+'</button>'+
     '<span>'+(!stroke&&p.price?money(p.price):'')+'</span></div><div class="byline">'+esc(p.brand)+(p.series?'':' · '+esc(p.finish))+'</div>'+
+    (!stroke?'<div class="pickActions">'+spinAction(p)+worthAction(p)+(p.unranked?'<a class="pill dark" href="'+bootPath(p)+'">Inspect in 3D</a>':'')+'</div>':'')+
+    (upkeep[p.key]?'<button class="supportLink" data-cmd="worth/'+p.key+'">'+esc(upkeep[p.key][0])+' · View evidence ↗</button>':'')+
     (p.series?swatches(p,'shade')+
       (!stroke?'<div class="stamp">'+p.hues.map((h,i)=>'<button class="pill gray" data-cmd="stamp/'+i+'" title="Make a movable swatch"><i class="dab" style="background:'+h+'"></i>'+(p.hues.length===1?'Stamp':'Shade '+(i+1))+'</button>').join('')+(p.hues.length===1?drawBtn:'')+'</div>':'<div class="stamp">'+drawBtn+'</div>'):
-    p.kept?'<div class="saleline"><button data-cmd="detail/'+p.key+'">'+percent(p.kept)+' kept · '+money(p.sold)+' median · '+p.n+' sales</button><a href="'+bootPath(p)+'">Inspect in 3D</a></div>':'<p class="guide">'+esc(p.description)+(p.unranked?' · No resale sample for this leather.':' · Concept item, unpriced.')+'</p>')+
-    (b.limit?'<p class="guide hint">Cover eyes, lips and cheeks for $100 or less. Items in Maybe don’t count.</p>':'<p class="guide hint">Drag to arrange. Pinch with two fingers to turn or resize.</p>');
-  $('#pieces').innerHTML=b.items.length?'<b>On this board</b><div class="parts">'+b.items.map(([k],i)=>{
-    const p=object(k),name=(swatch(k)?'Swatch of ':'')+p.name+' '+p.finish;
-    return '<button data-cmd="select/'+i+'" title="'+esc(name)+'" aria-label="'+esc(name)+'" aria-pressed="'+(i===e.sel)+'">'+
-      (swatch(k)?'<i class="dab" style="background:'+shades(k)+'"></i>':img(p))+'</button>';
-  }).join('')+'</div>':'';
+    p.kept?'<div class="saleline"><button data-cmd="detail/'+p.key+'">'+percent(p.kept)+' kept · '+money(p.sold)+' median · '+p.n+' sales</button><a href="'+bootPath(p)+'">Inspect in 3D</a></div>':p.ref?'<p class="guide">'+(p.rx?'Prescription · Inventory only':p.quantity?p.quantity+' '+p.unit+' · '+external(p.link,'Price source ↗'):esc(p.owner||'From '+source[p.ref][0]))+'</p>':'<p class="guide">'+esc(p.description)+(p.unranked?' · No resale sample for this leather.':' · Concept item, unpriced.')+'</p>')+
+    (b.limit?'<p class="guide hint">Cover eyes, lips and cheeks for $100 or less. Items in Maybe don’t count.</p>':'<p class="guide hint">Pinch or scroll to zoom. Drag the background to pan.</p>');
+  drawPieces();
 }
+function pieceList(){
+  const {b,sel}=edit,query=$('#findPiece')?.value||'';
+  const list=$('#pieceList');if(!list)return;
+  list.innerHTML=b.items.map(([k],i)=>{
+    const p=object(k),name=(swatch(k)?'Swatch · ':'')+p.name;
+    if(!matches(keywords(p),query))return '';
+    return '<button data-cmd="select/'+i+'" aria-pressed="'+(i===sel)+'">'+
+      (swatch(k)?'<i class="dab" style="background:'+shades(k)+'"></i>':img(p))+
+      '<span><b>'+esc(name)+'</b><small>'+esc([p.brand,p.finish,p.owner].filter(Boolean).join(' · '))+'</small></span><em>'+((!swatch(k)&&p.price)?money(p.price):p.rx?'Rx':ic('search'))+'</em></button>';
+  }).join('')||'<p class="note">No matching items</p>';
+}
+function drawPieces(){
+  const b=edit.b;
+  if(!b.items.length){$('#pieces').innerHTML='';return}
+  if(!$('#pieceList')){
+    $('#pieces').innerHTML='<div class="listhead"><b>On this board</b><span></span></div><input id="findPiece" type="search" aria-label="Find an item on this board" placeholder="Find and zoom to an item"><div id="pieceList"></div>';
+    $('#findPiece').oninput=pieceList;
+  }
+  $('#findPiece').hidden=b.items.length<6&&!$('#findPiece').value;
+  $('.listhead span').textContent=b.items.length+' / '+MAX;pieceList();
+}
+function arrange(){
+  show('Arrange this board','<div class="destinations">'+
+    '<button data-cmd="tidy">'+ic('LayoutGrid')+'Line up in rows</button>'+
+    '<button data-cmd="loose">'+ic('Shuffle')+'Stagger the angles</button>'+
+    '<button data-cmd="smaller">'+ic('Minus')+'Shrink all by 15%</button>'+
+    '<button data-cmd="larger">'+ic('Plus')+'Enlarge all by 15%</button></div><p class="note">Keeps your products and 3D angles. Use Undo to go back.</p>');
+}
+function historyStep(redo){
+  const e=edit,stack=redo?e.future:e.history;if(!stack.length)return;
+  e.view.resetDrag();
+  (redo?e.history:e.future).push({b:validBoard(e.b),sel:e.sel});
+  Object.assign(e,stack.pop());e.dirty=true;refresh();keepDraft();
+}
+
+
 function changeShade(k){
   const row=current(),old=object(row[0]);if(!old.series?.includes(k)||old.key===k)return;
   mutate(()=>{
@@ -275,7 +370,9 @@ async function addProduct(k,restore=-1){
   try{await Promise.all([prepare(b),fetchArt(k)])}catch{close();toast('Could not load this product. Please try again.');return}
   if(e!==edit||e.stamp!==stamp||e.b!==b||b.items.length>=MAX)return;
   const spot=findGap(b,source);
-  close();
+  const multi=dialog.open&&!!$('#pick');
+  if(!multi)close();
+  edit.view.fit();
   mutate(()=>{
     if(restore>=0)b.maybe.splice(restore,1);
     if(swatch(k)){
@@ -284,64 +381,10 @@ async function addProduct(k,restore=-1){
       b.items.push(spot);edit.sel=b.items.length-1;
     }
   });
+  if(multi&&dialog.open)refreshPicker();
 }
 function move(row,x,y,s,r){
-  row.splice(1,4,clamp(Math.round(x),0,1000),clamp(Math.round(y),0,edit.b.h),clamp(Math.round(s),100,1150),angle(r));
-}
-function attach(c){
-  const e=edit,points=e.touches;
-  const point=ev=>{
-    const rect=c.getBoundingClientRect(),scale=1000/rect.width;
-    return {x:(ev.clientX-rect.left)*scale,y:(ev.clientY-rect.top)*scale};
-  };
-  function pose(){
-    const [a,z=a]=points.values();
-    return {x:(a.x+z.x)/2,y:(a.y+z.y)/2,dist:Math.max(1,Math.hypot(a.x-z.x,a.y-z.y)),rad:Math.atan2(a.y-z.y,a.x-z.x),row:current()?.slice()};
-  }
-  let start,frame=0,drawStart=null;
-  c.onpointerdown=ev=>{
-    if(ev.button>0||points.size>=2||drawStart)return;
-    const pt=point(ev);
-    c.setPointerCapture(ev.pointerId);
-    if(e.brush&&!points.size&&e.b.items.length<MAX){
-      snapshot();drawStart=pt;points.set(ev.pointerId,pt);
-      const row=[e.brush];move(row,pt.x,pt.y,260,-12);e.b.items.unshift(row);
-      e.sel=0;e.drag=true;e.brush=null;$('.brushTip').hidden=true;redraw();return;
-    }
-    if(!points.size){
-      const index=hit(e.b,pt.x,pt.y,e.sel);
-      if(e.sel!==index){e.sel=index;refresh()}
-    }
-    points.set(ev.pointerId,pt);start=pose();
-  };
-  c.onpointermove=ev=>{
-    if(!points.has(ev.pointerId)||!current())return;
-    if(drawStart){
-      const p=point(ev),dx=p.x-drawStart.x,dy=p.y-drawStart.y;
-      if(Math.hypot(dx,dy)>10)move(current(),drawStart.x+dx/2,drawStart.y+dy/2,Math.hypot(dx,dy),Math.atan2(dy,dx)*180/Math.PI);
-      if(!frame)frame=requestAnimationFrame(()=>{frame=0;redraw()});
-      return;
-    }
-    if(!start?.row)return;
-    points.set(ev.pointerId,point(ev));
-    const p=pose(),dx=p.x-start.x,dy=p.y-start.y;
-    if(!e.drag&&Math.hypot(dx,dy)<5&&points.size===1)return;
-    if(!e.drag){snapshot();e.drag=true}
-    const [,x,y,s,r]=start.row;move(current(),x+dx,y+dy,s*p.dist/start.dist,r+(p.rad-start.rad)*180/Math.PI);
-    if(!frame)frame=requestAnimationFrame(()=>{frame=0;redraw()});
-  };
-  c.onpointercancel=c.onlostpointercapture=c.onpointerup=ev=>{
-    if(!points.delete(ev.pointerId))return;
-    drawStart=null;
-    if(points.size){start=pose();return}
-    if(e.drag){e.drag=false;keepDraft();refresh()}
-  };
-  c.onkeydown=ev=>{
-    const delta={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[ev.key];
-    if(!delta||!current())return;
-    ev.preventDefault();
-    const [,x,y,s,r]=current();mutate(()=>move(current(),x+delta[0],y+delta[1],s,r));
-  };
+  reposition(row,x,y,s,r,edit.b.h);
 }
 function saveBoard(){
   const e=edit,stored=saveLocal(e.b,e.key||undefined);
@@ -378,16 +421,25 @@ function overview(){
 let addGroup=1;
 function picker(){
   const b=edit.b;
-  addGroup=b.limit||!itemsOf(b).length?1:types.indexOf(itemsOf(b)[0].type);
-  show('Add products',(b.limit?'<p class="note">Choose something for eyes, lips and cheeks for $100 or less. You can go over while trying things out.</p>':'<div class="filters">'+types.slice(1).map((t,i)=>'<button data-cmd="group/'+(i+1)+'">'+t+'</button>').join('')+'</div>')+
-    '<div id="pick"></div><p class="note">Illustrated products. Tap a product on the board to change its shade. Prices and shades are approximate.</p>','picker');
+  addGroup=b.limit?1:types.indexOf(itemsOf(b)[0]?.type);
+  if(addGroup<0)addGroup=0;
+  show('Add products','<div class="pickTop"><input type="search" placeholder="Search products, brands and shades" aria-label="Find products" id="look">'+
+    (b.limit?'':'<div class="filters">'+[0,4,1,2,5,3].map(i=>'<button data-cmd="group/'+i+'">'+(i===2?'EDC':types[i])+'</button>').join('')+'</div>')+
+    '</div><div id="pick"></div><div class="pickEnd"><small role="status"></small><button class="pill dark" data-cmd="close">Done</button></div>','picker');
+  $('#look').oninput=()=>{if(!b.limit&&$('#look').value)addGroup=0;refreshPicker()};
   refreshPicker();
 }
 function refreshPicker(){
-  const b=edit.b,cost=totals(b).cost;
-  $$('#sheet .filters button').forEach((n,i)=>n.setAttribute('aria-pressed',String(addGroup===i+1)));
-  $('#pick').innerHTML=products.filter(p=>p.type===types[addGroup]&&(!p.series||p.key===p.series[0])).map(p=>'<button data-cmd="insert/'+p.key+'">'+img(p)+'<span><b>'+esc(p.name)+'</b><small>'+esc(p.brand)+(p.unranked?' · '+esc(p.finish):p.area?' · '+p.area:'')+(p.kept?' · '+percent(p.kept)+' kept':'')+'</small></span><strong>'+(p.price?money(p.price,true):'')+(b.limit&&p.price+cost>100?'<small class="red">'+money(p.price+cost-100)+' over</small>':'')+'</strong>'+ic('Plus')+'</button>').join('');
+  const b=edit.b,cost=totals(b).cost,limit=b.limit||b.budget/100,query=$('#look').value;
+  $$('#sheet .filters button').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.cmd==='group/'+addGroup)));
+  $('.pickEnd small').textContent=b.items.length+' / '+MAX+' on board'+(limit?' · '+money(cost)+' of '+money(limit):'');
+  $('#pick').innerHTML=products.filter(p=>(!addGroup||p.type===types[addGroup])&&matches(keywords(p),query)).map(p=>{
+    const n=b.items.filter(r=>r[0]===p.key).length;
+    return '<button data-cmd="insert/'+p.key+'" '+(b.items.length>=MAX?'disabled':'')+'>'+img(p)+'<span><b>'+esc(p.name)+'</b><small>'+esc([p.brand,p.finish].filter(Boolean).join(' · '))+'</small></span><strong>'+(p.price?money(p.price):p.rx?'Rx':'')+(limit&&p.price+cost>limit?'<small class="red">'+money(p.price+cost-limit)+' over</small>':'')+'</strong>'+(n?'<i class="qty">'+n+'</i>':ic('Plus'))+'</button>';
+  }).join('')||'<p class="note">No matches here. Try another name or group.</p>';
 }
+
+
 let shared;
 function share(b){
   shared=validBoard(b);const url=new URL(location.href);url.hash='kit/'+pack(b);
@@ -496,6 +548,12 @@ function handle(cmd){
     }
     case'leave':location.hash=e.key||mode==='draft'?'mine':'explore';break;
     case'add':picker();break;
+    case'budget':setBudget();break;
+    case'applyBudget':{
+      const input=$('#amount');if(!input.reportValidity())break;
+      const cents=Math.round(input.valueAsNumber*100);close();mutate(()=>{e.b.budget=cents});break;
+    }
+    case'noBudget':close();mutate(()=>{delete e.b.budget});break;
     case'group':addGroup=n;refreshPicker();break;
     case'insert':addProduct(arg);break;
     case'aside':
@@ -511,15 +569,47 @@ function handle(cmd){
       if(e.b.items.length===MAX){toast('The board is full. Remove a piece first.');break}
       e.brush=swatch(row[0])?row[0]:'~'+row[0]+'0';fetchArt(e.brush);
       const tip=$('.brushTip');tip.hidden=false;
-      $('#work').scrollIntoView({block:'nearest',behavior:'instant'});break;
+      e.view.pan(false);e.view.handles();break;
     }
-    case'unpaint':e.brush=null;$('.brushTip').hidden=true;break;
+    case'unpaint':e.brush=null;$('.brushTip').hidden=true;e.view.handles();break;
     case'remix':remix();break;
-    case'select':e.sel=n;refresh();break;
+    case'select':e.sel=n;refresh();e.view.pan(false);e.view.focus(n);$('#panel').scrollTop=0;break;
     case'shade':changeShade(arg);break;
     case'tone':tonePicker();break;
     case'setTone':close();mutate(()=>e.b.tone=n);break;
-    case'undo':if(e.history.length){Object.assign(e,e.history.pop());e.dirty=true;refresh();keepDraft()}break;
+    case'undo':case'redo':historyStep(key==='redo');break;
+    case'zoomin':case'zoomout':e.view.zoom(key==='zoomin'?1.33:1/1.33);break;
+    case'fit':e.view.fit();break;
+    case'pan':e.view.move();break;
+    case'expand':document.body.classList.toggle('large');break;
+    case'sources':origins();break;
+    case'spin':spin(object(arg));break;
+    case'turnL':case'turnR':spinner?.turn(key==='turnL'?-45:45);break;
+    case'zoomL':case'zoomR':spinner?.zoom(key==='zoomL'?.8:1.25);break;
+    case'reset3d':spinner?.reset();break;
+    case'pose':case'defaultPose':{
+      const [yaw,pitch]=spinner.pose();close();
+      if(row)mutate(()=>{
+        const pose=key==='pose'?[angle(yaw),clamp(Math.round(pitch),-90,90)]:null;
+        const size=row[3]*poseRatio(object(row[0]),row.slice(5),pose);
+        row.length=5;row[3]=clamp(Math.round(size),42,1150);
+        if(pose)row.push(...pose);
+      });
+      break;
+    }
+    case'worth':valueDialog(object(arg),{show,read,write,esc,img,external});break;
+    case'arrange':arrange();break;
+    case'tidy':case'loose':case'smaller':case'larger':{
+      close();
+      if(e.b.items.length)prepare(e.b).then(()=>{
+        if(edit!==e)return;
+        mutate(()=>{
+          if(key==='tidy'||key==='loose')tidy(e.b,key==='loose');
+          else for(const r of e.b.items)move(r,r[1],r[2],r[3]*(key==='smaller'?.85:1.15),r[4]);
+          e.sel=-1;e.view.fit();
+        });
+      });break;
+    }
     case'remove':mutate(()=>{e.b.items.splice(e.sel,1);e.sel=Math.min(e.sel,e.b.items.length-1)});break;
     case'layer':mutate(()=>{e.b.items.splice(e.sel,1);e.sel=e.b.items.push(row)-1});break;
     case'minus':case'plus':case'left':case'right':
@@ -546,19 +636,19 @@ function route(){
   const prev=mode,wasFeed=prev==='mine'||prev==='explore';
   if(wasFeed)scrollPos=window.scrollY;
   mode=page||'explore';
-  if(!!edit)keepDraft();
+  if(edit){keepDraft();edit.view.destroy()}
   reload();edit=null;lazy.disconnect();close();
   $('#notice').hidden=true;header.classList.remove('searching');
-  const feed=mode==='explore'||mode==='mine',playing=mode==='game'||mode==='ranks';
+  const feed=mode==='explore'||mode==='mine',playing=['play','game','ranks'].includes(mode);
   const editing=!feed&&!playing;
   document.body.className=editing?'editor':playing?'playing':'browsing';
   header.hidden=editing;
-  $$('#tabs a').forEach(a=>a.setAttribute('aria-current',a.hash===(playing?'#game':'#'+mode)?'page':'false'));
-  document.title=(mode==='mine'?'My boards':playing?'Resale value':'Explore boards')+' · Spinshelf';
+  $$('#tabs a').forEach(a=>a.setAttribute('aria-current',a.hash===(playing?'#play':'#'+mode)?'page':'false'));
+  document.title=(mode==='mine'?'My boards':mode==='play'?'Keepers':playing?'Resale value':'Explore boards')+' · Spinshelf';
   if(feed){
     if(prev!==mode&&wasFeed||mode==='mine'){type=0;search.value='';scrollPos=0}
     openFeed();
-  }else if(playing){if(mode==='game')play();else rankings()}
+  }else if(playing){if(mode==='play')openGame(part,{app,show,read,write,esc,img,begin,ic,copyLink,info});else if(mode==='game')play();else rankings()}
   else{
     const b=mode==='challenge'?seeds.find(x=>x.limit):mode==='new'?blank():mode==='seed'?seeds[Number(part)]:mode==='item'?startingWith(product.get(part)):
       mode==='local'?saved.find(x=>x.id===part)?.b:mode==='draft'?draft:mode==='kit'||mode==='start'?unpack(part):null;
@@ -580,7 +670,7 @@ search.oninput=()=>{drawFeed();scrollTo(0,0)};
 document.addEventListener('keydown',ev=>{
   if(dialog.open||ev.target.matches('input'))return;
   if(edit&&ev.key==='Escape')handle(edit.brush?'unpaint':'leave');
-  if(edit&&ev.key==='z'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();handle('undo')}
+  if(edit&&ev.key==='z'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();handle(ev.shiftKey?'redo':'undo')}
 });
 window.addEventListener('resize',()=>{layoutFeed();if(edit)redraw()});
 window.addEventListener('storage',()=>{reload();if(!edit)drawFeed()});

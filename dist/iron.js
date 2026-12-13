@@ -1,3 +1,4 @@
+import {backstay,patchThread,counterThread,counterStrip} from './fit-thread.js';
 import {inset,fitQuarter,onPanel,panelTag} from './black-quarter.js';
 import {grainAt,seamLevel,quarterThread} from './upper-grain.js';
 import {LINING,liningPatch,liningColors} from './iron-lining.js';
@@ -574,17 +575,24 @@ function shade(model,w,start,end,out,fine,groups,strip){
             reflection*=1-.75*hm;
           }
         }
+        let sx=0,sy=0,sz=0,remove=0;
+        if(model.sewn&&!sole&&v[p]>.45&&Math.abs(v[p+1])<.44){
+          sx=642-550*(q*v[p]+s*v[b]+t*v[c]);
+          sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
+          sz=550*(q*v[p+2]+s*v[b+2]+t*v[c+2]);
+          remove=counterStrip(sx,sy,sz,model.spec.id==='black');
+        }
         const gloss=model.partResponse&&!sole?q*a[p+5]+s*a[b+5]+t*a[c+5]:0;
         for(let ch=0;ch<3;ch++){
           const o=6+ch,base=q*v[p+o]+s*v[b+o]+t*v[c+o],k=j+ch;
           const sample=!mix?base:((1-du)*source[k]+du*source[k+4])*(1-dv)+((1-du)*source[k+4*line]+du*source[k+4*line+4])*dv;
-          let value=base+(sample-base*coverage)*mix;
+          let value=base+((remove&&mix?patchThread(source,k,line,du,dv,sample,remove):sample)-base*coverage)*mix;
           if(hm){
             const l=hj+ch;
             const leather=((1-hu)*detail[l]+hu*detail[l+4])*(1-hv)+((1-hu)*detail[l+4*auxWidth]+hu*detail[l+4*auxWidth+4])*hv;
             const opacity=(((1-hu)*detail[hj+3]+hu*detail[hj+7])*(1-hv)+
               ((1-hu)*detail[hj+4*auxWidth+3]+hu*detail[hj+4*auxWidth+7])*hv)/255;
-            value+=(leather-value*opacity)*hm;
+            value+=((remove?patchThread(detail,l,auxWidth,hu,hv,leather,remove):leather)-value*opacity)*hm;
           }
           let lit=value*light+reflection*spec*(1-ch*.042)+texture+gloss;
           if(napMix>0){
@@ -604,6 +612,8 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const lift=glint*(1-preserve)*Math.max(0,lum-base)*.89;
           for(let ch=0;ch<3;ch++)out[ptr+ch]-=lift;
         }
+        if(sx)backstay(out,pix*4,sx,sy,sz,model.spec.id==='black');
+        if(sx)counterThread(out,pix*4,sx,sy,sz,model.spec.id==='black');
         if(cap){
           const d=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];
           if(d>-6&&d<41)capThread(surface,out,pix*4,d,q*au[p/3+3]+s*au[b/3+3]+t*au[c/3+3]);

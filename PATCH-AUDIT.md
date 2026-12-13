@@ -2,9 +2,66 @@
 
 This diagnostic compares the still renderer with the same sources used for fitting. It can locate a change, including a flaw inherited from the photograph. It cannot establish the accuracy of hidden surfaces, validate every stitch or predict the GPU image in motion.
 
+## Laces and stitching, v28
+
+Open [Black Prairie face-on](fit.html?boot=black&focus=front) or [Briar from behind](fit.html?boot=briar&focus=heel). Toggle **Laces & stitching** while rotating the boot or stepping through the fit. The camera stays put. [Previous part fit](fit.html?boot=black&focus=front&sewn=off) reproduces the step 6 baseline. **Photo** in these close-ups shows a different pose. The store viewer still uses its original boot.
+
+The most useful comparison was a failed fix. Pushing every lace out of the leather independently made several crossings worse. In the second trial the lower lace is fitted first, then the upper lace clears both the lower one and the leather. Contact shadows use the new positions to show which strand passes under the other.
+
+### Contact checks on the mesh
+
+These are minimum signed gaps at step 6, in model coordinates with 872 units along the length of a boot. Positive means separated along the instep direction. A negative value means the expected depth order fails somewhere. The numbers describe local extrema, which can include parts hidden from the camera.
+
+| Leather | Trial | Leather gap | Crossing gap | Spans violating leather clearance |
+| --- | --- | ---: | ---: | ---: |
+| Black Prairie | Previous part fit | −11.433 | −1.501 | 14 of 14 |
+| Black Prairie | Lift over leather alone | 0.701 | −5.718 | 0 of 14 |
+| Black Prairie | Solve both contacts | 0.701 | 0.622 | 0 of 14 |
+| Briar | Previous part fit | −11.044 | −1.859 | 14 of 14 |
+| Briar | Lift over leather alone | 0.700 | −6.600 | 0 of 14 |
+| Briar | Solve both contacts | 0.700 | 0.621 | 0 of 14 |
+
+Each of 14 free spans has 21 sections. Project the triangles perpendicular to a fixed instep direction, then test the depth order at projected vertices and edge intersections of overlapping triangles. These locations include the extrema of the linear depth difference over each complete overlap. Move each whole section along the instep subject to clearance bounds, diffuse the lift along the strand and transport its normals. Apply the compact result to the actual mesh and repeat the check. Both leathers pass at all seven fit stages.
+
+The leather test covers sections 2 through 18. The crossing test covers the six Xs and the center of the last bar over the two diagonals. It excludes intentional contacts at a shared eyelet, the hook wraps and other unmodeled interactions. This is a directional test on a static mesh. It gives no bound on Euclidean clearance during motion, slack, the underside of the tongue or the quality of a knot.
+
+### Heel checks on the render
+
+A bright ridge can stay inside every inspection window while the dashes merge into a streak. The new test detects bright segments on a textured 860 × 250 render and measures the standard deviation of center-to-center pitch divided by the mean. Lower values indicate more regular spacing in that view. Perspective naturally changes the oblique result.
+
+| Leather | Rear view, previous → sewn | Oblique rear, previous → sewn |
+| --- | ---: | ---: |
+| Black Prairie | 34.7% → 6.3% | 54.5% → 17.6% |
+| Briar | 40.5% → 6.9% | 41.6% → 13.7% |
+
+The separate Black Prairie heel check compares a 21-station arc with the Berlin reference. Its RMS deviation falls from 1.28% to 0.68% of the panel width. The largest step across adjacent 10 px windows falls from 4 to 2 px. That reference informed the shape, so this checks agreement with a known example. There is no equivalent matched Briar arc. All six fitted views retain seven camera-facing hardware sites, with outline overlap between 95.13% and 97.86%.
+
+Inside a narrow band, neighboring material from the same source chart fills the old light stitch. The new line uses a single approximate surface-distance coordinate around the heel, including the chart boundaries. Each segment has a rounded end, a puncture and a soft contact shadow. Two dark rows on each side follow interpolated paths measured separately for each leather. A synthetic swatch test verifies that the two rows stay separate over 300 heights on each side. This layer is shaded on the surface. Its stitches have no independent silhouette. The swatch test cannot detect a stray photographic highlight, and regular spacing alone does not establish fidelity.
+
+### Reproduce
+
+Run from the project root. The first two commands need only the checked-in models and Node. The last command uses the private reference set and Sharp described below.
+
+```sh
+node --test fit-threads.test.js fit-parts.test.js fit-lab.test.js fit-loading.test.js
+node tools/comparison/fit-threads.mjs
+node tools/fit-audit.mjs "$photos" --sewn
+```
+
+Use `node tools/comparison/fit-threads.mjs --write` to regenerate the 14 routes at each step after fitting either last. The checker also reruns the failed independent-lift trial. Only numeric section offsets and procedural materials ship with this experiment.
+
+### Research behind the trials
+
+- [Discrete Elastic Rods](https://www.cs.columbia.edu/cg/rods/) motivated keeping a material frame along the cord and transporting it through bends.
+- [Codimensional Incremental Potential Contact](https://ipc-sim.github.io/C-IPC/file/paper.pdf) informed the separate clearance constraints for slender strands and neighboring surfaces.
+- [Stitch Meshes for Modeling Knitted Clothing with Yarn-level Detail](https://research.cs.cornell.edu/stitchmeshes/) motivated defining the path on the garment before rendering its yarn detail.
+
+The lab borrows those modeling ideas. It implements a small static solve and a surface shader. The papers' full rods, dynamics and yarn simulations are outside this implementation.
+
+
 ## Iterative Blacksmith fit, v26
 
-Open [Black Prairie, front quarter](fit.html?boot=black&view=quarter&mode=parts&step=6) or [Briar under the last lace](fit.html?boot=briar&focus=lace&mode=parts&step=6). Replay shows six accepted updates from the v25 refit. **Lock camera** keeps the starting lens and angles, with the usual automatic framing. **Finish at step 6** switches the final material correction on and off. The store still uses its original model. The site ships numeric controls, with no added photo files.
+Open [Black Prairie, front quarter](fit.html?boot=black&view=quarter&mode=parts&step=6&sewn=off) or [Briar under the last lace](fit.html?boot=briar&focus=lace&mode=parts&step=6&sewn=off). Replay shows six accepted updates from the v25 refit. **Lock camera** keeps the starting lens and angles, with the usual automatic framing. **Finish** switches the final material correction on and off. The store still uses its original model. The site ships numeric controls, with no added photo files.
 
 ### What changed
 

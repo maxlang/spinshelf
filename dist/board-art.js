@@ -1,3 +1,4 @@
+import {vanityShot} from './vanity.js';
 import {object,swatch,shades,surfaces,clamp} from './board-model.js';
 const photos=new Map(),masks=new Map();
 const rad=Math.PI/180;
@@ -53,8 +54,20 @@ function mask(k){
   const m=g.getImageData(0,0,96,96).data;
   masks.set(k,m);return m;
 }
-export function box([k,x,y,s,r]){
-  const pic=photos.get(k)?.pic;
+const posed=new Set();
+const token=r=>r.length===7?r[0]+'@'+r.slice(5).join(','):r[0];
+export function box(row){
+  const [k,x,y,s,r]=row,id=token(row);
+  if(row.length===7&&!photos.has(id)){
+    const pic=vanityShot(object(k),row.slice(5),640);
+    photos.set(id,{pic,ready:Promise.resolve(pic)});
+    posed.add(id);
+    if(posed.size>64){
+      const first=posed.values().next().value;
+      photos.delete(first);masks.delete(first);posed.delete(first);
+    }
+  }
+  const pic=photos.get(id)?.pic;
   const ratio=pic?s/Math.max(pic.width,pic.height):1;
   return {pic,w:pic?pic.width*ratio:s,h:pic?pic.height*ratio:s,x,y,r:r*rad};
 }
@@ -64,7 +77,7 @@ export function hit(b,x,y,active){
     const row=b.items[i],a=box(row),dx=x-a.x,dy=y-a.y;
     if(!a.pic)continue;
     const u=(dx*Math.cos(a.r)+dy*Math.sin(a.r))/a.w+.5,v=(dy*Math.cos(a.r)-dx*Math.sin(a.r))/a.h+.5;
-    if(u>=0&&u<1&&v>=0&&v<1&&mask(row[0])[(Math.floor(v*96)*96+Math.floor(u*96))*4+3]>35)return i;
+    if(u>=0&&u<1&&v>=0&&v<1&&mask(token(row))[(Math.floor(v*96)*96+Math.floor(u*96))*4+3]>35)return i;
     if(u>-.05&&u<1.05&&v>-.03&&v<1.03&&(near<0||active===i))near=i;
   }
   return near;
@@ -88,7 +101,7 @@ function surface(g,b){
 // The stationary parts of a board don't need a new shadow pass for every
 // pointer event. Split once on pickup so swatches still slide under objects.
 const layers=new WeakMap();
-export function paint(c,b,{width=720,active=-1,lift=false,clear=false}={}){
+export function paint(c,b,{width=720,active=-1,lift=false,clear=false,frame=true}={}){
   const g=c.getContext('2d'),scale=width/1000;
   if(c.width!==width||c.height!==Math.round(b.h*scale)){
     c.width=width;c.height=Math.round(b.h*scale);
@@ -118,7 +131,7 @@ export function paint(c,b,{width=720,active=-1,lift=false,clear=false}={}){
     if(lifted)g.scale(1.025,1.025);
     const draw=()=>g.drawImage(pic,-w/2,-h/2,w,h);
     if(!stroke){
-      const dist=scale*clamp(row[3]/475,.55,1.4)*(lifted?1.9:1);
+      const dist=scale*clamp(row[3]/475,.21,1.4)*(lifted?1.9:1);
       g.shadowColor='#30180b4e';g.shadowBlur=dist*27;g.shadowOffsetX=dist*13;g.shadowOffsetY=dist*25;
       draw();
       g.shadowColor=lifted?'#26131028':'#2f140b60';
@@ -128,7 +141,7 @@ export function paint(c,b,{width=720,active=-1,lift=false,clear=false}={}){
     g.restore();
   }
   if(layer?.over){g.save();g.resetTransform();g.drawImage(layer.over,0,0);g.restore()}
-  if(active>=0&&b.items[active]){
+  if(frame&&active>=0&&b.items[active]){
     const {w,h,x,y,r}=box(b.items[active]);
     g.save();g.translate(x,y);g.rotate(r);
     g.beginPath();g.roundRect(-w/2-10,-h/2-10,w+20,h+20,28);
@@ -149,7 +162,7 @@ export function findGap(b,proposed){
   const field=new Uint8Array(fw*fh);
   for(const row of b.items){
     const {pic,w,h,x,y,r}=box(row);if(!pic)continue;
-    const m=mask(row[0]),c=Math.cos(r),s=Math.sin(r);
+    const m=mask(token(row)),c=Math.cos(r),s=Math.sin(r);
     for(let j=0;j<fh;j++)for(let i=0;i<fw;i++){
       const dx=(i+.5)*step-x,dy=(j+.5)*step-y,u=(dx*c+dy*s)/w+.5,v=(dy*c-dx*s)/h+.5;
       if(u>=0&&v>=0&&u<1&&v<1&&m[(Math.floor(v*96)*96+Math.floor(u*96))*4+3]>48){

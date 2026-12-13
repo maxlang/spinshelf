@@ -1,5 +1,17 @@
 # Spinshelf handoff · December 13, 2026
 
+## v28 · Keepers, crowded boards and Blacksmith contact
+
+[Today’s game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#play) · [34 products](https://spin-shelf-studio.maxlang.chatgpt.site/boards#seed/24) · [26 in the IT bag](https://spin-shelf-studio.maxlang.chatgpt.site/boards#seed/21) · [21 in the kitchen](https://spin-shelf-studio.maxlang.chatgpt.site/boards#seed/22) · [Laces](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&focus=front) · [Heel seam](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=briar&focus=heel)
+
+The most useful playtest is whether a friend reworks the same hand and sends it back. [Research, data sources and evaluation plan](RESEARCH.md) separate conjecture from measurements. A share link includes a snapshot. The device stores personal estimates, best hands, drafts and saved boards. Challenge links use the deck version implemented in `keeper-model.js`. Preserve that ordering and the associated snapshot prices when evolving future versions.
+
+Open a large board and select a product in the list to center it. Try a top view in **Spin in 3D**, save that angle, change its shade, then undo. The view camera and product size are independent. The source scripts include original meshes for board illustrations. Only cosmetics and the dedicated 3D viewers rotate out of plane. Prices for the main skin inventory are snapshots. Unknown prices remain unknown.
+
+The Blacksmith part fit now solves clearance against the leather and the other laces together. The heel material uses one continuous seam coordinate. The old fit is available using the toggle. The shop baseline remains unchanged. The [audit](PATCH-AUDIT.md) reports where the mesh and render checks apply, including the remaining uncertainty at eyelets and hook wraps.
+
+All 211 tests passed in the v28 checkout. Browser checks covered the 34-piece inventory, zoom and drag, a pose reopened from a share link, end-on lipstick scale, redo, automatic layout, budget and overage, personal cost and break-even, a four-pick win, a friend’s link, the resulting board and the heel toggle. Mobile checks used narrow browser frames. Physical phones and a multi-person retention test remain outstanding.
+
 ## v27 · Loading the leather
 
 The first public Black Prairie check returned a plain upper until the manual Retry succeeded. The fit lab now names the loading state and retries missing profile and heel maps once, preserving the camera, current fit step and materials already in memory. Switching boots cancels the prior job. A persistent failure still warns and offers Retry. Viewing the full finish requires network access to the original images.

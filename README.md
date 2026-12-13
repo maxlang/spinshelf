@@ -1,12 +1,18 @@
 # Spinshelf
 
-[Explore boards](https://spin-shelf-studio.maxlang.chatgpt.site/boards) · [Try the $100 bag](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Play the value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Compare resale](https://spin-shelf-studio.maxlang.chatgpt.site/boards#ranks) · [Try the Blacksmith solver](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&mode=parts&view=quarter&step=6)
+[Play Keepers](https://spin-shelf-studio.maxlang.chatgpt.site/boards#play) · [Explore boards](https://spin-shelf-studio.maxlang.chatgpt.site/boards) · [Try the $100 bag](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Play the value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Compare resale](https://spin-shelf-studio.maxlang.chatgpt.site/boards#ranks) · [Try the Blacksmith solver](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&mode=parts&view=quarter&step=6)
 
 ## Product boards
 
-Open one of 20 starter boards or pick **Create**. Drag a product, choose a shade, and select **Paint a swatch** to drag a stroke on the canvas. You can move, rotate and resize each piece. A two-finger gesture turns and scales the selected piece. With the canvas focused, arrow keys move the selection. The row of buttons beneath the canvas controls size, rotation, layering and removal. **Set aside** moves the selection to **Maybe**. Select another product and open **Maybe** to trade it for an alternative.
+Choose from 29 boards or start from **Create**. The largest starter contains 34 real inventory entries. Product pieces, including swatches, are limited to 48 per board, with another 48 items in Maybe. Pinch or scroll to zoom, drag the background or switch to the hand to pan. The percentage button fits everything. Drag a product, use the circular handles to rotate or resize, or select a row in the searchable list to zoom to it. **Tidy** lines up the whole collection or changes every size. Use the undo and redo buttons or Control/Command Z and Shift Z.
 
-**Save** writes a named copy to this browser. The latest unsaved draft is recoverable from **My boards**. **Share** creates a self-contained fragment with the board name, background, item identifiers, transforms and Maybe choices. Anyone with the link can read and change their own copy. Avoid private names. Snapshots do not update when the original changes. **Save PNG** exports the art at 1,800 pixels wide without editor controls or Maybe items.
+Tap **Spin in 3D** or double-tap a cosmetic. Turn it, zoom and choose **Use this angle**. The board retains both view angles separately from the flat layout. All 24 shades and 45 skin products have procedural meshes. A swatch is an independent stroke. The kitchen and new EDC pieces are cutouts rendered from Blender models.
+
+**Set budget** adds a dollar target to a priced board. **Set aside** removes an item from the subtotal. Select another product and open **Maybe** to trade in place. The separate $100 bag requires makeup for eyes, lips and cheeks. Personal value inputs stay local.
+
+**Keepers** deals 12 cards in each of three categories. Find up to four pieces, then share a challenge or create a board that carries the deal. A new set appears each day at midnight UTC. See [the research and evaluation plan](RESEARCH.md) for sources, category formulas and limitations.
+
+**Save** writes a named copy to this browser. The latest unsaved draft is recoverable from **My boards**. **Share** creates a self-contained fragment with the board name, background, item identifiers, transforms, custom budget, source or challenge identifiers and Maybe choices. Anyone with the link can read and change their own copy. Avoid private names. Snapshots do not update when the original changes. **Save PNG** exports the art at 1,800 pixels wide without editor controls or Maybe items.
 
 The challenge covers eyes, lips and cheeks for at most $100. Cosmetic prices are US list snapshots from the linked brand pages. The 24 variants are original Blender studies of eight products. Colors and packaging are illustrative. The canvas uses pre-rendered cutouts, procedural pigment strokes and contact shadows. Gear concepts do not contribute to the dollar total. Boot rankings use 66 historical Grailed sales across 12 styles and retail snapshots. Open a row to see each observation. Briar and Copper are excluded from resale estimates. A board’s combined share kept divides the sum of the measured boots’ median sold prices by the sum of their retail prices. This is descriptive and ignores fees, age, condition and size differences.
 
@@ -19,11 +25,21 @@ node tools/beauty-exports.mjs "$work"
 node --test
 ```
 
+Rebuild the additional board art with Blender and with Node packages `sharp` and `@napi-rs/canvas` available.
+
+```sh
+blender -b -t 3 -P tools/beauty/everyday.py -- dist/assets
+blender -b -t 3 -P tools/beauty/kitchen.py -- dist/assets
+node tools/vanity-thumbs.mjs
+```
+
 ## 3D shelf
 
 A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Four Red Wing SKUs have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
 ## Blacksmith fit lab
+
+Toggle **Laces & stitching** to hold the camera still and compare [Black Prairie lacing](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&focus=front) and [Briar stitching](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=briar&focus=heel). See [the audit](PATCH-AUDIT.md) for the measured regions, trial results and untested areas. The legacy shelf remains a baseline.
 
 **Part fit** replays six precomputed updates on each Blacksmith. Use **Lock camera** to isolate the geometry change and toggle **Finish at step 6** for the material correction. Both final poses and the full 360° geometry are interactive. [Read the methods, failure cases, and reproducibility instructions](PATCH-AUDIT.md#iterative-blacksmith-fit-v26).
 

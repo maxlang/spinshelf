@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Blacksmith fit lab — Spinshelf</title>
   <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
-  <link rel="stylesheet" href="fit.css?v=26">
-  <script type="module" src="fit.js?v=27"></script>
+  <link rel="stylesheet" href="fit.css?v=28">
+  <script type="module" src="fit.js?v=28"></script>
 </head>
 <body>
 <header>
@@ -61,8 +61,9 @@
         </div>
         <output id="quality" for="step"></output>
         <div class="switches">
+          <label id="sewnRow"><input id="sewn" type="checkbox" checked> Laces &amp; stitching</label>
           <label id="lockRow"><input id="fixed" type="checkbox"> Lock camera</label>
-          <label id="toneRow"><input id="tone" type="checkbox" checked> Finish at step 6</label>
+          <label id="toneRow"><input id="tone" type="checkbox" checked> Finish</label>
         </div>
       </div>
       <p id="explain"></p>
@@ -79,7 +80,8 @@
     <div class="details">
       <h2>Close-ups</h2>
       <div class="macro" role="group" aria-label="Inspections">
-        <button data-focus="hardware">Hardware</button><button data-focus="heel">Heel seam</button><button data-focus="lace">Under laces</button>
+        <button data-focus="front">Lace crossings</button><button data-focus="heel">Heel seam</button>
+        <button data-focus="lace">Under laces</button><button data-focus="hardware">Hardware</button>
       </div>
     </div>
   </section>
@@ -98,9 +100,10 @@
     <summary>How the experiments work</summary>
     <p>Store 3D uses the original shape and lens. The camera test adjusts yaw, pitch, roll and perspective. Refit 3D also reshapes the leather, rotates the fittings and changes the forefoot profile. Black Prairie gets a continuous heel stitch. Briar gets a beveled cut edge under the last lace.</p>
     <p>Part fit starts from Refit 3D. Drag the slider to see six updates computed from the three photographs of each leather. All angles share one mesh. A solver moves 38 controls on the tongue, quarters, toe, sole and hardware. It penalizes stretching, especially around metal. Each update also corrects the lens and angle of each camera. Lock camera keeps the starting angles and lens while the shape changes. The finish option fits broad areas of leather color, lace brightness and a moving highlight on the toe at the last step.</p>
-    <p>Outline overlap compares the intersection of the foreground masks with their union. A larger percentage means a closer outline. All numbers refer to the selected photo angle at 1,024 px, even after a free rotation or zoom. They describe the views used to fit the model. With the side view excluded from the updates, hardware accuracy at that angle fell for both boots.</p>
+    <p>Laces &amp; stitching adds a second pass to each step. It lifts the 14 free spans clear of the leather and orders the six central crossings. The holes and hook wraps stay fixed. The heel thread follows the curved surface, with one shared stitch spacing across both panels. It is a shaded thread on the leather. The geometry test excludes the final two rings at each end where the cords enter the hardware.</p>
+    <p>Base overlap refers to the outline before that second pass. Outline overlap compares the intersection of the foreground masks with their union. A larger percentage means a closer outline. All numbers refer to the selected photo angle at 1,024 px, even after a free rotation or zoom. They describe the views used to fit the model. With the side view excluded from the updates, hardware accuracy at that angle fell for both boots.</p>
     <p>Photo mesh uses the visible depth of the refit to lift one photograph into 3D. The center frame is that input photograph. Turn it slightly to see the parallax. Its baked lighting, hidden surfaces and edges limit how far you can move.</p>
-    <p>Matched views measure alignment to the photographs used during calibration. Camera-facing counts use the direction of each metal fitting, independent of whether a lace covers it. The heel and lace close-ups use a separate reference angle. Black Prairie uses a tied pair from Red Wing Berlin. Briar uses a heel photo from stuf|f and the front quarter from Red Wing.</p>
+    <p>Matched views measure alignment to the photographs used during calibration. Camera-facing counts use the direction of each metal fitting, independent of whether a lace covers it. The heel and lace close-ups use a separate reference angle. Black Prairie uses a tied pair from Red Wing Berlin. Briar uses heel and front photos from stuf|f and the front quarter from Red Wing.</p>
   </details>
 </main>
 </body>
