@@ -5,12 +5,14 @@ export const maxZoom=5;
 // Project just the positions to fit the *actual* silhouette and center it.
 // Using the long side of the boot for every angle wastes most of a portrait
 // screen at the heel. Limit the change of scale as the shoe turns end-on.
-export function projectedBounds(v,yaw,pitch){
+export function projectedBounds(v,yaw,pitch,lens){
+  const f=lens?.focal??.177,cr=Math.cos(lens?.roll||0),sr=Math.sin(lens?.roll||0);
   const ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(pitch),st=Math.sin(pitch);
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
   for(let j=0;j<v.length;j+=12){
-    const z=ca*v[j+2]-sa*v[j],k=1/((1-.177*(z*ct-v[j+1]*st))*(1+.059*sa*sa));
-    const x=(ca*v[j]+sa*v[j+2])*k,y=(ct*v[j+1]+st*z)*k;
+    const z=ca*v[j+2]-sa*v[j],k=1/((1-f*(z*ct-v[j+1]*st))*(1+.059*sa*sa));
+    const u=ca*v[j]+sa*v[j+2],h=ct*v[j+1]+st*z;
+    const x=(cr*u-sr*h)*k,y=(sr*u+cr*h)*k;
     left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
   }
   return {cx:(left+right)/2,cy:(top+bottom)/2,w:right-left,h:bottom-top};

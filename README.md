@@ -2,6 +2,10 @@
 
 A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Four Red Wing SKUs have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
+## Blacksmith fit lab
+
+[Compare a 360° refit with a photo mesh](https://spin-shelf-studio.maxlang.chatgpt.site/fit). Try **Back quarter** and **Split**, then inspect the Black Prairie heel seam and the cut edge underneath the Briar laces. Only the two full models can rotate all the way around. The regular boot shelf keeps the previous renderer and models. See the [audit](PATCH-AUDIT.md#blacksmith-fit-lab) for the camera experiment and remaining differences.
+
 ## Play shop
 
 [Pull an object off the conveyor](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#belt), [open a free box](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#box), [deal three cards](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#cards) or [try a budget](https://spin-shelf-studio.maxlang.chatgpt.site/play.html#room). The four demos share 12 interactive objects and two baskets on this device. Prices are fictional. Pick the balance to set a whole-dollar limit. A swap proposes which pieces to set aside, lets you change the selection and shows the result before you commit. Undo reverses the latest basket or budget change within the page.

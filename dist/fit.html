@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f8f9fa">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Blacksmith fit lab — Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="stylesheet" href="fit.css">
+  <script type="module" src="fit.js"></script>
+</head>
+<body>
+<header>
+  <a href="./" class="brand"><img src="assets/spin.svg" width="38" height="38" alt="">Spinshelf</a>
+  <span class="lab">Fit lab</span>
+  <nav><a id="shop" href="./">Boot shelf</a><a href="patches.html" id="audit">Patch audit <span>↗</span></a></nav>
+</header>
+<main>
+  <section id="stage" aria-label="Boot comparison">
+    <div id="viewport" tabindex="0" aria-label="Rotate the boot by dragging or pressing the arrow keys. Pinch to zoom.">
+      <div id="shade"></div>
+      <canvas id="boot" aria-label="Interactive boot"></canvas>
+      <canvas id="original" aria-label="Original Red Wing photograph" hidden></canvas>
+      <div id="handle" hidden><span>↔</span></div>
+    </div>
+    <div class="status"><i></i><span id="status">Fitted 3D</span></div>
+    <div class="tools">
+      <button id="split" aria-pressed="false" title="Compare with the original photo">
+        <svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M10 1v18M6 8v4"/></svg>Split</button>
+      <button id="show" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M7 5l1-2h4l1 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><circle cx="10" cy="10" r="3.3"/></svg>Photo</button>
+    </div>
+    <div id="loader" role="status">Fitting the boot…</div>
+    <div id="warning" role="alert" hidden><span></span><button id="retry">Retry</button></div>
+    <div class="stageFoot">
+      <button id="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 20 20"><path d="M3 4v5h5M3 9a7 7 0 1 1 1 5"/></svg></button>
+      <div id="hint"></div>
+      <div class="zoom"><button id="out" aria-label="Zoom out">−</button><output id="amount">1×</output><button id="in" aria-label="Zoom in">+</button></div>
+    </div>
+  </section>
+  <section class="rail" aria-label="Boot and rendering options">
+    <div class="heading">
+      <div class="eyebrow">Red Wing Heritage <b id="number">3345</b></div>
+      <h1>Blacksmith</h1>
+      <div class="leather" role="group" aria-label="Leather">
+        <button data-id="black"><i></i>Black Prairie</button>
+        <button data-id="briar"><i></i>Briar Oil Slick</button>
+      </div>
+    </div>
+    <div class="method">
+      <h2>Reconstruction</h2>
+      <div class="modes" role="group" aria-label="Reconstruction">
+        <button data-mode="store">Store 3D</button><button data-mode="refit">Refit 3D</button><button data-mode="surface">Photo mesh</button>
+      </div>
+      <p id="explain"></p>
+      <label id="cameraRow" hidden><input type="checkbox" id="camera"> Test the new camera alone</label>
+    </div>
+    <div class="angles">
+      <h2>Photo angles</h2>
+      <div id="angles" role="group" aria-label="Photo angles">
+        <button data-view="back-quarter"><span></span>Back quarter</button>
+        <button data-view="quarter"><span></span>Front quarter</button>
+        <button data-view="side"><span></span>Side</button>
+      </div>
+    </div>
+    <div class="details">
+      <h2>Close-ups</h2>
+      <div class="macro" role="group" aria-label="Inspections">
+        <button data-focus="hardware">Hardware</button><button data-focus="heel">Heel seam</button><button data-focus="lace">Under laces</button>
+      </div>
+    </div>
+  </section>
+  <section class="results">
+    <div>
+      <h2 id="report">Back quarter</h2>
+      <p>Mean distance from the seven marked hooks and eyelets at 1,024 px. Smaller is better. The photo mesh uses the marked photo directly, so it gets no score.</p>
+      <a id="source" target="_blank" rel="noopener noreferrer">Open Red Wing photo ↗</a>
+    </div>
+    <table>
+      <thead><tr><th>Fit</th><th>Center error</th><th>Facing camera</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <details class="notes">
+    <summary>How the experiments work</summary>
+    <p>Store 3D uses the original shape and lens. The camera test adjusts yaw, pitch, roll and perspective. Refit 3D also reshapes the leather, rotates the fittings and changes the forefoot profile. Black Prairie gets a continuous heel stitch. Briar gets a beveled cut edge under the last lace.</p>
+    <p>Photo mesh uses the visible depth of the refit to lift one photograph into 3D. The center frame is that input photograph. Turn it slightly to see the parallax. Its baked lighting, hidden surfaces and edges limit how far you can move.</p>
+    <p>Matched views measure alignment to the photographs used during calibration. Camera-facing counts use the direction of each metal fitting, independent of whether a lace covers it. The heel and lace close-ups use a separate reference angle. Black Prairie uses a tied pair from Red Wing Berlin. Briar uses a heel photo from stuf|f and the front quarter from Red Wing.</p>
+  </details>
+</main>
+</body>
+</html>

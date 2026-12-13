@@ -326,11 +326,15 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
   const a=model.screen;
   const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);
   const mag=size/(1+.059*sa*sa),box=studioLight();
+  // The comparison viewer can fit the effective focal length and roll
+  // separately for each exposure. The store keeps the original lens.
+  const f=model.lens?.focal??.177,cr=Math.cos(model.lens?.roll||0),sr=Math.sin(model.lens?.roll||0);
   for(let j=0;j<v.length;j+=12){
-    const z0=ca*v[j+2]-sa*v[j],z=z0*ct-v[j+1]*st,k=mag/(1-z*.177);
-    a[j]=w/2+dx+k*(ca*v[j]+sa*v[j+2]);a[j+1]=h/2+dy+k*(ct*v[j+1]+st*z0);a[j+2]=z;
-    const nx=ca*v[j+3]+sa*v[j+5],nz0=ca*v[j+5]-sa*v[j+3];
-    const ny=ct*v[j+4]+st*nz0,nz=ct*nz0-st*v[j+4],sign=nz<0?-1:1;
+    const z0=ca*v[j+2]-sa*v[j],z=z0*ct-v[j+1]*st,k=mag/(1-z*f);
+    const u=ca*v[j]+sa*v[j+2],h0=ct*v[j+1]+st*z0;
+    a[j]=w/2+dx+k*(cr*u-sr*h0);a[j+1]=h/2+dy+k*(sr*u+cr*h0);a[j+2]=z;
+    const rx=ca*v[j+3]+sa*v[j+5],nz0=ca*v[j+5]-sa*v[j+3];
+    const ry=ct*v[j+4]+st*nz0,nx=cr*rx-sr*ry,ny=sr*rx+cr*ry,nz=ct*nz0-st*v[j+4],sign=nz<0?-1:1;
     a[j+8]=model.light?.[j/12]/255||1;
     if(v[j+9]>1){a[j+5]=nx;a[j+6]=ny;a[j+7]=nz;continue;}
     if(model.finish||model.outsole){

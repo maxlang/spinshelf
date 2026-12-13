@@ -2,6 +2,31 @@
 
 This diagnostic compares the still renderer with the same sources used for fitting. It can locate a change, including a flaw inherited from the photograph. It cannot establish the accuracy of hidden surfaces, validate every stitch or predict the GPU image in motion.
 
+## Blacksmith fit lab
+
+Run `node --test fit-lab.test.js` for the standalone geometry and photo projection checks. With the private 1200 px gallery, the Berlin rear reference and the existing `required.json` manifest, run `node tools/fit-audit.mjs /path/to/photos`. Add `--solve` to try more camera adjustments from the saved poses. The search tries yaw, pitch, focal length and roll at quarter resolution. It prints proposed cameras without changing the checked-in calibration. Review both the final image and numbers at full resolution.
+
+The v25 study uses the 3345 front quarter as an input for landmark calibration. That image remains excluded from the original v24 fitting pipeline. All six registered comparisons below are in-sample. Each score is the mean Euclidean distance in the original 1024 px audit frame from a manually marked hook or eyelet center to the corresponding projected ring center. The silhouette number is the intersection over union of the two foreground masks using the interaction renderer. More overlap is better. Small changes in threshold or edge pixels can affect the last decimal place.
+
+| Leather and pose | Store error | Camera only | Refit error | Store overlap | Refit overlap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Black Prairie, back quarter | 11.38 px | 10.51 px | 5.44 px | 95.56% | 96.86% |
+| Black Prairie, front quarter | 31.85 px | 16.61 px | 5.28 px | 92.86% | 92.85% |
+| Black Prairie, side | 11.10 px | 4.60 px | 3.77 px | 95.36% | 96.19% |
+| Briar, back quarter | 16.62 px | 12.14 px | 4.59 px | 94.48% | 96.15% |
+| Briar, front quarter | 21.47 px | 9.07 px | 5.59 px | 95.06% | 95.47% |
+| Briar, side | 12.28 px | 5.49 px | 3.07 px | 95.33% | 96.15% |
+
+Rear-quarter axis direction improved from 1/7 to 7/7 on both boots. Recalibrating the old camera alone left it at 1/7. Facing the camera does not guarantee that the fitting is unobstructed. The two boots also pass the geometric checks for rim contact, panel lift, bend, grain stretch and support under the lowest lace.
+
+The Black Prairie heel has two additional tests. The first finds the brightest thread in 27 neighboring windows of a 582 × 412 still and measures the largest vertical jump. The result went from 16 px to 4 px. The dimmest peak went from 197 to 182 on a 255 scale. The second compares 21 points across the stay with a tied pair photographed by Red Wing Berlin. The detector subtracts the straight line through the endpoints and divides the height by the span between the two panel edges. Root mean square deviation fell from 1.92% to 1.27% of that span. The Berlin photo was not used to texture the heel or solve the camera. This check measures the shape of the row only. Individual stitches and leather depth can still differ.
+
+### Why try a photo mesh
+
+[Waechter, Moehrle and Goesele](https://download.mmag.hrz.tu-darmstadt.de/media/FB20/GCC/paper/Waechter-2014-LTB.pdf) describe ghosting when photographs are misregistered. [Debevec, Yu and Borshukov](https://pauldebevec.com/Research/VDTM/abstract.html) use geometry to decide which photographs can supply a surface. In this prototype one photograph supplies the visible color. The fitted depth buffer provides the distance along each ray. The seven landmarks locally register that depth lookup. The app extrapolates uncovered depths, smooths the depth grid and triangulates it. A software rasterizer projects the triangles with a depth test during movement. The source view is a construction constraint. Its pixel similarity has no value as a reconstruction score.
+
+The small 9° horizontal and 6° vertical limits are design choices. Back surfaces remain absent and highlights move with the leather. [Google Research’s shoe visualization work](https://research.google/blog/bringing-3d-shoppable-products-online-with-generative-ai/) suggests a path to additional views from sparse inputs. A generated angle can invent a seam or hardware. Test any generated view against a withheld photograph before using it to make product claims. A further option for the full model is [joint mesh, material and lighting optimization](https://nvlabs.github.io/nvdiffrec/). Neither neural approach ran in this experiment.
+
 ## Check the Blacksmith upper
 
 Run `node tools/check-upper.mjs --check` without any photos. Add `--export` to update the numeric comparison after review. Run `node --test upper.test.js` to verify the recorded values and to inject a lifted and then a buried stitch. A failing check returns status 2. Missing parts or insufficient coverage stop the audit. The separate photo review below still checks the four original views.

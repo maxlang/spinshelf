@@ -1,5 +1,19 @@
 # Spinshelf handoff · December 13, 2026
 
+## v25 · Blacksmith fit experiments
+
+[Compare the rear quarter](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&view=back-quarter&mode=refit) · [Turn the photo mesh](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&view=back-quarter&mode=surface) · [Heel seam](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&focus=heel) · [Briar under the laces](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=briar&focus=lace)
+
+The store remains on v24. The lab runs both versions through the same CPU renderer. Select **Store 3D** and check **Test the new camera alone** to see what a camera change can recover with the original shape. **Refit 3D** also changes the geometry, materials and seam mapping. **Photo mesh** turns a single product image into a shallow textured surface. Its center frame is the input image. Drag away from center to judge how well the estimate holds. **Split** resets to the marked pose, with the photograph on the left. Use the + and − controls to zoom. Shift-drag on a computer or use two fingers on a phone to pan.
+
+The largest improvements in the rear quarter came from rotating the eyelet panels with their hardware, bringing the leather up beneath the cords, and registering the heel crossing as one row. Both models have seven near-side fitting axes pointing toward the rear camera, up from one. On 3340 a separate beveled tongue edge meets the triangulated vamp. On 3345 the light heel row uses the profile across the middle and transitions into the aligned rear exposure at each edge. The largest jump between neighboring 10 px stitch samples fell from 16 to 4 px. A different Red Wing Berlin pair supplied a separate arc check. See the [fit measurements and reproduction steps](PATCH-AUDIT.md#blacksmith-fit-lab).
+
+### What to carry forward
+
+Keep a complete geometric model for free rotation. Use one real exposure for close inspection, with only a small amount of depth motion. An automatic change between the two would need a camera handoff at which the whole outline, the tongue and the eyelets stay put. The current comparison leaves that choice manual. The boot is still visibly different from the photo, particularly at the front-quarter outsole, tongue shape, lace weave and reflections. Black Prairie front-quarter silhouette overlap was effectively unchanged. The new math targets this specific pair of lasts. New SKUs still need annotated photographs, a shape fit and independent views for review.
+
+All 178 tests passed. The phone layouts were inspected at 350, 390 and 480 CSS pixels in desktop Chrome. Physical-phone interaction and performance remain unverified. No new merchant photo bytes are distributed.
+
 ## v24 · Black Prairie stitching below the laces
 
 [Compare v23, v24 and the photo](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=back-quarter&upper=back) · [Open the close-up in 3D](https://spin-shelf-studio.maxlang.chatgpt.site/?boot=black&expand=1&view=back-seam-detail#boots)
