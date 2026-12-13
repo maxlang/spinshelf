@@ -1,6 +1,6 @@
 import {paths} from './icons.js';
 import {W,H,catalog,lookup,finishes,layoutFromBag,layout,presets,contain,recover,place,resizeTurn,clamp} from './carry-model.js?v=22';
-import {decodeSheet,preview} from './boot-model.js?v=22';
+import {decodeSheet,preview} from './boot-model.js?v=23';
 import {hasFit} from './boot-fits.js?v=22';
 
 const $=id=>document.getElementById(id);

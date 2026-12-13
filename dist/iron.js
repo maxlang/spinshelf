@@ -1,3 +1,4 @@
+import {grainAt,seamLevel,quarterThread} from './upper-grain.js';
 import {LINING,liningPatch,liningColors} from './iron-lining.js';
 import {contour} from './silhouette.js';
 // Shared fitted boot decoder. No photo bytes in the mesh.
@@ -164,12 +165,12 @@ export async function loadIron(baseline=false,previous=false){
 }
 export async function loadFitted(id,baseline=false,previous=false){
   if(!hasFit(id)||(id!=='iron'&&(baseline||previous)))throw Error('Unknown model version');
-  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=22',import.meta.url));
+  const res=await fetch(new URL(baseline?'assets/iron-v10.bin':previous?'assets/iron-v11.bin':'assets/'+id+'.bin?v=23',import.meta.url));
   if(!res.ok)throw Error('Mesh unavailable');
   const model=decodeIron(await res.arrayBuffer(),baseline,id);
   if(model.finish){
     try{
-      const r=await fetch(new URL('assets/'+id+'-light.bin?v=22',import.meta.url));
+      const r=await fetch(new URL('assets/'+id+'-light.bin?v=23',import.meta.url));
       const map=r.ok&&new Uint8Array(await r.arrayBuffer());
       if(map.length===model.mesh.v.length/12)model.light=map;
     }catch{} // The procedural contact pass still works offline.
@@ -381,6 +382,7 @@ function groupFaces(model,w,h,rows){
 }
 function shade(model,w,start,end,out,fine,groups,strip){
   const {mesh:{v,i},textures,rear,screen:a,depth,finish}=model;
+  const seamY=model.legacyUpper?0:seamLevel[model.spec?.id]||0;
   const surface=finish&&!fine?movingFinish(finish):finish;
   depth.fill(-99,0,w*(end-start));out.fill(0,0,4*w*(end-start));
   const first=groups?groups[strip]:0,last=groups?groups[strip+16]:i.length/3;
@@ -434,7 +436,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
         if(trim){
           const nx=q*a[p+5]+s*a[b+5]+t*a[c+5],ny=q*a[p+6]+s*a[b+6]+t*a[c+6],nz=q*a[p+7]+s*a[b+7]+t*a[c+7];
           const u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
-          const blend=kind===FACING&&f>.698&&out[pix*4+3];
+          const blend=kind===FACING&&f>(seamY?.56:.698)&&out[pix*4+3];
           if(blend&&f>=.952)continue;
           const red=out[pix*4],green=out[pix*4+1],blue=out[pix*4+2];
           trimPixel(surface,out,pix*4,kind,u,f,nx,ny,nz,ao,fine);
@@ -442,7 +444,9 @@ function shade(model,w,start,end,out,fine,groups,strip){
           if(blend){
             const sx=642-550*(q*v[p]+s*v[b]+t*v[c]),sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
             const bend=model.plain?836+.001*(sx-735)**2:775+.0024*(sx-685)**2;
-            const edge=Math.max(taper(.82,.952,f),taper(bend-7,bend+2,sy));
+            const lineY=quarterThread(seamY,sx);
+            const edge=seamY?Math.max(taper(.70,.932,f),taper(lineY-12,lineY,sy)):
+              Math.max(taper(.82,.952,f),taper(bend-7,bend+2,sy));
             out[4*pix]+=edge*(red-out[4*pix]);
             out[4*pix+1]+=edge*(green-out[4*pix+1]);
             out[4*pix+2]+=edge*(blue-out[4*pix+2]);
@@ -452,6 +456,18 @@ function shade(model,w,start,end,out,fine,groups,strip){
         }
         const light=q*a[p+3]+s*a[b+3]+t*a[c+3],spec=q*a[p+4]+s*a[b+4]+t*a[c+4];
         let mix=tex?Math.abs(q*v[p+9]+s*v[b+9]+t*v[c+9]):0;
+        // Retain the photographed light stitches through the blend.
+        if(seamY&&mix>0&&!sole&&v[p]<.08&&v[p]>-.35){
+          const sx=642-550*(q*v[p]+s*v[b]+t*v[c]);
+          const sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
+          const dy=sy-quarterThread(seamY,sx);
+          if(dy>-18&&dy<29){
+            const sz=Math.abs(550*(q*v[p+2]+s*v[b+2]+t*v[c+2]));
+            const band=taper(642,691,sx)*(1-taper(782,794,sx))*taper(65,92,sz)*
+              taper(-18,-6,dy)*(1-taper(14,29,dy));
+            mix=Math.max(mix,.96*band);
+          }
+        }
         let u=q*v[p+10]+s*v[b+10]+t*v[c+10],f=q*v[p+11]+s*v[b+11]+t*v[c+11];
         if(cap){
           // Replace the side-on seam underneath the wrap with adjacent
@@ -469,13 +485,13 @@ function shade(model,w,start,end,out,fine,groups,strip){
           u=(u-60)*2+.5;f=(f-210)*2+.5;
         }
         const j=4*((f|0)*line+(u|0)),du=u-(u|0),dv=f-(f|0);
-        let texture=0,napMix=0,tuft=0,sheen=0;
+        let reflection=1,texture=0,napMix=0,tuft=0,sheen=0;
         if(fiber){
           napMix=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];
           const nz=Math.abs(q*a[p+7]+s*a[b+7]+t*a[c+7]);
           sheen=(1-Math.min(1,nz))**2;
         }
-        if(hide||fiber){
+        if(hide||fiber||(seamY&&!sole)){
           const lateral=550*(q*v[p+2]+s*v[b+2]+t*v[c+2]);
           const px=474-550*(q*v[p]+s*v[b]+t*v[c]),py=311+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
           // Near the opening, the side and depth gradients can cancel.
@@ -484,6 +500,15 @@ function shade(model,w,start,end,out,fine,groups,strip){
           const m=((across?3.7*lateral:px*3.4+2.7*lateral)|0)&255;
           const n=((across?py*3.6:py*3.5-lateral*1.6)|0)&255;
           if(hide)texture=finish.grain[n*256+m]*(model.plain?.39:cover?.66:.38);
+          if(seamY&&px>263&&py>165&&py<526){
+            const weight=taper(263,360,px)*taper(165,260,py)*(1-taper(462,526,py));
+            reflection-=.52*weight;
+            if(hide){
+              const g=grainAt(finish.grain,px,py,lateral,
+                q*v[p+3]+s*v[b+3]+t*v[c+3],q*v[p+4]+s*v[b+4]+t*v[c+4],q*v[p+5]+s*v[b+5]+t*v[c+5]);
+              texture+=weight*(.35*g-texture);
+            }
+          }
           if(fiber)tuft=surface.nap[(((py*2.46)|0)&255)*256+(((lateral*2.12+px*.41)|0)&255)]-128;
         }
         const coverage=!mix||sole?1:(((1-du)*source[j+3]+du*source[j+7])*(1-dv)+
@@ -507,7 +532,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
               ((1-hu)*detail[hj+4*auxWidth+3]+hu*detail[hj+4*auxWidth+7])*hv)/255;
             value+=(leather-value*opacity)*hm;
           }
-          let lit=value*light+spec*(1-ch*.042)+texture;
+          let lit=value*light+reflection*spec*(1-ch*.042)+texture;
           if(napMix>0){
             const soft=value*(light*(1+tuft*.0064)+sheen*.32)+(1-ch*.25)*(sheen*8+tuft*.15)+spec*.13;
             lit+=napMix*(soft-lit);

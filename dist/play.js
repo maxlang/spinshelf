@@ -1,6 +1,6 @@
 import {stock,ids,byId,fresh,readSession,money,cost,balance,move,bin,validBudget,proposal,applyTrade,suggest,fitsNow,deal,newBoxes,shuffle} from './play-model.js';
 import {basket,boxArt,cardArt,icon} from './play-art.js';
-import {createToy} from './play-toy.js';
+import {createToy} from './play-toy.js?v=23';
 
 const $=id=>document.getElementById(id),one=q=>document.querySelector(q);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');

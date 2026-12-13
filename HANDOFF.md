@@ -1,4 +1,20 @@
-# Spinshelf handoff · December 12, 2026
+# Spinshelf handoff · December 13, 2026
+
+## v23 · Blacksmith leather and laces
+
+[Black Prairie grain](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=side&upper=inside) · [Briar side seam](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=briar&view=quarter&upper=seam) · [Copper from below](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&view=quarter&upper=low) · [Lowest lace](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=quarter&upper=lace)
+
+Use **Inspect in 3D** to open the selected camera and drag. The lower edge of the eyelet panel is fitted to the vamp with a small free curl by the tongue. The side is smoother through the transition from shaft to toe. The grain now follows three planes in model space. The opening below the last lace no longer folds through itself in the sampled region. The bar lies just above the tongue. The Iron Ranger mesh, photo cameras and shopping interactions are unchanged.
+
+| Finish | Largest stitched-edge separation | Side bend | Grain stretch | Double hits under the lace | Patch flags |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Black Prairie | 1.02% → 0.83% | 24.0° → 12.6° | 4.36× → 1.34× | 294 → 0 | 106 → 101 |
+| Briar Oil Slick | 2.39% → 0.99% | 41.5° → 10.9° | 6.60× → 1.34× | 292 → 0 | 104 → 100 |
+| Copper Rough & Tough | 1.91% → 1.06% | 36.5° → 11.1° | 6.61× → 1.35× | 295 → 0 | 148 → 147 |
+
+See [the structural checks](PATCH-AUDIT.md#check-the-blacksmith-upper) for units, scope and replay. Angles and stretch are the worse of the two side-specific 95th percentiles. The maximum gap is measured from the outside of a fold of finite thickness as a fraction of boot length. These values characterize a model. The original photography cannot measure hidden contact.
+
+All 166 automated tests pass. The browser comparison and rotating view ran on the CPU. A separate OpenGL ES 3.2 run rendered the production shaders at the four inspection angles for each Blacksmith. All 87 gallery stops were rechecked. Complete side outlines changed by at most 0.3 percentage points. The patch report has 463 flags across 1,619 cells, down from 473 across 1,618. There are 31 flags at twice threshold. The additional Copper rear-quarter cell at (256, 512) just clears the area cutoff at the front edge of that view. Check the fit there and the four weak stations at the Briar heel counter on the next independent review. No pale heel patches returned. The existing four independent Black Prairie cut comparisons are unchanged, including the 12 px worst local mismatch for the tied Berlin side view. Verify sustained performance and fine texture on a physical phone.
 
 ## v22 · Play shop
 

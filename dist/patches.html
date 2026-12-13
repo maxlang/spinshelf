@@ -8,8 +8,8 @@
   <title>Boot detail audit — Spinshelf</title>
   <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
   <link rel="stylesheet" href="quality.css?v=22">
-  <link rel="stylesheet" href="patches.css">
-  <script type="module" src="patches.js"></script>
+  <link rel="stylesheet" href="patches.css?v=23">
+  <script type="module" src="patches.js?v=23"></script>
 </head>
 <body>
 <header>
@@ -33,13 +33,38 @@
     </select>
     <label><input id="grid" type="checkbox" checked> Map</label>
   </div>
+  <details id="upper" hidden>
+    <summary>Before and after · Lower laces and side seam</summary>
+    <div class="upperBar">
+      <div role="group" aria-label="Detail angle" class="angles">
+        <button data-shot="seam">Side seam</button>
+        <button data-shot="low">From below</button>
+        <button data-shot="inside">Other side</button>
+        <button data-shot="lace">Lowest lace</button>
+      </div>
+      <a id="upperTurn">Inspect in 3D ↗</a>
+    </div>
+    <p id="upperStatus" class="fine" role="status"></p>
+    <div id="upperFrames" hidden>
+      <figure><canvas width="610" height="360" id="upperOld" aria-label="Earlier 3D fit"></canvas><figcaption>Before · v22</figcaption></figure>
+      <figure><canvas width="610" height="360" id="upperNew" aria-label="Updated 3D fit"></canvas><figcaption>After · v23</figcaption></figure>
+    </div>
+    <p id="upperCheck"></p>
+    <details class="upperNotes">
+      <summary>How the mesh changed</summary>
+      <p id="upperInfo"></p>
+      <table><thead><tr><th scope="col">Check</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="upperNumbers"></tbody></table>
+      <p>The gap is the distance from the outside of the folded leather to the boot underneath. It includes the thickness of the edge. Side bend measures the change in slope over adjacent short sections. Grain stretch estimates how much faster the texture repeats in one direction than another. A value of 1× means even spacing. The fold check counts rays that hit the same piece of leather twice below the last lace.</p>
+      <p>Bend and stretch show the 95th percentile on the worse side. The same camera and source images show each model with its own lighting bake. These estimates describe the reconstruction. A photo cannot verify the hidden surfaces.</p>
+    </details>
+  </details>
   <details id="proof">
-    <summary>Before and after · Rear stitching and heel</summary>
+    <summary>Rear stitching and heel · Mapping since v21</summary>
     <p id="proofStatus" role="status"></p>
     <div id="proofRows" hidden>
-      <div class="proofGrid"><b>Previous fit</b><b>Current fit</b></div>
+      <div class="proofGrid"><b>v21 mapping</b><b>Current mapping</b></div>
       <div id="proofImages"></div>
-      <p class="fine">Both columns use the same mesh, lighting and live source images. The previous fit replays the earlier texture mapping. These close-ups show why a shadow in the photo can survive a photo comparison.</p>
+      <p class="fine">This comparison replays the earlier rear and sole mapping on the current mesh with identical lighting and source images. These close-ups show why a shadow in the photo can survive a photo comparison.</p>
     </div>
   </details>
   <div class="compare" id="maps">

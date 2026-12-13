@@ -1,5 +1,6 @@
 // Interactive fitted surfaces. The same camera, material coordinates and
 // light maps feed the GPU in motion and at rest. No readback on a drag.
+import {seamLevel} from './upper-grain.js';
 import {studioLight} from './studio-light.js';
 
 export const vertex=`#version 300 es
@@ -14,7 +15,7 @@ layout(location=6) in vec3 front;
 layout(location=7) in float ambient;
 uniform vec4 turn; // cos/sin yaw, cos/sin pitch
 uniform vec4 frame; // scale, offset in clip units
-out vec3 xyz, N, base, uv, backUV, frontUV;
+out vec3 xyz, N, objectN, base, uv, backUV, frontUV;
 out vec4 aux;
 out float visibility;
 flat out int kind;
@@ -27,7 +28,7 @@ void main(){
   float w=1.0-.177*p.z;
   gl_Position=vec4(p.xy*frame.xy+frame.zw*w,-.68*p.z,w);
   N=rotatePoint(normal);
-  xyz=position;
+  xyz=position;objectN=normal;
   base=color;
   uv=chart;
   kind=chart.x>1.0?int(chart.x):chart.x<0.0?-1:0;
@@ -42,7 +43,7 @@ void main(){
 export const fragment=`#version 300 es
 precision highp float;
 precision highp int;
-in vec3 xyz,N,base,uv,backUV,frontUV;
+in vec3 xyz,N,objectN,base,uv,backUV,frontUV;
 in vec4 aux;
 in float visibility;
 flat in int kind;
@@ -50,10 +51,12 @@ uniform sampler2D leather,sole,back,front,seams,occlusion,grain,threadMap,braid,
 uniform vec4 tread;
 uniform bool hasSole;
 uniform bool plain;
+uniform float seamY;
 uniform bool hasSeam;
 out vec4 result;
 float sat(float f){return clamp(f,0.,1.);}
 float sq(float x){return x*x;}
+float quarterThread(float x){return seamY+.002*sq(x-690.);}
 vec3 paint(vec3 color,vec4 sampleColor,float weight){
   return color*(1.-sampleColor.a*weight)+sampleColor.rgb*weight;
 }
@@ -102,7 +105,15 @@ void main(){
       vec2 fade=smoothstep(vec2(0.),vec2(9.),min(p,vec2(552.,310.)-p));
       c=mix(c,hi,fade.x*fade.y);
     }
-    rgb=paint(base,vec4(c.rgb*255.,c.a),uv.x);
+    float leatherWeight=uv.x;
+    if(seamY>0.&&uv.x>0.){
+      float sx=642.-550.*xyz.x,sz=abs(550.*xyz.z);
+      float dy=703.+550.*xyz.y-quarterThread(sx);
+      float band=smoothstep(642.,691.,sx)*(1.-smoothstep(782.,794.,sx))*smoothstep(65.,92.,sz)
+        *smoothstep(-18.,-6.,dy)*(1.-smoothstep(14.,29.,dy));
+      leatherWeight=max(leatherWeight,.96*band);
+    }
+    rgb=paint(base,vec4(c.rgb*255.,c.a),leatherWeight);
     vec4 heel=texture(back,(backUV.yz+.5)/vec2(320.,640.));
     vec4 tongue=texture(front,(frontUV.yz+.5)/vec2(368.,556.));
     rgb=paint(rgb,vec4(heel.rgb*255.,heel.a),backUV.x);
@@ -112,6 +123,15 @@ void main(){
     bool across=pos.y<165.&&abs(lateral+17.)<70.&&(pos.x<151.||pos.x>250.);
     vec2 gUV=across?vec2(3.7*lateral,pos.y*3.6):pos*vec2(3.4,3.5)+vec2(2.7,-1.6)*lateral;
     float g=texture(grain,gUV/256.).r*255.-128.;
+    if(seamY>0.){
+      vec3 w=objectN*objectN;w*=w;
+      vec3 coord=vec3(pos,lateral)*(3.5/256.);
+      vec3 planes=vec3(texture(grain,coord.zy).r,texture(grain,coord.xz).r,texture(grain,coord.xy).r);
+      float local=dot(w,planes)/max(1.e-6,w.x+w.y+w.z)*255.-128.;
+      float weight=smoothstep(263.,360.,pos.x)*smoothstep(165.,260.,pos.y)*(1.-smoothstep(462.,526.,pos.y));
+      g=mix(g,local*(.35/.39),weight);
+      spec*=1.-.52*weight;
+    }
     g*=smoothstep(-.56,-.51,xyz.y)*(1.-smoothstep(.30,.35,xyz.y));
     vec3 smoothHide=rgb*diffuse+spec+g*(plain?.39:.54);
     vec2 napUV=vec2(lateral*2.12+pos.x*.41,pos.y*2.46)/256.;
@@ -155,6 +175,10 @@ void main(){
       rgb=(rgb*(1.-st.x*.797)+st.y*(plain?52.:97.))*dark;
       float bend=plain?836.+.001*sq(642.-550.*xyz.x-735.):775.+.0024*sq(642.-550.*xyz.x-685.);
       alpha=1.-max(smoothstep(.82,.952,v),smoothstep(bend-7.,bend+2.,703.+550.*xyz.y));
+      if(seamY>0.){
+        float lineY=quarterThread(642.-550.*xyz.x);
+        alpha=1.-max(smoothstep(.70,.932,v),smoothstep(lineY-12.,lineY,703.+550.*xyz.y));
+      }
       if(alpha<=0.)discard;
     }else if(kind==6){
       float g=texture(grain,vec2(v*82.,u*14.)/256.).r*255.-128.;
@@ -198,6 +222,7 @@ export function turntable(canvas,model,onLost){
     const loc=name=>gl.getUniformLocation(prog,name);
     const turn=loc('turn'),frame=loc('frame'),tread=loc('tread'),sole=loc('hasSole'),seam=loc('hasSeam');
     gl.uniform1i(loc('plain'),!!model.plain);
+    gl.uniform1f(loc('seamY'),model.legacyUpper?0:seamLevel[model.spec?.id]||0);
     const ext=gl.getExtension('EXT_texture_filter_anisotropic');
     const limit=ext?Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
     const samples=gl.getParameter(gl.SAMPLES);

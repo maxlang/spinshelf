@@ -12,7 +12,7 @@ Tap or drag to choose. Drag the model to spin, pinch or scroll to zoom, or doubl
 
 ## Review boot details
 
-[Compare Copper before and after](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&proof=1) and select any square to inspect matched crops. Four whole views per fit supply 1,618 qualifying patches. [Run the local checks](PATCH-AUDIT.md) to compare two revisions with matching photos. The replay in the browser renders from live sources, so measurements come from the saved audit.
+[Inspect the Black Prairie grain](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=black&view=side&upper=inside), [the lower Briar facing](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=briar&view=quarter&upper=seam) or [the Copper heel](https://spin-shelf-studio.maxlang.chatgpt.site/patches.html?boot=copper&proof=1). The four close-ups in the lower-lace comparison share their camera with the 3D viewer. Only that comparison loads the earlier Blacksmith geometry and light map. Run `node tools/check-upper.mjs --check` to check the three pairs without photos. Select a square on either image in the photo grid to inspect matched crops. Four whole views per fit supply 1,619 qualifying patches. [Run the local checks](PATCH-AUDIT.md) to compare two revisions with matching photos. The replay in the browser renders from live sources, so measurements come from the saved audit.
 
 ## Everyday carry
 

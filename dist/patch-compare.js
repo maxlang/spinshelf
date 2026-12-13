@@ -1,6 +1,6 @@
 // Re-render both sets of texture coordinates using the same current photos.
 // This module is loaded only on the diagnostic page, when the panel is open.
-import {decodeIron,renderIron,releaseIron} from './iron.js?v=22';
+import {decodeIron,renderIron,releaseIron} from './iron.js?v=23';
 import {readChart} from './outsole.js?v=22';
 import {projectRound,outsoleMap} from './patch-reference.js';
 import {projectedBounds} from './inspection.js?v=10';
@@ -18,7 +18,7 @@ function closeup(model,yaw,pitch,w,h,left,top,width,height){
 export async function compare(id,model,signal){
   if(!model.textures.every(Boolean))throw Error('Missing textures');
   const [bytes,chart]=await Promise.all([
-    fetch(new URL('assets/'+id+'.bin?v=22',import.meta.url),{signal}).then(r=>r.arrayBuffer()),
+    fetch(new URL('assets/'+id+'.bin?v=23',import.meta.url),{signal}).then(r=>r.arrayBuffer()),
     readChart(model.spec.gallery[4],signal)
   ]);
   signal.throwIfAborted();

@@ -108,7 +108,7 @@ export function measureRound(side,sole,anchors,registrationHints={}){
   const tread={...anchors.tread,scale:rounded(872/span),
     x:rounded(1078-(anchors.tread.origin[1]-top)*872/span),
     z:rounded((anchors.tread.origin[0]-origin)*872/span)};
-  const shape={seam,tread,stations:stations.map(r=>r.map(rounded)),heelEnd:rounded((heelEnd-left)/len),tip:rounded(nose),
+  const shape={sku:anchors.sku,seam,tread,stations:stations.map(r=>r.map(rounded)),heelEnd:rounded((heelEnd-left)/len),tip:rounded(nose),
     tongue:[X(tongue[0]),Y(tongue[1])].map(rounded),cut:[X(cut[0]),Y(cut[1])].map(rounded)};
   const registration={sku:anchors.sku,left,len,top,span,origin,heelBand:anchors.heelBand,mounts};
   if(floor!==974)registration.floor=floor;

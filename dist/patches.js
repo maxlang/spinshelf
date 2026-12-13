@@ -1,9 +1,10 @@
-import {audit} from './patch-data.js';
+import {keepUpper,selectUpper,showUpper} from './upper-compare.js?v=23';
+import {audit} from './patch-data.js?v=23';
 import {fits} from './boot-fits.js?v=22';
 import {photoTour,targetAtAngle} from './photo-tour.js?v=22';
 import {cropPhoto} from './iron-snap.js?v=22';
 import {projectedBounds,frameBounds} from './inspection.js?v=10';
-import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=22';
+import {loadFitted,finishIron,renderIron,releaseIron} from './iron.js?v=23';
 import {lookup} from './carry-model.js?v=22';
 
 const $=id=>document.getElementById(id),{size:n,boots,policy}=audit,step=policy.tile;
@@ -52,7 +53,7 @@ async function proof(){
   if(!ready||proofRun===request)return;
   const task=proofRun=request;
   try{
-    const {compare}=await import('./patch-compare.js');
+    const {compare}=await import('./patch-compare.js?v=23');
     if(task.signal.aborted)return;
     const rows=await compare(live,model,task.signal);
     if(task.signal.aborted)return;
@@ -138,6 +139,7 @@ function update(){
   for(const id of axes){map(id);crop(id);}
   const url=new URL(location.href);
   url.search=new URLSearchParams({boot:$('boot').value,view:view.key,filter:kind,at:chosen.x+'-'+chosen.y});
+  keepUpper(url);
   if($('proof').open)url.searchParams.set('proof','1');
   history.replaceState(null,'',url);
 }
@@ -165,6 +167,7 @@ async function show(part,at){
   tiles=view.tiles.map(([x,y,priority,flags,shape,color,lost,added,was])=>({x,y,priority,flags,shape,color,lost,added,was})).sort((a,b)=>b.priority-a.priority);
   trace=view.seams||[];
   if(!trace.length&&$('filter').value==='seams')$('filter').value='flags';
+  if(live!==m.id)selectUpper(m.id);
   overview(m);refilter(part);
   const selected=tiles.find(t=>t.x+'-'+t.y===at);
   if(selected){chosen=selected;update();}
@@ -206,9 +209,9 @@ async function show(part,at){
     if(signal.aborted)return;
     draw();
     $('renderStatus').textContent=mesh.textures.slice(0,4).filter(Boolean).length===4?'':'Partial textures · See offline measurements';
-    ready=true;proof();await src;
+    ready=true;showUpper(mesh);proof();await src;
   }catch{
-    if(!signal.aborted){$('renderStatus').textContent='Model unavailable';$('photoStatus').textContent='Open source below';live=null;$('proofStatus').textContent='Comparison unavailable';}
+    if(!signal.aborted){$('renderStatus').textContent='Model unavailable';$('photoStatus').textContent='Open source below';live=null;$('upperStatus').textContent='Comparison unavailable';$('proofStatus').textContent='Comparison unavailable';}
   }
 }
 show($('view').value==='sole'?'heel':null,params.get('at'));

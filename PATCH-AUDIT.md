@@ -2,6 +2,21 @@
 
 This diagnostic compares the still renderer with the same sources used for fitting. It can locate a change, including a flaw inherited from the photograph. It cannot establish the accuracy of hidden surfaces, validate every stitch or predict the GPU image in motion.
 
+## Check the Blacksmith upper
+
+Run `node tools/check-upper.mjs --check` without any photos. Add `--export` to update the numeric comparison after review. Run `node --test upper.test.js` to verify the recorded values and to inject a lifted and then a buried stitch. A failing check returns status 2. Missing parts or insufficient coverage stop the audit. The separate photo review below still checks the four original views.
+
+The checker decodes the released mesh. All three Blacksmiths share the same construction and coordinate system. A boot is 872 units long. The largest connected surface must be the continuous upper. Distances use that surface alone so the return on the underside of the flap cannot hide a gap. Confirm this assumption, the position of the last bar and the seam landmarks before adapting these thresholds to another last.
+
+| Check | Measurement | Reason to inspect |
+| --- | --- | --- |
+| Stitched edge | Find the shortest distance from 17 points per side to the upper triangles. Cast lateral rays to check whether the edge is buried. Leave the unstitched lip and blended tail out. | A crossing or a distance above 1.25% of length. The outer fold includes leather thickness. |
+| Side bend | Trace outer depth at 4-unit intervals in a 240 × 144 window on each flank. Take the absolute change of slope between consecutive 8-unit segments along the height. | The 95th percentile exceeds 15° or there are fewer than 1,700 usable samples on either side. |
+| Grain stretch | Compare the fastest and slowest sampling rates in each local tangent plane. For three projections use their normal-weighted mean squared rates. This estimates distortion of the mapping before filtering and shading. | The 95th percentile exceeds 2× on either side. |
+| Throat and lace | Cast 840 rays from above the space between the two free lips. Check vertical clearance at the central vertices of the last lace. | A ray hits two layers of the continuous upper, or the minimum clearance is outside (0, 3] units. |
+
+These thresholds are review settings calibrated against known defects. A short crease can fall below a percentile. Look at the same camera in both columns, inspect the original photo, then drag through nearby angles. Compare on a phone as well. The archived v22 meshes, visibility maps and prior grain calculation stay in the diagnostic path. The current side comparison reuses the same source images. The rear and sole panel separately replays the v21 mapping on today's mesh.
+
 ## Run a review
 
 Use Node 24 and `sharp` as in [the photo review setup](README.md#review-photo-alignment). Choose private working folders **outside** the checkout. The first command below creates a manifest and stops until the original files are in place. Populate `required.json`'s listed relative filenames with the unmodified originals, then repeat that command.
@@ -50,4 +65,4 @@ After reviewing **all four** current fits with the same baseline, run `node tool
 
 On `patches.html`, choose a boot and an angle. Use **Map** to see the surface without overlay marks. The linked crops follow clicks on either image. Use the arrows to move down the list by the highest ratio to a limit. Line and color checks can be blank when foreground overlap is low. A patch can pass all four checks and still contain an individual weak seam sample. Conversely, removing an unwanted shadow can increase the measured color difference from a photo that contains that shadow.
 
-**Before and after** loads the archived v21 texture mapping in `dist/patch-reference.js` on demand, then compares it with current mapping on the same geometry. It covers the upper rear seam, underside and arch. Update that reference and the numeric baseline together when changing baselines. Do not use this replay to measure changes to mesh geometry.
+**Rear stitching and heel** loads the archived v21 texture mapping in `dist/patch-reference.js` on demand, then compares it with current mapping on the same geometry. It covers the upper rear seam, underside and arch. Update that reference and the numeric baseline together when changing baselines. Do not use this replay to measure changes to mesh geometry.

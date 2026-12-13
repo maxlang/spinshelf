@@ -1,4 +1,5 @@
 import {LINING,liningSample,liningColors} from './iron-lining.js';
+import {fitUpper,fitCut} from './upper-fit.js';
 import {fold} from './quarter.js?v=17';
 // Shared loft for a round-toe service boot. The original 8111 frame is
 // in side-photo units. Later profiles register to the same length. x runs from heel to toe, y down.
@@ -350,7 +351,9 @@ export function buildIron({plan,instep,colors,shape}){
     }
     return plus(p,sub(lip[k],rim[Math.round(i)]),1-taper(0,1.25,level));
   }
-  grid(segments,end*3,skin,([x,y,z],s,v)=>{
+  // Fair the leather before computing its normals and mapping the photos.
+  const inner=fitUpper(shape,segments,end*3,skin);
+  grid(segments,end*3,inner,([x,y,z],s,v)=>{
     const u=station(Math.round(s*segments))/140;
     const theta=abs((2*u-1)*PI),tongue=theta<.43&&v*end<8.6;
     const d=x-backAt(v*end),h=heelAt(y);
@@ -444,7 +447,7 @@ export function buildIron({plan,instep,colors,shape}){
         pos[1]+=f*(y-facing(end,a,s,0)[1]);
         const edge=taper(.26,.69,w)*(1-taper(.79,1,w));
         pos[2]+=s*(f*(5+9*sin(PI*w)+(control?.[3]??0))+taper(6.96,7.86,level)*edge*11);
-        return pos;
+        return fitCut(shape,pos,f,a,s,fold);
       }
       // Round the free corner around the last eyelet, then carry the
       // point of the facing over the start of the three quarter seams.
@@ -619,6 +622,12 @@ export function buildIron({plan,instep,colors,shape}){
     // seated rims. Move both strands equally, keeping the bar and holes.
     const h=offset+2.9+1.1*cos(index*2.1+sign)-(shape&&index===5?1:0);
     const crest=plus(mid,[1-.39*lift,-.30-.71*lift,0],h);
+    // Keep the last flat bar above the tongue through its full width.
+    // Both eyelet centers and the initial direction are unchanged.
+    if(bar&&index===6&&shape?.facing){
+      crest[0]+=2;
+      crest[1]-=shape.sku==='3345'?8.2:shape.sku==='3343'?7:6;
+    }
     // Two cubic curves meet with the same tangent. For an eyelet the
     // cord initially exits the hole almost perpendicular to the leather.
     const steer=(o,p)=>plus(plus(p,o.N,o.hook?.45:13.5),o.A,o.hook?-18:-.8);

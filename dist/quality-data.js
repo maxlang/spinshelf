@@ -13,18 +13,18 @@ export const overlap={
     "side": 95.4,
     "quarter": 92.6,
     "back-quarter": 95.4,
-    "sole": 92.9
+    "sole": 93.4
   },
   "copper": {
-    "side": 96.1,
+    "side": 95.8,
     "quarter": 94.8,
-    "back-quarter": 94.7,
-    "sole": 95.2
+    "back-quarter": 94.6,
+    "sole": 95.5
   },
   "briar": {
-    "side": 95.8,
-    "quarter": 95.2,
+    "side": 95.6,
+    "quarter": 95.1,
     "back-quarter": 94.6,
-    "sole": 95.1
+    "sole": 95.4
   }
 };

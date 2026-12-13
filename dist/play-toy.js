@@ -5,10 +5,10 @@ import {renderRig,makeRig} from './rig.js';
 import {analyze} from './photo.js';
 import {combine} from './hull.js';
 import {project} from './fusion.js?v=22';
-import {bootPhoto,cameraCrop,buildBoot} from './boot-model.js?v=22';
+import {bootPhoto,cameraCrop,buildBoot} from './boot-model.js?v=23';
 import {hasFit} from './boot-fits.js?v=22';
-import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=22';
-import {turntable} from './turntable.js?v=22';
+import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=23';
+import {turntable} from './turntable.js?v=23';
 import {projectedBounds} from './inspection.js?v=10';
 
 const half=Math.PI/2,raf=requestAnimationFrame;

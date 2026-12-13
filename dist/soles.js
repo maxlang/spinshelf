@@ -2,8 +2,8 @@ import {fits} from './boot-fits.js?v=22';
 import {inputs} from './sole-sources.js';
 import {readChart,outsoleMap} from './outsole.js?v=22';
 import {contactProfile,fitOutsole} from './sole-fit.js';
-import {turntable} from './turntable.js?v=17';
-import {renderIron,refineIron} from './iron.js?v=22';
+import {turntable} from './turntable.js?v=23';
+import {renderIron,refineIron} from './iron.js?v=23';
 import {motionQuality,motionScale} from './motion-quality.js';
 import {projectedBounds} from './inspection.js';
 
