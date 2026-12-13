@@ -1,5 +1,25 @@
 # Spinshelf handoff · December 13, 2026
 
+## v26 · Boards and iterative boot fitting
+
+[Store](https://spin-shelf-studio.maxlang.chatgpt.site/) · [Makeup challenge](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Black Prairie](https://spin-shelf-studio.maxlang.chatgpt.site/fit?mode=parts&boot=black&view=quarter&step=6) · [Briar](https://spin-shelf-studio.maxlang.chatgpt.site/fit?mode=parts&boot=briar&view=quarter&step=6)
+
+### What to put in someone’s hands
+
+Give a friend the $78 starter bag. It still needs eye makeup. They can add the $20 mascara or the $4 palette, or reorganize the whole bag. Try both, set one aside, and share a version with the alternative in Maybe. The recipient can swap it back in. For boots, play five comparisons and turn the picks into a board. Open the combined percentage to inspect the actual sales.
+
+The strongest question for a first test is whether a second person changes a shared board and sends it back unprompted. Compare this with how often people finish five guesses, inspect a surprising sale and choose a different boot. These are proposed observations. There is no tracking or checkout. Saves are browser-local and shared links contain a snapshot. One unsaved draft is retained per browser. The first version allows 28 pieces, including swatches, plus eight alternatives.
+
+The root opens the board gallery. Previous camera, shelf and aisle URLs keep their routes, including [the boot shelf](https://spin-shelf-studio.maxlang.chatgpt.site/#boots). The grid menu also links to the older demos. The board editor uses a two-dimensional canvas with custom Blender cutouts and draggable color strokes. Product details link to the brands. See README for rendering and data notes.
+
+### What improved on the Blacksmith
+
+A shared deformation field controls connected leather, sole and hardware, with local resistance to stretching. Six accepted steps fit the cameras and mesh against three angles per boot. Final lighting, color and seam glare are separate. At 1,024 pixels, average hardware center error fell from 4.62 to 1.82 pixels, silhouette overlap rose from 95.61% to 97.12%, and mean absolute RGB error fell from 20.65 to 19.29. The isolated glare correction cut measured front-quarter stitch-window error by 26% on Black Prairie and 18% on Briar. All 14 rims stayed seated at each step on both boots.
+
+Retain the production boot renderer. Withholding the side view from the incremental solve made side hardware placement worse on both leathers. A future pass needs a fresh oblique capture and direct curve targets for the seam under the laces, tongue edge and welt. The [audit](PATCH-AUDIT.md#iterative-blacksmith-fit-v26) includes camera ablations, withheld targets, visual limitations, and instructions to reproduce the fit.
+
+All 190 tests passed. Browser checks covered arranging and sharing, drawing and downloading, the $98 bag and a swap, five rounds and the resulting board, sold records, shelf navigation, the step replay, photo split and switching leathers. Mobile layouts were checked at 350, 390 and 410 CSS pixels in desktop Chrome. Physical touch performance has not been measured.
+
 ## v25 · Blacksmith fit experiments
 
 [Compare the rear quarter](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&view=back-quarter&mode=refit) · [Turn the photo mesh](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&view=back-quarter&mode=surface) · [Heel seam](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&focus=heel) · [Briar under the laces](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=briar&focus=lace)

@@ -1795,6 +1795,7 @@ function detail(r){
     <div class="retentionLine"><span style="width:${r.kept*100}%"></span></div>
     <p class="range">${r.sales.length} gently used sales · ${money(r.min)} to ${money(r.max)}</p>
     <div id="detailLists" aria-label="Save to a list"></div>`}
+    <a class="layBoot" href="boards.html#item/${r.id}">${sym('LayoutGrid')}Start a board</a>
     <a class="layBoot" href="carry.html?add=${r.id}">${sym('Backpack')}Add to EDC flat lay</a>
     <div class="specGroup"></div>
     ${r.unranked?'':`<details id="soldRecords"><summary>View ${r.sales.length} sold listings on Grailed</summary><p></p><div id="sales"></div></details>`}

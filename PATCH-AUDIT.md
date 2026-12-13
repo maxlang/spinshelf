@@ -2,7 +2,74 @@
 
 This diagnostic compares the still renderer with the same sources used for fitting. It can locate a change, including a flaw inherited from the photograph. It cannot establish the accuracy of hidden surfaces, validate every stitch or predict the GPU image in motion.
 
-## Blacksmith fit lab
+## Iterative Blacksmith fit, v26
+
+Open [Black Prairie, front quarter](fit.html?boot=black&view=quarter&mode=parts&step=6) or [Briar under the last lace](fit.html?boot=briar&focus=lace&mode=parts&step=6). Replay shows six accepted updates from the v25 refit. **Lock camera** keeps the starting lens and angles, with the usual automatic framing. **Finish at step 6** switches the final material correction on and off. The store still uses its original model. The site ships numeric controls, with no added photo files.
+
+### What changed
+
+The fit uses a shared volume around each individual boot. Thirty-eight overlapping controls move the tongue, quarters, toe box, vamp, welt, heel and the rows of fittings. A connected piece of leather and its trim follow the same displacement. The optimizer estimates 114 movement coefficients and 12 camera parameters per boot. The controls describe a continuous deformation of the existing last. They cannot invent a missing panel or change how the boot is sewn.
+
+At each iteration, intersect the projected triangle edges with horizontal and vertical scan lines spaced five pixels apart. Keep the extrema and sample the signed distance to the foreground mask at each one. Combine the robust contour cost with squared distances to seven hand-marked metal centers in each photograph. Estimate a damped Gauss–Newton step while holding the active edges fixed. Recompute visibility, framing and the whole cost before accepting a step. Try shorter steps on a rejected update. Only the **joint** cost has to decrease. Individual view errors can rise.
+
+The prior penalizes first-order edge strain, with greater stiffness for metal and the sole. This is a local approximation to stretching. It does not simulate leather under load. Constrain the previously calibrated backstay, smooth the transition into the surrounding quarter, transform normals by the cofactor and keep shading charts in their original material coordinates. After each step, extend only the recessed metal stems as needed to leave at least 0.1 profile units of rim contact. The visible crown stays in place. The shell, both panel edges, all 14 fitting rims, the lower cord and Briar cut edge are checked on the packed mesh at **every** step.
+
+For the final finish, use the renderer's depth at visible samples to recover 3D positions. Robust ridge regression estimates broad RGB offsets in the shared basis. A second solve measures the render response to a directional toe highlight and fill light on the facing and laces. The highlight tracks surface normals as the shoe turns. This is a limited lighting model. Exposure and leather color can still be confused.
+
+### Results at 1,024 px
+
+All six of these registered images contributed to the solve. Each row gives the v25 start and v26 finish. Hardware error is the mean Euclidean distance to seven marked ring centers. Overlap is foreground intersection over union. RGB error is mean absolute channel error on pixels with both alpha values over 240, in 8-bit levels. Scores use the software interaction renderer.
+
+| Leather and pose | Hardware px | Outline overlap | RGB error |
+| --- | ---: | ---: | ---: |
+| Black Prairie, back quarter | 5.44 → 2.51 | 96.86% → 97.73% | 15.76 → 13.66 |
+| Black Prairie, front quarter | 5.28 → 1.81 | 92.85% → 95.56% | 24.32 → 21.94 |
+| Black Prairie, side | 3.77 → 1.76 | 96.19% → 97.63% | 19.88 → 18.75 |
+| Briar, back quarter | 4.59 → 1.62 | 96.15% → 96.83% | 19.01 → 18.79 |
+| Briar, front quarter | 5.59 → 1.35 | 95.47% → 97.23% | 25.51 → 23.89 |
+| Briar, side | 3.07 → 1.87 | 96.15% → 97.71% | 19.42 → 18.69 |
+
+The average center error fell from 4.62 to 1.82 px. The final shape and cameras alone changed mean RGB error from 20.65 to 20.75. The material pass reduced it to 19.29. Fixing the lens and angle at the old values gives an important counterexample. On the Black Prairie front quarter the new shape alone measures 7.28 px, worse than the 5.28 px start. The displayed gain depends on fitting both camera and shape.
+
+### Front-quarter stitch check
+
+The side photo carries a broad reflection on the leather beside the pale seam. It can resemble a second bright row when viewed obliquely. The v26 finish follows the main thread in the side photo coordinates and lets the surrounding reflection fall away as the camera turns. The dark stitch holes remain. This addresses the extra shine under the laces. The spacing of individual stitches and the drape of the cord can still differ.
+
+The bake compares the same front-quarter view with and without this correction. It finds bright thread columns in the uncorrected image, then measures the same 46-pixel vertical windows in each render against the photograph. The score uses mean absolute error of the RGB average. In the table, adjacent brightness is the mean of the brightest samples 5 to 15 px away from each original peak. Reject a correction if error or adjacent brightness fails to fall, or if less than 90% of the original peak brightness survives.
+
+| Leather | Columns | Window error | Main thread brightness | Adjacent brightness |
+| --- | ---: | ---: | ---: | ---: |
+| Black Prairie | 124 | 31.85 → 23.61 | 194.21 → 186.20 | 96.55 → 59.33 |
+| Briar | 153 | 33.75 → 27.62 | 195.69 → 184.61 | 127.65 → 96.63 |
+
+### Checks outside the objective
+
+- Withhold the first and last eyelets from the incremental solve in every view. Mean error on these 12 observations falls from 5.78 to 5.36 px. Three of the six view pairs get worse. All silhouettes are still used.
+- Withhold both the side mask and its seven targets from the incremental solve and freeze its starting camera. Black Prairie side error rises from 3.77 to 8.58 px and overlap falls from 96.19% to 95.88%. Briar side error rises from 3.07 to 5.14 px even though overlap improves from 96.15% to 96.81%. These photographs already contributed to v25. Neither test establishes performance on a new shoe.
+- The first unconstrained fit degraded the white heel seam. After protecting the backstay, the 27-window Black Prairie test retains a 4 px maximum jump and minimum peak of 182. Deviation from the separate Berlin heel reference is 1.28% of span versus 1.27% for v25. This diagnostic informed the constraint. Reserve a fresh independent image for any later generalization claim.
+
+The side-view result is the reason to keep this in the lab. For a new last, check topology first. A different number of eyelets, a new toe panel or a different seam route needs a matching template. For the same construction, reserve an independently photographed oblique view and mark the actual tongue edge, seam path and sole boundaries. Review these measurements before accepting a smaller fitting error.
+
+### Reproduce
+
+The tests use only the released mesh. Rebuilding needs the private gallery and manifest described below, Node with sharp, Python with NumPy and SciPy. The recorded run used Node 24, Python 3.12, NumPy 2.3 and SciPy 1.17. Keep all work directories outside the site. The output contains numeric snapshots and private renders.
+
+```sh
+node --test fit-parts.test.js fit-lab.test.js
+photos=/path/to/photos
+work=$(mktemp -d)
+export OPENBLAS_NUM_THREADS=1
+node tools/comparison/fit-parts.mjs "$photos" "$work" prepare
+python tools/comparison/fit-parts.py "$work" --rounds 6
+node tools/comparison/fit-parts.mjs "$photos" "$work" bake
+diff dist/fit-coefficients.js "$work/fit-coefficients.js"
+node tools/fit-audit.mjs "$photos"
+```
+
+For either stress test, prepare a separate work folder, then run the Python step with `--hold-out side` or `--hold-markers`. Use `check` in place of `bake` to omit all material fitting. The per-view arrays report center error, forward-facing count, overlap percent, and mean error on the two test eyelets. A full bake also reports RGB before the final finish and RGB at that step. Review the generated start and final renders alongside the logs before copying any new coefficients into the site.
+
+
+## Blacksmith fit lab, v25
 
 Run `node --test fit-lab.test.js` for the standalone geometry and photo projection checks. With the private 1200 px gallery, the Berlin rear reference and the existing `required.json` manifest, run `node tools/fit-audit.mjs /path/to/photos`. Add `--solve` to try more camera adjustments from the saved poses. The search tries yaw, pitch, focal length and roll at quarter resolution. It prints proposed cameras without changing the checked-in calibration. Review both the final image and numbers at full resolution.
 

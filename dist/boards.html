@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Explore boards · Spinshelf</title>
+  <link rel="icon" type="image/svg+xml" href="assets/spin.svg">
+  <link rel="preload" href="assets/dmb.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="boards.css?v=26">
+  <script type="module" src="boards.js?v=26"></script>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#explore" aria-label="Spinshelf home"><img src="assets/spin.svg" alt="" width="38" height="38">Spinshelf</a>
+  <nav id="tabs" aria-label="Store">
+    <a href="#explore">Explore</a>
+    <a href="#mine">My boards</a>
+    <a href="#game"><i data-icon="game"></i>Value game</a>
+  </nav>
+  <label class="search" id="search"><i data-icon="search"></i><input type="search" aria-label="Search boards and products" placeholder="Search boards and products"></label>
+  <button id="find" aria-label="Search"><i data-icon="search"></i></button>
+  <a class="pill create" href="#new"><i data-icon="Plus"></i>Create</a>
+  <button id="menu" aria-label="More from Spinshelf"><i data-icon="LayoutGrid"></i></button>
+</header>
+<main id="app"></main>
+<dialog id="sheet" aria-label="Options"></dialog>
+<div id="notice" role="status" hidden></div>
+<noscript>Enable JavaScript to arrange and share your board. <a href="./#boots">Boot shelf</a></noscript>
+</body>
+</html>

@@ -135,3 +135,15 @@ summary{cursor:pointer;font-weight:700}
 }
 @media(max-width:340px){h1{display:none}.leather{justify-self:center}}
 
+
+.modes button{font-size:clamp(.75rem,.95vw,.85rem);padding:0 3px}
+#steps{padding-top:12px;font-size:.84rem;font-variant-numeric:tabular-nums}
+.stepRow,.switches,.switches label{display:flex;align-items:center;gap:11px}
+#step{min-width:50px;flex:1;accent-color:var(--accent);height:27px;margin:0}
+#replay{background:var(--ink);color:white;border-radius:30px;min-height:33px;padding:0 13px;min-width:74px}
+#quality{display:block;color:var(--sub);font-size:.82rem;margin:6px 0 8px}
+#progress{font-weight:bold}
+.switches{gap:18px;font-size:.81rem}
+.switches label{gap:7px;width:fit-content;cursor:pointer}
+.switches input{margin:0}
+@media(max-width:360px){.modes button{font-size:.705rem;padding:0 1px}}

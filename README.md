@@ -1,8 +1,31 @@
 # Spinshelf
 
+[Explore boards](https://spin-shelf-studio.maxlang.chatgpt.site/boards) · [Try the $100 bag](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Play the value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Compare resale](https://spin-shelf-studio.maxlang.chatgpt.site/boards#ranks) · [Try the Blacksmith solver](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&mode=parts&view=quarter&step=6)
+
+## Product boards
+
+Open one of 20 starter boards or pick **Create**. Drag a product, choose a shade, and select **Paint a swatch** to drag a stroke on the canvas. You can move, rotate and resize each piece. A two-finger gesture turns and scales the selected piece. With the canvas focused, arrow keys move the selection. The row of buttons beneath the canvas controls size, rotation, layering and removal. **Set aside** moves the selection to **Maybe**. Select another product and open **Maybe** to trade it for an alternative.
+
+**Save** writes a named copy to this browser. The latest unsaved draft is recoverable from **My boards**. **Share** creates a self-contained fragment with the board name, background, item identifiers, transforms and Maybe choices. Anyone with the link can read and change their own copy. Avoid private names. Snapshots do not update when the original changes. **Save PNG** exports the art at 1,800 pixels wide without editor controls or Maybe items.
+
+The challenge covers eyes, lips and cheeks for at most $100. Cosmetic prices are US list snapshots from the linked brand pages. The 24 variants are original Blender studies of eight products. Colors and packaging are illustrative. The canvas uses pre-rendered cutouts, procedural pigment strokes and contact shadows. Gear concepts do not contribute to the dollar total. Boot rankings use 66 historical Grailed sales across 12 styles and retail snapshots. Open a row to see each observation. Briar and Copper are excluded from resale estimates. A board’s combined share kept divides the sum of the measured boots’ median sold prices by the sum of their retail prices. This is descriptive and ignores fees, age, condition and size differences.
+
+To update the art, use Blender 4.3 with Cycles and the fonts in `tools/beauty/render.py`, then Node with sharp. If a font is unavailable, Blender substitutes its default and labels may differ. The site has no Blender runtime dependency.
+
+```sh
+work=$(mktemp -d)
+SPIN_SIZE=1000 SPIN_SAMPLES=32 blender -b -t 5 -P tools/beauty/render.py -- "$work"
+node tools/beauty-exports.mjs "$work"
+node --test
+```
+
+## 3D shelf
+
 A browser-only prototype that makes small, interactive 3D products from still images. The general photo importer supports one to four camera directions. The backpack and headphones use four generated photos each. The earbud case is built from 3D parts. The five packaged goods use one image each with hand-picked shapes and sizes. The browser builds these samples on every visit. Four Red Wing SKUs have separately fitted meshes. The [current handoff](HANDOFF.md) lists the review links, measurements and remaining work.
 
 ## Blacksmith fit lab
+
+**Part fit** replays six precomputed updates on each Blacksmith. Use **Lock camera** to isolate the geometry change and toggle **Finish at step 6** for the material correction. Both final poses and the full 360° geometry are interactive. [Read the methods, failure cases, and reproducibility instructions](PATCH-AUDIT.md#iterative-blacksmith-fit-v26).
 
 [Compare a 360° refit with a photo mesh](https://spin-shelf-studio.maxlang.chatgpt.site/fit). Try **Back quarter** and **Split**, then inspect the Black Prairie heel seam and the cut edge underneath the Briar laces. Only the two full models can rotate all the way around. The regular boot shelf keeps the previous renderer and models. See the [audit](PATCH-AUDIT.md#blacksmith-fit-lab) for the camera experiment and remaining differences.
 

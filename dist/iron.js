@@ -6,7 +6,7 @@ import {contour} from './silhouette.js';
 // t>0 samples leather, t<0 samples the calibrated bottom of the boot.
 import {loadOutsole,soleLevel} from './outsole.js?v=22';
 import {studioLight,removeMatte} from './studio-light.js';
-import {FACING,NAP} from './iron-trim.js?v=17';
+import {FACING,NAP,CORD} from './iron-trim.js?v=17';
 import {makeFinish,trimPixel,capThread,shadow,grainFromPhoto,movingFinish} from './iron-finish.js?v=17';
 import {fits,hasFit} from './boot-fits.js?v=24';
 import {projectRound} from './round-charts.js?v=22';
@@ -326,6 +326,9 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
   const a=model.screen;
   const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);
   const mag=size/(1+.059*sa*sa),box=studioLight();
+  // The profile photo contains a wide studio reflection across the flap.
+  // Its contribution should fall off as we turn away from its source ray.
+  model.chartGlare=model.partResponse&&!model.rawChart?1-Math.abs(ca*ct)**10:0;
   // The comparison viewer can fit the effective focal length and roll
   // separately for each exposure. The store keeps the original lens.
   const f=model.lens?.focal??.177,cr=Math.cos(model.lens?.roll||0),sr=Math.sin(model.lens?.roll||0);
@@ -340,6 +343,14 @@ function prepare(model,w,h,angle,tilt,size,count,dx,dy){
     if(model.finish||model.outsole){
       const off=3*((128+127*ny*sign|0)*256+(128+127*nx*sign|0));
       const rubber=v[j+9]<0;
+      if(model.partResponse&&!rubber){
+        // Reflect a broad studio light on the rounded toe. The highlight
+        // follows the turning surface normal. Diffuse grain stays fixed.
+        const x=642-550*v[j],y=703+550*v[j+1];
+        const toe=taper(809,920,x)*(1-taper(863,900,y));
+        const light=sign*(.397*nx-.575*ny+.715*nz);
+        a[j+5]=toe*model.partResponse[0]*Math.max(0,light)**21;
+      }
       a[j+3]=rubber?.61+.39*box[off]/180:box[off]/180;
       a[j+4]=(rubber?.115:1)*(box[off+1]+box[off+2]);
       continue;
@@ -393,7 +404,10 @@ function groupFaces(model,w,h,rows){
   return ends;
 }
 function shade(model,w,start,end,out,fine,groups,strip){
-  const {mesh:{v,i},textures,rear,screen:a,depth,finish}=model;
+  const {mesh:{i},textures,rear,screen:a,depth,finish,partTone}=model;
+  // The part-fit experiment carries the old surface charts along as the
+  // shape moves. Projection and lighting still use the deformed mesh.
+  const v=model.restShape||model.mesh.v;
   const withPanel=model.hasQuarter&&textures[2]?.length>4*HEELS*W;
   const seamY=model.legacyUpper?0:seamLevel[model.spec?.id]||0;
   const surface=finish&&!fine?movingFinish(finish):finish;
@@ -454,6 +468,10 @@ function shade(model,w,start,end,out,fine,groups,strip){
           if(blend&&f>=.952)continue;
           const red=out[pix*4],green=out[pix*4+1],blue=out[pix*4+2];
           trimPixel(surface,out,pix*4,kind,u,f,nx,ny,nz,ao,fine);
+          if(model.partResponse&&(kind===FACING||kind===CORD)){
+            const fill=kind===FACING?model.partResponse[1]*ao:model.partResponse[2];
+            for(let ch=0;ch<3;ch++)out[4*pix+ch]+=fill;
+          }
           for(let ch=0;ch<3;ch++)out[4*pix+ch]*=ambient;
           if(blend){
             const sx=642-550*(q*v[p]+s*v[b]+t*v[c]),sy=703+550*(q*v[p+1]+s*v[b+1]+t*v[c+1]);
@@ -490,6 +508,19 @@ function shade(model,w,start,end,out,fine,groups,strip){
           // leather. Its original projection stretches across the crown.
           const offset=u-679+.178*Math.max(0,f-403);
           if(offset>-7&&offset<45)u+=offset<17?-7-offset-(offset+7)*.44:45-offset+(45-offset)*.42;
+        }
+        // Trace the actual primary thread in the source UV chart. Keep
+        // its white fibers and the dark stitch holes. Attenuate the broad
+        // reflection on the neighboring leather at oblique views.
+        let glint=0,thread=0;
+        if(model.chartGlare&&!sole&&v[p+2]<0&&u>430&&u<660&&f>337&&f<497){
+          const sideX=u+168,sideY=f+392;
+          const center=seamY===804?813+.00234*(sideX-662)**2:783.6+.00194*(sideX-667)**2;
+          const offset=sideY-center-.0045*Math.max(0,645-sideX)**2+
+            (seamY===785?.016*Math.min(14,Math.max(0,sideX-749))**2:0);
+          glint=model.chartGlare*taper(598,648,sideX)*(1-taper(755,823,sideX))*
+            taper(-36,-12,offset)*(1-taper(15,44,offset));
+          thread=(1-taper(1.6,3.9,Math.abs(offset)))*(1-taper(seamY===804?749:759,seamY===804?754:764,sideX));
         }
         let source=tex,line=stride;
         if(chart){
@@ -543,6 +574,7 @@ function shade(model,w,start,end,out,fine,groups,strip){
             reflection*=1-.75*hm;
           }
         }
+        const gloss=model.partResponse&&!sole?q*a[p+5]+s*a[b+5]+t*a[c+5]:0;
         for(let ch=0;ch<3;ch++){
           const o=6+ch,base=q*v[p+o]+s*v[b+o]+t*v[c+o],k=j+ch;
           const sample=!mix?base:((1-du)*source[k]+du*source[k+4])*(1-dv)+((1-du)*source[k+4*line]+du*source[k+4*line+4])*dv;
@@ -554,12 +586,23 @@ function shade(model,w,start,end,out,fine,groups,strip){
               ((1-hu)*detail[hj+4*auxWidth+3]+hu*detail[hj+4*auxWidth+7])*hv)/255;
             value+=(leather-value*opacity)*hm;
           }
-          let lit=value*light+reflection*spec*(1-ch*.042)+texture;
+          let lit=value*light+reflection*spec*(1-ch*.042)+texture+gloss;
           if(napMix>0){
             const soft=value*(light*(1+tuft*.0064)+sheen*.32)+(1-ch*.25)*(sheen*8+tuft*.15)+spec*.13;
             lit+=napMix*(soft-lit);
           }
+          if(partTone&&!sole&&lit<170){
+            const lift=q*partTone[rp+ch]+s*partTone[rb+ch]+t*partTone[rc+ch];
+            lit+=lift*Math.min(1,(170-lit)/54);
+          }
           out[4*pix+ch]=lit*ao*ambient;
+        }
+        if(glint>0){
+          const ptr=4*pix,lum=(out[ptr]+out[ptr+1]+out[ptr+2])/3;
+          const black=seamY===804,base=black?45:81;
+          const preserve=thread*taper(base+21,base+60,lum);
+          const lift=glint*(1-preserve)*Math.max(0,lum-base)*.89;
+          for(let ch=0;ch<3;ch++)out[ptr+ch]-=lift;
         }
         if(cap){
           const d=q*au[p/3+2]+s*au[b/3+2]+t*au[c/3+2];

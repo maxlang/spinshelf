@@ -1,7 +1,9 @@
 import {fits} from './boot-fits.js?v=24';
-import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=25';
+import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js?v=26';
 import {photoTour} from './photo-tour.js';
 import {cropPhoto} from './iron-snap.js';
+import {partFits} from './fit-coefficients.js';
+import {applyParts} from './fit-parts.js';
 import {refit} from './refit.js';
 import {views} from './fit-data.js';
 import {alignment,framing,measure,projectPoint} from './fit-camera.js';
@@ -13,20 +15,53 @@ const ctx=canvas.getContext('2d'),photoCtx=original.getContext('2d');
 const options=new URLSearchParams(location.search);
 const valid=(key,values)=>values.includes(options.get(key))?options.get(key):values[0];
 let id=valid('boot',['black','briar']),view=valid('view',views);
-let mode=valid('mode',['refit','store','surface','camera']);
+let mode=valid('mode',['parts','refit','store','surface','camera']);
 let focus=valid('focus',['','hardware','heel','lace']);
 if(focus==='hardware'||focus==='heel')view='back-quarter';
 if(focus==='lace')view='quarter';
 const macro=()=>focus==='heel'||focus==='lace';
 if(macro()&&mode==='surface')mode='refit';
 const labels={'back-quarter':'Back quarter',quarter:'Front quarter',side:'Side'};
-const names={store:'Store 3D',camera:'Camera only',refit:'Refit 3D',surface:'Photo mesh'};
+const names={parts:'Part fit',store:'Store 3D',camera:'Camera only',refit:'Refit 3D',surface:'Photo mesh'};
 const cameraName={store:'base',camera:'calibrated',refit:'camera',surface:'camera'};
 const hot={
   heel:[-1.52,.065,235,716,-19,3.22],
   lace:[1.84,.245,770,739,-11,2.92]
 };
-const selectModel=()=>mode==='store'||mode==='camera'?current:next;
+const selectModel=()=>mode==='parts'?optimized:mode==='store'||mode==='camera'?current:next;
+let optimized,playback=0;
+const last=()=>partFits[id].length-1;
+let step=clamp(Math.round(Number(options.get('step')??last())),0,last());
+if(!Number.isFinite(step))step=last();
+$('tone').checked=options.get('tone')!=='off';
+$('fixed').checked=options.get('lens')==='fixed';
+const stage=()=>partFits[id][step];
+const pose=key=>key==='parts'?($('fixed').checked?reg.camera:stage().cameras[views.indexOf(view)]):reg[cameraName[key]];
+function stopReplay(){
+  clearInterval(playback);playback=0;
+  $('replay').textContent='Replay';
+}
+function setStep(n){
+  if(!optimized||!reg)return;
+  step=n;
+  const state=stage();
+  applyParts(optimized,next.mesh.v,$('tone').checked?state:{...state,tones:null});
+  compare=compare==='show'?'':compare;
+  scoreRows();refresh();request(true);
+}
+$('step').oninput=()=>{stopReplay();setStep(+$('step').value);};
+$('tone').onchange=()=>{stopReplay();setStep(step);};
+$('fixed').onchange=()=>{stopReplay();setStep(step);};
+$('replay').onclick=()=>{
+  if(playback){stopReplay();return;}
+  if(!optimized||!reg)return;
+  if(step===last())setStep(0);
+  $('replay').textContent='Pause';
+  playback=setInterval(()=>{
+    setStep(step+1);
+    if(step>=last())stopReplay();
+  },900);
+};
 let current,next,reg,photo,relief,job,sourceJob,photoError=false;
 let detail,detailJob,detailLabel;
 let yaw=0,pitch=0,zoom=1,panX=0,panY=0,compare='',divider=.5;
@@ -69,18 +104,7 @@ function setPhoto(){
   warn('');
   reg=alignment(current,view);
   $('source').href=reg.crop.source;
-  $('rows').replaceChildren();
-  for(const key of ['store','camera','refit']){
-    const m=key==='refit'?next:current;
-    const data=measure(m,reg,framing(m,reg[cameraName[key]]));
-    const row=document.createElement('tr');
-    row.dataset.key=key;
-    for(const value of [names[key],data.error.toFixed(1)+' px',data.forward+' / 7']){
-      const cell=document.createElement('td');
-      cell.textContent=value;row.append(cell);
-    }
-    $('rows').append(row);
-  }
+  scoreRows();
   cropPhoto(reg.crop,token.signal).then(c=>{
     if(token.signal.aborted)return;
     photo=c;refresh();request();
@@ -90,6 +114,24 @@ function setPhoto(){
     warn('The reference photo is unavailable. The 3D views still work.');request();
   });
   refresh();request();
+}
+function scoreRows(){
+  $('rows').replaceChildren();
+  for(const key of ['store','camera','refit','parts']){
+    const m=key==='parts'?optimized:key==='refit'?next:current;
+    const data=measure(m,reg,framing(m,pose(key)));
+    if(key==='parts'){
+      const iou=($('fixed').checked?stage().fixed:stage().iou)[views.indexOf(view)];
+      $('quality').textContent=labels[view]+' · '+iou.toFixed(1)+'% overlap · '+data.error.toFixed(1)+' px error';
+    }
+    const row=document.createElement('tr');
+    row.dataset.key=key;
+    for(const value of [names[key],data.error.toFixed(1)+' px',data.forward+' / 7']){
+      const cell=document.createElement('td');
+      cell.textContent=value;row.append(cell);
+    }
+    $('rows').append(row);
+  }
 }
 
 function refresh(){
@@ -101,10 +143,19 @@ function refresh(){
   $('report').textContent=labels[view]+' alignment';
   $('cameraRow').hidden=macro()||!['store','camera'].includes(mode);
   $('camera').checked=mode==='camera';
+  $('steps').hidden=mode!=='parts';
+  $('progress').textContent='Step '+step+' / '+last();
+  $('step').max=last();$('step').value=step;
+  $('step').disabled=$('replay').disabled=!optimized;
+  $('tone').disabled=!optimized;
+  $('fixed').disabled=!optimized||macro();
+  $('lockRow').hidden=macro();
   for(const row of $('rows').children)row.className=row.dataset.key===mode?'sel':'';
   $('explain').textContent=macro()?
-    'Switch between Store and Refit at the same angle. Photo shows a separate reference with a different pose.':
-    ({store:'The current store model. Turn it a full 360° or isolate the camera change below.',
+    'Switch models at the same angle. Photo shows a separate reference with a different pose.':
+    ({parts:$('fixed').checked?'The lens and angle stay at Refit 3D while the leather and hardware move. Framing still follows the boot.':
+        'Step 0 is Refit 3D. Drag the slider to see the leather, hardware and cameras move together.',
+      store:'The current store model. Turn it a full 360° or isolate the camera change below.',
       camera:'The store mesh with a recalibrated lens and angle. Switch to Refit to include shape changes.',
       refit:'A full 360° model with reshaped leather and repositioned hardware. Split the view to check it against the photo.',
       surface:'One photo on a fitted depth surface. The center is the input photo. Drag up to 9° sideways or 6° vertically.'})[mode];
@@ -115,6 +166,11 @@ function refresh(){
   $('show').disabled=macro()?!detail:!photo;
   for(const b of document.querySelectorAll('button[data-mode]'))b.disabled=b.dataset.mode==='surface'&&photoError;
   const query=new URLSearchParams({boot:id,view,mode});
+  if(mode==='parts'){
+    query.set('step',step);
+    if(!$('tone').checked)query.set('tone','off');
+    if($('fixed').checked)query.set('lens','fixed');
+  }
   if(focus)query.set('focus',focus);
   history.replaceState(null,'','?'+query);
   status();
@@ -138,11 +194,12 @@ function status(){
 }
 
 async function load(){
-  job?.abort();sourceJob?.abort();
+  stopReplay();job?.abort();sourceJob?.abort();
   const token=job=new AbortController();
   const signal=token.signal;
   for(const m of [current,next])if(m)releaseIron(m);
-  current=next=reg=photo=relief=null;
+  current=next=optimized=reg=photo=relief=null;
+  step=Math.min(step,last());$('quality').textContent='';
   photoError=false;revision++;clearMotion();warn('');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   $('rows').replaceChildren();$('loader').hidden=false;$('loader').textContent='Fitting the boot…';
@@ -163,6 +220,8 @@ async function load(){
       rear:model.rear.slice(),frontUV:model.frontUV.slice(),
       finish:{...model.finish,uv:model.finish.uv.slice()}});
     current=model;next=variant;
+    optimized={...variant,mesh:{...variant.mesh,v:variant.mesh.v.slice()}};
+    applyParts(optimized,next.mesh.v,$('tone').checked?stage():{...stage(),tones:null});
     setPhoto();
     await finishIron(model,()=>{
       if(signal.aborted)return;
@@ -198,7 +257,7 @@ function draw(fine,run){
     ctx.putImageData(image,0,0);
   }
   if(original.width!==w||original.height!==h){original.width=w;original.height=h;}
-  let camera=reg[cameraName[mode]].slice(),m=selectModel();
+  let camera=pose(mode).slice(),m=selectModel();
   if(macro())camera=[...hot[focus].slice(0,2),.177,0];
   camera[0]+=yaw;camera[1]+=pitch;
   const f=framing(m,camera);
@@ -287,18 +346,20 @@ for(const b of document.querySelectorAll('[data-id]'))b.onclick=()=>{
   id=b.dataset.id;load();
 };
 function change(which){
+  stopReplay();
   if(mode==='surface'||which==='surface'){
     yaw=pitch=0;
     if(macro())clearMotion();
     if(macro()){focus='';reference();}
   }
-  mode=which;compare='';refresh();request();
+  mode=which;if(compare!=='split')compare='';refresh();request();
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>change(b.dataset.mode);
 $('camera').onchange=()=>change($('camera').checked?'camera':'store');
 $('reset').onclick=()=>{clearMotion();request();};
 $('retry').onclick=load;
 for(const key of ['show','split'])$(key).onclick=()=>{
+  stopReplay();
   compare=compare===key?'':key;yaw=pitch=0;divider=.5;request();
 };
 function limit(){
