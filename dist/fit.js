@@ -3,6 +3,7 @@ import {loadFitted,finishIron,releaseIron,renderIron,refineIron} from './iron.js
 import {photoTour} from './photo-tour.js';
 import {cropPhoto} from './iron-snap.js';
 import {partFits} from './fit-coefficients.js';
+import {loadMaterials} from './fit-loading.js';
 import {applyParts} from './fit-parts.js';
 import {refit} from './refit.js';
 import {views} from './fit-data.js';
@@ -63,7 +64,7 @@ $('replay').onclick=()=>{
   },900);
 };
 let current,next,reg,photo,relief,job,sourceJob,photoError=false;
-let detail,detailJob,detailLabel;
+let detail,detailJob,detailLabel,materialStatus='';
 let yaw=0,pitch=0,zoom=1,panX=0,panY=0,compare='',divider=.5;
 let raf=0,revision=0,rest=0,move=false,baseScale=1;
 const pointers=new Map();
@@ -183,7 +184,7 @@ function status(){
   $('in').disabled=zoom>=4;
   $('hint').textContent=compare==='split'?'Slide to compare':compare==='show'?'Drag to return to 3D':
     mode==='surface'?(turns()?Math.round(yaw*180/Math.PI)+'° turn · '+Math.round(pitch*180/Math.PI)+'° tilt':'Drag for parallax'):
-    (zoom>1?(matchMedia('(pointer:coarse)').matches?'Two fingers to pan':'Shift + drag to pan'):'Drag to rotate');
+    materialStatus||(zoom>1?(matchMedia('(pointer:coarse)').matches?'Two fingers to pan':'Shift + drag to pan'):'Drag to rotate');
   for(const key of ['split','show'])$(key).setAttribute('aria-pressed',compare===key);
   $('handle').hidden=compare!=='split';
   $('handle').style.left=divider*100+'%';
@@ -200,7 +201,7 @@ async function load(){
   for(const m of [current,next])if(m)releaseIron(m);
   current=next=optimized=reg=photo=relief=null;
   step=Math.min(step,last());$('quality').textContent='';
-  photoError=false;revision++;clearMotion();warn('');
+  materialStatus='Loading leather…';photoError=false;revision++;clearMotion();warn('');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   $('rows').replaceChildren();$('loader').hidden=false;$('loader').textContent='Fitting the boot…';
   reference();refresh();
@@ -223,16 +224,18 @@ async function load(){
     optimized={...variant,mesh:{...variant.mesh,v:variant.mesh.v.slice()}};
     applyParts(optimized,next.mesh.v,$('tone').checked?stage():{...stage(),tones:null});
     setPhoto();
-    await finishIron(model,()=>{
+    const present=await loadMaterials(model,signal,slots=>finishIron(model,()=>{
       if(signal.aborted)return;
       variant.finish.grain=model.finish.grain;
       if(!move&&mode!=='surface')request();
-    },signal,false);
-    if(!signal.aborted&&(!model.textures[0]||!model.textures[2])&&!photoError)
+    },signal,false,slots),()=>{materialStatus='Retrying leather…';status()});
+    if(signal.aborted)return;
+    materialStatus='';status();
+    if(!present&&!photoError)
       warn('Some leather photographs did not load. Showing partial materials.');
   }catch(error){
     if(signal.aborted)return;
-    $('loader').hidden=true;
+    materialStatus='';$('loader').hidden=true;
     warn('The model could not load.');console.error(error);
   }
 }

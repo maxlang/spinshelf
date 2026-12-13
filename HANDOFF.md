@@ -1,5 +1,11 @@
 # Spinshelf handoff · December 13, 2026
 
+## v27 · Loading the leather
+
+The first public Black Prairie check returned a plain upper until the manual Retry succeeded. The fit lab now names the loading state and retries missing profile and heel maps once, preserving the camera, current fit step and materials already in memory. Switching boots cancels the prior job. A persistent failure still warns and offers Retry. Viewing the full finish requires network access to the original images.
+
+All 194 tests passed including checks for a successful load, a recovered profile, an unavailable heel and a cancelled load. Switching between Black Prairie and Briar during loading returned to a complete Black Prairie render in the preview.
+
 ## v26 · Boards and iterative boot fitting
 
 [Store](https://spin-shelf-studio.maxlang.chatgpt.site/) · [Makeup challenge](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Black Prairie](https://spin-shelf-studio.maxlang.chatgpt.site/fit?mode=parts&boot=black&view=quarter&step=6) · [Briar](https://spin-shelf-studio.maxlang.chatgpt.site/fit?mode=parts&boot=briar&view=quarter&step=6)
