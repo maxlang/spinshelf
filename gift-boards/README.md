@@ -2,6 +2,10 @@
 
 A mobile-first gift finder built around **one occasion at a time**. The December 14, 2026 US catalog includes 2,032 products from 143 brands. Every one of the 252 featured products on the 66 boards has a specific reason to give it. The full catalog includes 729 individual stories.
 
+[Open the gift boards on GitHub Pages](https://maxlang.github.io/spinshelf/gift-boards/) · [Compare two boots](https://maxlang.github.io/spinshelf/gift-boards/#compare=on0,zboots)
+
+Pages serves this folder directly. Photos load on demand from the stored WebP entries in `photo-packs/` via HTTP byte ranges. Run `python3 build_pages.py` here after changing the packs, catalog or `dist/index.html`. Commit both generated files, `index.html` and `dist/photo-index.json`.
+
 ## Run the GitHub copy
 
 From the repository root, run the following with Python 3.9 or newer. It restores the exact product photos from the bundled archives, then starts a local server. Open [localhost on port 8000](http://127.0.0.1:8000/).

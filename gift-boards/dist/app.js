@@ -48,7 +48,8 @@ const title=x=>x.name||definition(x.key).title.replace('|',' ')
 const list=()=>b.key==='own'?[CUSTOM,...BOARDS]:filtered.length&&filtered.some(d=>d.id===b.key)?filtered:BOARDS
 const stage=$('#main'),reel=$('#reel'),sheet=$('#sheet')
 const photo=p=>typeof embeddedPhotos!=='undefined'?embeddedPhotos[p.id]:'p/'+p.id+'.webp'
-const img=(p,cls='',lazy=false)=>'<img class="'+cls+(p.matte?' matte':'')+'" alt="" draggable="false" '+(lazy?'loading="lazy" decoding="async" ':'')+'src="'+photo(p)+'">'
+const photoAttr=p=>window.pagesPhotos?'data-photo="'+p.id+'"':'src="'+photo(p)+'"'
+const img=(p,cls='',lazy=false)=>'<img class="'+cls+(p.matte?' matte':'')+'" alt="" draggable="false" '+(lazy?'loading="lazy" decoding="async" ':'')+photoAttr(p)+'>'
 const label=p=>p.name.toLowerCase().startsWith(p.brand.toLowerCase()+' ')?p.name:[p.brand,p.name].join(' ')
 const live=t=>{$('#announce').textContent=t}
 const savedIndex=()=>saved.findIndex(x=>x.uid===person?.uid&&JSON.stringify(valid(x.b))===JSON.stringify(valid(b)))
@@ -97,7 +98,7 @@ function place(x,i){
 }
 function mini(x,lazy=true){
  const d=definition(x.key)
- return '<div class="mini" style="--tint:'+d.tint+'"><div class="arrangement">'+x.ids.map((k,i)=>'<img loading="'+(lazy?'lazy':'eager')+'" class="mini-item'+(inSelection(x,i)?'':' off')+(byId(k).matte?' matte':'')+'" style="'+place(x,i)+'" alt="" src="'+photo(byId(k))+'">').join('')+'</div></div>'
+ return '<div class="mini" style="--tint:'+d.tint+'"><div class="arrangement">'+x.ids.map((k,i)=>'<img loading="'+(lazy?'lazy':'eager')+'" class="mini-item'+(inSelection(x,i)?'':' off')+(byId(k).matte?' matte':'')+'" style="'+place(x,i)+'" alt="" '+photoAttr(byId(k))+'>').join('')+'</div></div>'
 }
 function render(scroll=false){
  boardResize.disconnect()
@@ -342,7 +343,7 @@ function textList(bOverride=b){
 function share(){
  const file=location.protocol==='file:'||typeof embeddedPhotos!=='undefined'
  modal('Share a board','<div class="postcard">'+mini(b,false)+'<h3>'+esc(title(b))+'</h3><p>'+boardSummary(b)+'</p></div>'+
- '<p class="sub spaced">'+(file?'Send the shopping list, or export this board as a picture.':'The link includes this board’s name, layout and picks. Only viewers with site access can open it. You can also send a picture or the shopping list.')+'</p><div class="share-list">'+
+ '<p class="sub spaced">'+(file?'Send the shopping list, or export this board as a picture.':'Anyone with the link can see this board’s name, layout, budget and picks. You can also send a picture or the shopping list.')+'</p><div class="share-list">'+
  (!file?act('link','Copy board link','copy','secondary wide'):'')+
  act('copy-list',quantity(b)?'Copy shopping list':'Copy gift ideas','bag','secondary wide')+
  act('picture','Save board image','share','secondary wide')+'</div><p class="feedback" role="status"></p>')
@@ -368,7 +369,7 @@ async function picture(){
   const slots=layout(x)
   for(const [i,id] of x.ids.entries()){
     let [a,f,w,h,rot]=slots[i];[a,f]=x.xy[i]||[a,f]
-    let p=byId(id),image=new Image();image.src=photo(p);await image.decode()
+    let p=byId(id),image=new Image();image.src=window.pagesPhotos?await window.pagesPhotos.urlFor(id):photo(p);await image.decode()
     const scale=Math.min(w*12/image.width,h*9.375/image.height),mw=image.width*scale,mh=image.height*scale
     ctx.save();ctx.globalAlpha=inSelection(x,i)?1:.36;ctx.translate(100+a*12,325+f*9.375);ctx.rotate(rot*Math.PI/180)
     if(p.matte)ctx.globalCompositeOperation='multiply'

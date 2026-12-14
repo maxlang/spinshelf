@@ -95,7 +95,7 @@ const boardResize=new ResizeObserver(items=>items.forEach(item=>alignNotes(item.
 function bindNotes(box){
  if(!box)return
  boardResize.observe(box)
- for(const pic of box.querySelectorAll('.item img'))if(!pic.complete)pic.addEventListener('load',()=>alignNotes(box),{once:true})
+ for(const pic of box.querySelectorAll('.item img'))if(!pic.complete||!pic.naturalWidth)pic.addEventListener('load',()=>alignNotes(box),{once:true})
  alignNotes(box)
  document.fonts.ready.then(()=>alignNotes(box))
 }
