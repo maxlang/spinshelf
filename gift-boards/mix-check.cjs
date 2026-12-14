@@ -51,6 +51,15 @@ function tests(){
  const items=mixOrder(mixShelf(free),free.browse)
  assert.equal(items.filter(p=>p.shade).length,102)
  assert.equal(new Set(items.filter(p=>p.shade).map(nameOfLine)).size,7)
+ free.browse.palette=true
+ const colors=mixShelf(free)
+ assert.equal(colors.length,102)
+ assert.ok(colors.every(hasSwatch))
+ assert.ok(pickMix(free,colors[0].id))
+ free.browse.palette=false
+ assert.equal(mixShelf(free).length,234)
+ assert.equal(mixPicks(free).join(),colors[0].id)
+ assert.ok(pickMix(free,colors[0].id))
  free.browse.tones=['Pink','Red']
  assert.ok(mixShelf(free).every(p=>free.browse.tones.includes(p.tone)))
  for(const p of mixShelf(free).slice(0,3))assert.ok(pickMix(free,p.id))

@@ -43,7 +43,7 @@ const mixIds=m=>m.mode==='set'?m.slots.map(s=>s.id):m.free
 const mixPicks=m=>mixIds(m).filter(Boolean)
 const mixTotal=m=>mixPicks(m).reduce((n,id)=>n+cents(id),0)
 const mixView=m=>m.mode==='set'?m.slots[m.active]:m.browse
-const mixBlank=key=>({key,id:'',q:'',tones:[],group:'',line:'',sort:'',limit:0,fit:false,research:false,count:0})
+const mixBlank=key=>({key,id:'',q:'',tones:[],palette:false,group:'',line:'',sort:'',limit:0,fit:false,research:false,count:0})
 function defaultRecipe(who){
  const topics=interestsOf(who)
  if(topics.includes('Trains'))return 'rail'
@@ -128,11 +128,12 @@ function mixBridge(m,p){
  const themes={stem:/engineering|science|stem|nature|space|invent/,princess:/princess|fairy tale|royal/,lego:/build|engineer/,trains:/trains?|railway/,art:/draw|art|paint/}
  return m.slots.reduce((score,s)=>score+(themes[s.key]?.test(p.topics||'')?22:0),0)
 }
+const hasSwatch=p=>!!(p.line&&p.shade&&/^#[a-f0-9]{6}$/i.test(p.hex))
 function mixShelf(m,v=mixView(m)){
  const q=simplify(v.keyword??v.q)
  const list=shelfProducts(v.key).filter(p=>mixAgeOk(p,m.age)&&(!q||mixMatch(p,q))&&
   (!v.limit||cents(p.id)<=v.limit)&&(!v.research||REFERENCES[p.id])&&
-  (!v.group||v.group==='Shades'&&p.hex||v.group===p.group)&&
+  (!v.palette||hasSwatch(p))&&(!v.group||v.group==='Shades'&&hasSwatch(p)||v.group===p.group)&&
   (!v.line||v.line===nameOfLine(p))&&(!v.tones.length||v.tones.includes(p.tone)))
  const score=p=>mixBridge(m,p)+(p.availability?-1000:0)+(p.id.startsWith('bk5')&&v.key==='books'?15:0)+
   (REFERENCES[p.id]?15:p.why?5:0)+(v.key==='stem'&&p.group==='Science kits'?20:0)+

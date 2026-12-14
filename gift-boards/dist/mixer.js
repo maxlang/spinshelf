@@ -43,6 +43,7 @@ function startMix(options={},push=false){
  }else if(!person&&key&&!kidShelves.includes(key)&&key!=='all')m.age=0
  if(cap)m.cap=cap
  if(key||q)m.browse={...mixBlank(key||'all'),q:q||'',limit:cap||0}
+ if(options.palette&&m.mode==='free'&&colorShelves.includes(key)&&shelfProducts(key).some(hasSwatch))m.browse.palette=true
  const changed=mixPicks(m).join()!==mixPicks(before).join()
  openPane('mix',{m,undoMix:changed?before:null,status:changed?'New mix started.':''},push)
 }
@@ -54,7 +55,7 @@ function mixDeepLink(){
  if(keys.length>6||!keys.every(validShelf)||!set&&keys.length>1)return false
  const age=Number(params.get('age')),amount=Math.round(Number(params.get('budget'))*100)
  if(!Number.isInteger(age)||age<0||age>17||!Number.isInteger(amount)||amount<0||amount>=1e8)return false
- startMix({mode:set?'set':'free',keys:set&&keys.length?keys:undefined,key:set?'':keys[0]||'all',age,cap:amount})
+ startMix({mode:set?'set':'free',keys:set&&keys.length?keys:undefined,key:set?'':keys[0]||'all',age,cap:amount,palette:params.get('view')==='palette'})
  if(location.protocol!=='file:')try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  return true
 }
@@ -73,7 +74,7 @@ function mixMain(){
   '<h2 id="sheet-title" tabindex="-1">Mix <i>&amp;</i> match</h2><div class="mx-switch">'+tabs+'</div>'+
   '<div class="mx-head-spacer"></div>'+act('close','','cross','close','aria-label="Close"')+'</div>'+
   '<div class="mx-panel"><div class="mx-main">'+
-   '<div class="mx-search"><label class="searchbar">'+ic('search')+'<input type="search" id="mx-query" placeholder="'+(set?'Search '+esc(shelfLabel(v.key).toLowerCase()):'Search all gifts, brands or titles')+'" aria-label="Search gifts" value="'+esc(v.q)+'" autocomplete="off" maxlength="110"></label>'+
+   '<div class="mx-search"><label class="searchbar">'+ic('search')+'<input type="search" id="mx-query" placeholder="'+(set?'Search '+esc(shelfLabel(v.key)):'Find a gift or brand')+'" aria-label="Search gifts" value="'+esc(v.q)+'" autocomplete="off" maxlength="110"></label>'+
    mixButton('settings',ic('tune')+'<span>'+(m.age?'Age '+m.age:'Age')+' · '+(m.cap?money(m.cap):'Budget')+'</span>','mx-config')+'</div>'+
    '<div id="mx-tabs" class="mx-tabs"></div><div class="body mx-scroll"><div id="mx-results"></div></div></div>'+
    '<aside class="mx-tray" aria-label="Your mix"></aside></div>'
@@ -117,22 +118,43 @@ function mixCard(p,m){
 function mxSelect(id,label,entries,value){
  return '<label class="mx-select'+(value?' applied':'')+'"><span>'+esc(entries.find(e=>String(e[0])===String(value))?.[1]||label)+ic('down')+'</span><select id="mx-'+id+'" aria-label="'+label+'">'+mixMenus(entries,value)+'</select></label>'
 }
+function mixPalette(all,m){
+ const groups=new Map(),picked=new Set(mixPicks(m))
+ for(const p of all){
+  const line=nameOfLine(p)
+  if(!groups.has(line))groups.set(line,[])
+  groups.get(line).push(p)
+ }
+ return [...groups].map(([line,items])=>{
+  const prices=items.map(p=>cents(p.id)),min=Math.min(...prices),max=Math.max(...prices)
+  const swatches=items.map(p=>{
+   const on=picked.has(p.id),cost=money(cents(p.id))
+   const description=esc([p.shade,p.shadeNote,cost].filter(Boolean).join(' · '))
+   return mixButton('pick','<span style="background:'+p.hex+'">'+(on?ic('check'):'')+'</span>','mx-swatch',p.id,
+    'aria-pressed="'+on+'" aria-label="'+(on?'Remove ':'Add ')+esc(label(p))+' · '+cost+'" data-shade="'+description+'" title="'+description+'"')
+  }).join('')
+  return '<section class="mx-formula" aria-label="'+esc(line)+'">'+img(items[0],'mx-bottle',true)+
+   '<div class="mx-formula-heading"><b>'+esc(line)+'</b><small>'+money(min)+(max>min?'–'+money(max):'')+'</small></div>'+
+   '<div class="mx-palette">'+swatches+'</div></section>'
+ }).join('')
+}
 function mixTools(m,v,n,fits){
  const family=colorShelves.includes(v.key),lego=v.key==='lego',books=v.key==='books'
- const rows=shelfProducts(v.key)
+ const rows=v.palette?shelfProducts(v.key).filter(hasSwatch):shelfProducts(v.key)
  const groups=uniq(rows.map(p=>p.group)).sort()
  const lines=family?uniq(rows.map(nameOfLine).filter(Boolean)):[]
  const order=[['','Suggested'],['cost','Price ↑'],['high','Price ↓'],...(lego?[['pieces','Most pieces'],['simple','Fewest pieces']]:[]),...(family?[['tone','By color']]:[])]
  const sort=mxSelect('sort','Sort gifts',order,v.sort)
  const prices=mxSelect('limit','Price per gift',[['0','Any price'],...uniq([1500,2500,5000,10000,20000,v.limit]).filter(Boolean).sort((a,b)=>a-b).map(s=>[s,'Up to '+money(s)])],v.limit)
- const group=(v.key==='all'||groups.length<2)?'':mxSelect('group',lego?'Theme':books?'Book type':'Product type',[['',lego?'All themes':books?'All books':'All types'],...(lines.length?[['Shades','Shades only']]:[]),...groups.map(g=>[g,g])],v.group)
+ const group=(v.key==='all'||groups.length<2)?'':mxSelect('group',lego?'Theme':books?'Book type':'Product type',[['',lego?'All themes':books?'All books':'All types'],...(lines.length&&!v.palette?[['Shades','Shades only']]:[]),...groups.map(g=>[g,g])],v.group)
  const kinds=lines.length?mxSelect('line','Formula',[['','All formulas'],...lines.map(k=>[k,k])],v.line):''
- const colors=lines.length?'<div class="mx-tones">'+toneNames.filter(t=>rows.some(p=>p.tone===t)||v.tones.includes(t)).map(t=>{
+ const toggle=lines.length&&m.mode==='free'?mixButton('palette',v.palette?'Photos':'<i aria-hidden="true"></i>Palette','mx-pill mx-view'):''
+ const colors=v.palette&&!v.tones.length?'<p class="mx-color-note">Tap a shade to add it. Open your pick to see the photo. Colors are approximate.</p>':lines.length?'<div class="mx-tones">'+toneNames.filter(t=>rows.some(p=>p.tone===t)||v.tones.includes(t)).map(t=>{
    const swatch=rows.find(p=>p.tone===t&&/^#[a-f0-9]{6}$/i.test(p.hex))?.hex||'#eee'
    return mixButton('tone','<span style="background:'+swatch+'">'+(v.tones.includes(t)?ic('check'):'')+'</span>'+esc(t),'mx-tone',t,'aria-pressed="'+v.tones.includes(t)+'"')
  }).join('')+'</div><p class="mx-color-note">Brand swatches vary by screen. Check the shade on skin at the store.</p>':''
  const clear=v.fit||v.tones.length||v.group||v.line||v.limit||v.research||v.q||v.sort
- return '<div class="mx-tools"><b role="status">'+n.toLocaleString('en-US')+' '+(n===1?'gift':'gifts')+'</b>'+
+ return '<div class="mx-tools"><b role="status">'+n.toLocaleString('en-US')+' '+(v.palette?(n===1?'shade':'shades'):(n===1?'gift':'gifts'))+'</b>'+toggle+
    (fits?mixPill('fits',m.slots.length===1?'Fits budget':'Fits all '+m.slots.length,'',v.fit):'')+group+kinds+sort+prices+
    mixPill('research','With sources','',v.research)+(clear?mixButton('reset','Clear filters','mx-text'):'')+'</div>'+colors
 }
@@ -145,7 +167,7 @@ function mixRenderResults(){
  const count=v.count||mixPageSize(),top=all.slice(0,count)
  const cards=[]
  let line=null
- for(const p of top){
+ if(!v.palette)for(const p of top){
   const next=nameOfLine(p)
   if(colorShelves.includes(v.key)&&next!==line&&!v.sort&&next){
    cards.push('<div class="mx-line"><b>'+esc(next)+'</b><small>'+all.filter(t=>nameOfLine(t)===next).length+' shades</small></div>')
@@ -158,11 +180,11 @@ function mixRenderResults(){
   mixButton('interpret',ic('shine')+'Build a set · '+esc(term.keys.map(shelfLabel).join(' + '))+ic('right'),'mx-jump'):
   term.key!==v.key?mixButton('interpret','Explore '+esc(shelfLabel(term.key))+ic('right'),'mx-jump'):''
  const bookLink=v.key==='books'||!n&&v.q?mixButton('library',ic('search')+'Look up another book'+ic('out'),'mx-text mx-library'):''
- const recs=m.mode==='free'&&v.q&&n&&(!term||!shortcuts)?boardSuggestion(all,v.q):''
+ const recs=!v.palette&&m.mode==='free'&&v.q&&n&&(!term||!shortcuts)?boardSuggestion(all,v.q):''
  const empty=v.fit&&fits&&results.length?'<div class="mx-empty"><h3>No complete set at '+money(m.cap)+'</h3><p>Try another category, or see every price.</p>'+mixButton('fits','See all prices','secondary')+mixButton('settings','Edit budget','link')+'</div>':'<div class="mx-empty"><h3>No matches here</h3><p>Try a different search'+(m.age?' or change the age filter':'')+'.</p>'+mixButton('reset','Clear filters','secondary')+
   (m.mode==='set'?mixButton('edit','Change categories','link'):mixButton('shelf','Browse all gifts','link','all'))+'</div>'
- const list='<div class="mx-grid">'+cards.join('')+'</div>'
- const more=n>count?mixButton('more','Show '+Math.min(n-count,mixPageSize())+' more · '+count+' of '+n,'secondary mx-more'):''
+ const list=v.palette?mixPalette(all,m):'<div class="mx-grid">'+cards.join('')+'</div>'
+ const more=!v.palette&&n>count?mixButton('more','Show '+Math.min(n-count,mixPageSize())+' more · '+count+' of '+n,'secondary mx-more'):''
  const block=$('#mx-results')
  const pos=block.querySelector('.mx-tools')?.scrollLeft||0,colors=block.querySelector('.mx-tones')?.scrollLeft||0
  const hint=fits&&v.fit&&n?'<p class="mx-fit-note">Each of these leaves room for the rest of your set within '+money(m.cap)+'.</p>':''
@@ -191,7 +213,7 @@ function mixTray(){
  }).join('')
  const undo=route.undoMix?mixButton('undo',ic('restore')+'Undo','mx-text'):''
  const title='<div class="mx-tray-title"><strong>'+forWho+'</strong></div>'
- const empty=!set&&!n?'<div class="mx-invite">'+ic('plus')+'<p>Tap <b>+</b> to collect up to six gifts from any category.</p></div>':''
+ const empty=!set&&!n&&m.browse.palette?'<div class="mx-invite">'+ic('plus')+'<p>Pick up to six shades to see them together.</p></div>':!set&&!n?'<div class="mx-invite">'+ic('plus')+'<p>Tap <b>+</b> to collect up to six gifts from any category.</p></div>':''
  const footnote=!set&&n===6?'Six gifts fill a board. Remove a pick to add another.':set&&!n?'Choose one gift per spot or preview a suggestion.':''
  const current=!landing&&quantity(b)&&m.mode==='free'&&b.ids.some((k,i)=>b.on[i]&&!ids.includes(k))?mixButton('include',ic('plus')+'Use board picks','mx-text'):''
  const line='<div class="mx-summary">'+(person?'<small class="mx-for">'+esc(person.name)+'</small>':'')+'<div><b>'+money(amt)+'</b> <small>'+n+(set?' of '+m.slots.length:n===1?' gift':' gifts')+'</small></div>'+budget+'</div>'
@@ -297,9 +319,17 @@ function mixTap(id){
   mixTray()
   return
  }
- mixSave(m,before,was?'Removed':v.id&&before.mode==='set'&&before.slots[before.active].id?'Pick changed':'Added')
+ const shade=v.palette?byId(id).shade:''
+ mixSave(m,before,shade?shade+(was?' removed':' added'):was?'Removed':v.id&&before.mode==='set'&&before.slots[before.active].id?'Pick changed':'Added')
  if(v!==mixView(m))mxReopen()
- else mxRefresh(false)
+ else {
+  mxRefresh(false)
+  if(v.palette&&!was){
+   const strip=$('.mx-pieces')
+   strip.scrollLeft=strip.scrollWidth
+  }
+  if(v.palette)sheet.querySelector('.mx-swatch[data-id="'+id+'"]')?.focus({preventScroll:true})
+ }
 }
 function mixAction(a,id){
  const {m,draft}=route,v=m&&mixView(m)
@@ -333,7 +363,12 @@ function mixAction(a,id){
    const before=clone(m);m.free=picks;mixSave(m,before,'Board picks added');mxRefresh(false);break
   }
   case 'mix-undo':route.m=route.undoMix;route.undoMix=null;route.status='Undone';storeMix(route.m);mxReopen();break
-  case 'mix-reset':Object.assign(v,mixBlank(v.key),{id:v.id,keyword:undefined,typed:false});$('#mx-query').value='';mxRefresh();break
+  case 'mix-reset':Object.assign(v,mixBlank(v.key),{id:v.id,palette:v.palette,keyword:undefined,typed:false});$('#mx-query').value='';mxRefresh();break
+  case 'mix-palette':{
+   v.palette=!v.palette;v.count=0
+   if(v.palette&&v.group&&!shelfProducts(v.key).some(p=>p.group===v.group&&hasSwatch(p)))v.group=''
+   mxRefresh();$('.mx-tools').scrollLeft=0;$('.mx-view')?.focus({preventScroll:true});break
+  }
   case 'mix-fits':v.fit=!v.fit;v.count=0;mxRefresh();break
   case 'mix-research':v.research=!v.research;v.count=0;mxRefresh();break
   case 'mix-tone':v.tones=v.tones.includes(id)?v.tones.filter(k=>k!==id):v.tones.concat(id);v.count=0;mxRefresh();break
@@ -382,6 +417,14 @@ function mixAction(a,id){
   case 'mix-finish':finishMix(m);break
  }
 }
+// Keep the shade name beside its formula while comparing colors with a mouse or keyboard.
+for(const event of ['pointerover','focusin','pointerout','focusout'])document.addEventListener(event,e=>{
+ const swatch=e.target.closest?.('.mx-swatch')
+ if(!swatch||window.matchMedia('(max-width: 680px)').matches||swatch.contains(e.relatedTarget))return
+ const heading=swatch.closest('.mx-formula').querySelector('.mx-formula-heading small')
+ if(!heading.dataset.price)heading.dataset.price=heading.textContent
+ heading.textContent=event.endsWith('out')?heading.dataset.price:swatch.dataset.shade
+})
 document.addEventListener('input',e=>{
  if(e.target.id!=='mx-query'||route?.page!=='mix')return
  const m=route.m,v=mixView(m)
