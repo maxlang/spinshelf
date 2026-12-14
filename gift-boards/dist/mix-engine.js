@@ -43,7 +43,7 @@ const mixIds=m=>m.mode==='set'?m.slots.map(s=>s.id):m.free
 const mixPicks=m=>mixIds(m).filter(Boolean)
 const mixTotal=m=>mixPicks(m).reduce((n,id)=>n+cents(id),0)
 const mixView=m=>m.mode==='set'?m.slots[m.active]:m.browse
-const mixBlank=key=>({key,id:'',q:'',tones:[],group:'',line:'',sort:'',limit:0,research:false,count:0})
+const mixBlank=key=>({key,id:'',q:'',tones:[],group:'',line:'',sort:'',limit:0,fit:false,research:false,count:0})
 function defaultRecipe(who){
  const topics=interestsOf(who)
  if(topics.includes('Trains'))return 'rail'
@@ -203,3 +203,23 @@ function mixToBoard(m){
  x.name=recipe?mixRecipes[recipe][0]:ps.every(p=>p.category==='beauty')?'My color palette':ps.every(p=>p.category==='books')?'The reading pile':ps.every(p=>p.category==='bricks')?'Build together':'My gift mix'
  return valid(x)
 }
+
+// Determine which choices can complete the whole set. Reserving the price of
+// one book isn't enough when two categories have an identical cheapest item.
+function mixFits(m,items){
+ const rest=m.slots.filter((s,i)=>i!==m.active)
+ const held=rest.map(s=>s.id)
+ const pools=rest.map(s=>s.id?[s.id]:mixShelf(m,s).filter(p=>!p.availability).sort((a,b)=>a.price-b.price)
+  .slice(0,m.slots.length).map(p=>p.id))
+ // At most n-1 cheaper options can be taken by the other n-1 slots.
+ const cheapest=new Set(pools.flat())
+ const reserve=skip=>{
+  if(!rest.length)return 0
+  const result=planMix(pools.map(row=>row.filter(k=>k!==skip)),held)
+  return result.possible?result.minimum:Infinity
+ }
+ const base=reserve('')
+ return new Set(items.filter(p=>!p.availability&&!held.includes(p.id)&&
+   cents(p.id)+(cheapest.has(p.id)?reserve(p.id):base)<=m.cap).map(p=>p.id))
+}
+

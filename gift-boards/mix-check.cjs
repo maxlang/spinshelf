@@ -82,6 +82,27 @@ function tests(){
   assert.equal(mixTotal(x),0)
   cases++
  }
+ // Compare the quick budget filter to completing each candidate independently.
+ for(const [age,cap,keys] of [[5,7500,['stem','princess','books']],[5,3000,['books','books','books']],[5,2500,['lego','stem','lego']],[0,5000,['mugs']]]){
+  const model=makeMixer({age,cap},'set',keys)
+  for(let i=0;i<keys.length;i++){
+   model.active=i
+   const candidates=mixShelf(model),fits=mixFits(model,candidates)
+   for(const p of candidates){
+    model.slots[i].id=p.id
+    assert.equal(fits.has(p.id),!p.availability&&mixProposal(model).possible,p.id)
+   }
+   model.slots[i].id=''
+  }
+ }
+ assert.equal(namedMixRequest('Mia, 5, one STEM toy, one princess toy and one book under $75').options.age,5)
+ const separate=makeMixer(null,'set')
+ separate.age=5;separate.cap=7500
+ changeMixMode(separate,'free')
+ assert.equal(separate.age,0)
+ assert.equal(separate.cap,0)
+ changeMixMode(separate,'set')
+ assert.equal(separate.age,5);assert.equal(separate.cap,7500)
  console.log(cases+' set scenarios, shade filters, catalog search, shared boards and independent picks passed')
  console.log('Age 5 under $75',sample.cost,sample.ids.map(id=>byId(id).name))
 }

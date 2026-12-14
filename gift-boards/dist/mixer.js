@@ -83,7 +83,11 @@ function mixMain(){
  mixRenderResults()
  mixTray()
  const active=$('.mx-tabs [aria-pressed=true]'),bar=$('#mx-tabs')
- if(active)bar.scrollLeft=route.tabOffset||Math.max(0,active.offsetLeft-bar.offsetLeft-90)
+ if(active){
+  bar.scrollLeft=route.tabOffset||0
+  if(active.offsetLeft<bar.scrollLeft||active.offsetLeft+active.offsetWidth>bar.scrollLeft+bar.clientWidth)
+   bar.scrollLeft=Math.max(0,active.offsetLeft-70)
+ }
  if(route.offset)$('.mx-scroll').scrollTop=route.offset
 }
 function mxTabs(){
@@ -95,7 +99,8 @@ function mxTabs(){
 }
 function mixCard(p,m){
  const id=p.id,on=mixPicks(m).includes(id),current=m.mode==='free'||mixView(m).id===id
- const name=p.shade||p.name,meta=[p.shade?p.shadeNote:p.category==='books'?p.author:p.category==='bricks'?p.group:p.brand,
+ const detailed=!!p.shade&&(!colorShelves.includes(mixView(m).key)||mixView(m).sort)
+ const name=p.shade||p.name,meta=[detailed?nameOfLine(p):p.shade?p.shadeNote:p.category==='books'?p.author:p.category==='bricks'?p.group:p.brand,
    mixAgeLabel(p),p.pieces?p.pieces.toLocaleString('en-US')+' pcs':''].filter(Boolean)
  const cost=money(cents(id))
  const tint=p.hex&&/^#[a-f0-9]{6}$/i.test(p.hex)?p.hex:''
@@ -112,7 +117,7 @@ function mixCard(p,m){
 function mxSelect(id,label,entries,value){
  return '<label class="mx-select'+(value?' applied':'')+'"><span>'+esc(entries.find(e=>String(e[0])===String(value))?.[1]||label)+ic('down')+'</span><select id="mx-'+id+'" aria-label="'+label+'">'+mixMenus(entries,value)+'</select></label>'
 }
-function mixTools(m,v,n){
+function mixTools(m,v,n,fits){
  const family=colorShelves.includes(v.key),lego=v.key==='lego',books=v.key==='books'
  const rows=shelfProducts(v.key)
  const groups=uniq(rows.map(p=>p.group)).sort()
@@ -126,13 +131,17 @@ function mixTools(m,v,n){
    const swatch=rows.find(p=>p.tone===t&&/^#[a-f0-9]{6}$/i.test(p.hex))?.hex||'#eee'
    return mixButton('tone','<span style="background:'+swatch+'">'+(v.tones.includes(t)?ic('check'):'')+'</span>'+esc(t),'mx-tone',t,'aria-pressed="'+v.tones.includes(t)+'"')
  }).join('')+'</div><p class="mx-color-note">Brand swatches vary by screen. Check the shade on skin at the store.</p>':''
- const clear=v.tones.length||v.group||v.line||v.limit||v.research||v.q||v.sort
- return '<div class="mx-tools"><b role="status">'+n.toLocaleString('en-US')+' '+(n===1?'gift':'gifts')+'</b>'+group+kinds+sort+prices+
+ const clear=v.fit||v.tones.length||v.group||v.line||v.limit||v.research||v.q||v.sort
+ return '<div class="mx-tools"><b role="status">'+n.toLocaleString('en-US')+' '+(n===1?'gift':'gifts')+'</b>'+
+   (fits?mixPill('fits',m.slots.length===1?'Fits budget':'Fits all '+m.slots.length,'',v.fit):'')+group+kinds+sort+prices+
    mixPill('research','With sources','',v.research)+(clear?mixButton('reset','Clear filters','mx-text'):'')+'</div>'+colors
 }
 function mixRenderResults(){
  const m=route.m,v=mixView(m)
- const all=mixOrder(mixShelf(m,v),v),n=all.length
+ const results=mixOrder(mixShelf(m,v),v)
+ const fits=m.mode==='set'&&m.cap?mixFits(m,results):null
+ const all=fits&&v.fit?results.filter(p=>fits.has(p.id)):results
+ const n=all.length
  const count=v.count||mixPageSize(),top=all.slice(0,count)
  const cards=[]
  let line=null
@@ -150,13 +159,14 @@ function mixRenderResults(){
   term.key!==v.key?mixButton('interpret','Explore '+esc(shelfLabel(term.key))+ic('right'),'mx-jump'):''
  const bookLink=v.key==='books'||!n&&v.q?mixButton('library',ic('search')+'Look up another book'+ic('out'),'mx-text mx-library'):''
  const recs=m.mode==='free'&&v.q&&n&&(!term||!shortcuts)?boardSuggestion(all,v.q):''
- const empty='<div class="mx-empty"><h3>No matches here</h3><p>Try a different search'+(m.age?' or change the age filter':'')+'.</p>'+mixButton('reset','Clear filters','secondary')+
+ const empty=v.fit&&fits&&results.length?'<div class="mx-empty"><h3>No complete set at '+money(m.cap)+'</h3><p>Try another category, or see every price.</p>'+mixButton('fits','See all prices','secondary')+mixButton('settings','Edit budget','link')+'</div>':'<div class="mx-empty"><h3>No matches here</h3><p>Try a different search'+(m.age?' or change the age filter':'')+'.</p>'+mixButton('reset','Clear filters','secondary')+
   (m.mode==='set'?mixButton('edit','Change categories','link'):mixButton('shelf','Browse all gifts','link','all'))+'</div>'
  const list='<div class="mx-grid">'+cards.join('')+'</div>'
  const more=n>count?mixButton('more','Show '+Math.min(n-count,mixPageSize())+' more · '+count+' of '+n,'secondary mx-more'):''
  const block=$('#mx-results')
  const pos=block.querySelector('.mx-tools')?.scrollLeft||0,colors=block.querySelector('.mx-tones')?.scrollLeft||0
- block.innerHTML=shortcuts+mixTools(m,v,n)+bookLink+recs+(n?list+more:empty)
+ const hint=fits&&v.fit&&n?'<p class="mx-fit-note">Each of these leaves room for the rest of your set within '+money(m.cap)+'.</p>':''
+ block.innerHTML=shortcuts+mixTools(m,v,n,fits)+hint+bookLink+recs+(n?list+more:empty)
  block.querySelector('.mx-tools').scrollLeft=pos
  if(block.querySelector('.mx-tones'))block.querySelector('.mx-tones').scrollLeft=colors
 }
@@ -171,8 +181,9 @@ function mixTray(){
  const suggest=set&&!full?mixButton('suggest',ic('shine')+(n?'Fill gaps':'Suggest a set'),n?'secondary':'primary'):''
  const pieces=slots.map((s,i)=>{
   const p=s.id&&byId(s.id),head=set?shelfLabel(s.key):''
-  const pic=p?img(p):ic('plus')
-  const text=set?'<span><b>'+esc(head)+'</b>'+(p?'<small>'+esc(p.shade||p.name)+'</small>':'')+'</span>':''
+  const color=p?.hex&&/^#[a-f0-9]{6}$/i.test(p.hex)?p.hex:''
+  const pic=p?(color?'<span class="mx-dot" style="background:'+color+'"></span>':'')+img(p):ic('plus')
+  const text=set?'<span><b>'+esc(head)+'</b>'+(p?'<small>'+esc(p.shade||p.name)+'</small>':'')+'</span>':p.shade?'<span class="mx-shade-name">'+esc(p.shade)+'</span>':''
   return '<div class="mx-piece'+(set&&i===m.active?' current':'')+(p?' filled':'')+'">'+
     mixButton(set?'slot':'info','<span class="mx-tile">'+pic+'</span>'+text,'mx-open-slot',set?i:s.id,
      'aria-label="'+(set?(p?'Replace ':'Pick ')+esc(head)+(p?', '+esc(p.name):''):esc(p.name))+'"'+(set?' aria-pressed="'+(i===m.active)+'"':''))+
@@ -183,7 +194,7 @@ function mixTray(){
  const empty=!set&&!n?'<div class="mx-invite">'+ic('plus')+'<p>Tap <b>+</b> to collect up to six gifts from any category.</p></div>':''
  const footnote=!set&&n===6?'Six gifts fill a board. Remove a pick to add another.':set&&!n?'Choose one gift per spot or preview a suggestion.':''
  const current=!landing&&quantity(b)&&m.mode==='free'&&b.ids.some((k,i)=>b.on[i]&&!ids.includes(k))?mixButton('include',ic('plus')+'Use board picks','mx-text'):''
- const line='<div class="mx-summary"><div><b>'+money(amt)+'</b> <small>'+n+(set?' of '+m.slots.length:n===1?' gift':' gifts')+'</small></div>'+budget+'</div>'
+ const line='<div class="mx-summary">'+(person?'<small class="mx-for">'+esc(person.name)+'</small>':'')+'<div><b>'+money(amt)+'</b> <small>'+n+(set?' of '+m.slots.length:n===1?' gift':' gifts')+'</small></div>'+budget+'</div>'
  const old=$('.mx-pieces')?.scrollLeft||0
  $('.mx-tray').innerHTML=title+empty+'<div class="mx-pieces '+(set?'planned':'loose')+'">'+pieces+'</div>'+
   '<div class="mx-caption"><span role="status">'+esc(route.status||footnote)+'</span>'+undo+(!set&&n?mixButton('clear','Clear','mx-text'):'')+current+'</div>'+
@@ -323,6 +334,7 @@ function mixAction(a,id){
   }
   case 'mix-undo':route.m=route.undoMix;route.undoMix=null;route.status='Undone';storeMix(route.m);mxReopen();break
   case 'mix-reset':Object.assign(v,mixBlank(v.key),{id:v.id,keyword:undefined,typed:false});$('#mx-query').value='';mxRefresh();break
+  case 'mix-fits':v.fit=!v.fit;v.count=0;mxRefresh();break
   case 'mix-research':v.research=!v.research;v.count=0;mxRefresh();break
   case 'mix-tone':v.tones=v.tones.includes(id)?v.tones.filter(k=>k!==id):v.tones.concat(id);v.count=0;mxRefresh();break
   case 'mix-more':v.count=(v.count||mixPageSize())+mixPageSize();mxRefresh(false);break
@@ -376,7 +388,7 @@ document.addEventListener('input',e=>{
  v.q=e.target.value;v.count=0
  if(m.mode==='free'){
   const match=mixRequest(v.q)
-  if(match?.mode==='free'&&(v.key==='all'||v.typed||!shelfProducts(v.key).some(p=>mixMatch(p,v.q)))){
+  if(match?.mode==='free'&&(v.key==='all'||v.typed||generalShelves.includes(match.key)||!shelfProducts(v.key).some(p=>mixMatch(p,v.q)))){
    m.browse={...mixBlank(match.key),typed:true,q:v.q,keyword:match.q,limit:match.cap||0}
    if(match.age&&!m.free.some(k=>!mixAgeOk(byId(k),match.age)))m.age=match.age
    mxTabs()
@@ -416,9 +428,11 @@ function resumeMixer(){
  const ids=b.ids.filter((_,i)=>b.on[i])
  const m=restoreMix()
  if(b.key==='own'){
+  if(ids.length&&m.slots.map(s=>s.id).filter(Boolean).join()===ids.join())changeMixMode(m,'set')
+  else changeMixMode(m,'free')
   m.cap=b.cap;m.age=b.forAge||person?.age||0
   if(!ids.length||mixPicks(m).join()!==ids.join()){
-   m.mode='free';m.free=ids
+   m.free=ids
    const shelf=['makeup','books','lego'].find(key=>ids.length&&ids.every(k=>shelfHas(key,byId(k))))
    m.browse=mixBlank(shelf||'all')
   }
@@ -427,7 +441,8 @@ function resumeMixer(){
 }
 function mixStory(x){
  const ps=x.ids.map(byId)
- if(x.ids.includes('bk501')&&ps.some(p=>shelfHas('stem',p))&&ps.some(p=>shelfHas('princess',p)))return 'Build something for the castle, then read about a Cinderella who fixes a spaceship. What would they invent for her next trip?'
+ if(x.ids.includes('bk501')&&x.ids.includes('l43282')&&x.ids.includes('ree9ce6'))return 'Hand them the tool belt and pretend Moana’s boat needs a repair. At bedtime, meet the mechanic who fixes the prince’s spaceship.'
+ if(x.ids.includes('bk501')&&ps.some(p=>shelfHas('stem',p))&&ps.some(p=>shelfHas('princess',p)))return 'Let them invent something for a princess, then read about the mechanical genius who fixes a spaceship on the way to a space parade.'
  if(ps.every(p=>p.category==='books'))return 'Let them choose the first story. Write a date inside the cover for the next one you’ll read together.'
  if(ps.every(p=>p.category==='beauty'))return 'See your colors together. Try a different shade with Swap, or check each one at the store.'
  if(ps.every(p=>p.category==='bricks'))return 'Choose a set to start together and save the next build for a rainy afternoon.'

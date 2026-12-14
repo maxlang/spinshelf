@@ -11,7 +11,7 @@ Pages serves this folder directly. Photos load on demand from the stored WebP en
 [Try a set for age five under $75](https://maxlang.github.io/spinshelf/gift-boards/#mix=stem,princess,books&age=5&budget=75) · [Makeup](https://maxlang.github.io/spinshelf/gift-boards/#shop=makeup) · [LEGO](https://maxlang.github.io/spinshelf/gift-boards/#shop=lego) · [Books](https://maxlang.github.io/spinshelf/gift-boards/#shop=books)
 
 - **Shop freely** opens from Search. Choose up to six products, including different shades from a single formula. A product photo opens details and a seller link. The plus puts a variant in the tray.
-- **Build a set** opens from Mix & match. Pick a gift for each spot, or use **Edit set** to change the categories. Tap a filled spot to replace just that gift. **Suggest a set** and **Fill gaps** preview combinations without committing them. **Try another** preserves hand-picked items. **See board** brings the chosen pieces into the regular board editor. Review and confirm separately to assign a recipient.
+- **Build a set** opens from Mix & match. Pick a gift for each spot, or use **Edit set** to change the categories. Tap a filled spot to replace just that gift. **Suggest a set** and **Fill gaps** preview combinations without committing them. **Try another** preserves hand-picked items. **Fits all 3** tests whether each candidate leaves enough for a complete set of distinct gifts while keeping the other picks. **See board** brings the chosen pieces into the regular board editor. Review and confirm separately to assign a recipient.
 - Type “one STEM toy, one princess toy and one book for age 5 under $75” on the homepage. The parser recognizes a limited set of categories, age phrases and price limits. Each mode has a separate working draft. Confirmation creates an editable custom board. Saved boards and recipients' confirmed choices stay separate.
 - In Books, **Look up another book** sends only a manually entered title to [Open Library](https://openlibrary.org/dev/docs/api/search). Save a reading idea locally. These results have no merchant prices or verified ages, so stay out of the gift total. The [public API](https://openlibrary.org/developers/api) is intended for low-volume use. The page caches searches in memory and spaces calls at least a second apart.
 - The catalog, filters, local phrase matching and combination planner run on the device. There is no hosted model, merchant feed or live inventory integration. A future [Shopify UCP catalog](https://shopify.dev/docs/agents/catalog) adapter could query specific missing categories on demand, resolve exact variants and refresh pricing through an authenticated server function. Keep names and the private recipient list out of provider queries.
@@ -46,7 +46,7 @@ For static hosting, run `python3 serve.py --extract-only` and deploy the resulti
 
 ## Why this gift
 
-Select **With sources** in search or during a swap to see products with published coverage. Of 2,198 products, 187 have a linked source in this collection. They include 136 featured products. On 63 of the 66 boards, a handwritten note points directly to an award, a shortlist, a test, a review or an editorial selection.
+Select **With sources** in search or during a swap to see products with published coverage. Of 2,198 products, 188 have a linked source in this collection. They include 136 featured products. On 63 of the 66 boards, a handwritten note points directly to an award, a shortlist, a test, a review or an editorial selection.
 
 - Open `/#board=train` to see BRIO’s Vehicle of the Year win, then compare it with the finalist on `/#board=reef`. Open `/#board=cutflowers` for a university study of the zinnia variety. Open `/#board=uniform` for an editor’s account of seven years in Blundstone 550s.
 - `dist/references.js` ties publications to catalog IDs. Each entry needs a publisher, type, link, short label and a reason that explains the relevance to the person receiving the gift. Use the text to identify the scope when a source covers a series, formula or a different color. A finalist stays labeled as a finalist. A single review can describe one person’s experience.
@@ -77,6 +77,8 @@ node planner-check.cjs
 node library-check.cjs
 ```
 
+For a visual check, open [the three phone layouts](phone-check.html) from the repository root on Pages. The frames use the normal browser storage for this origin.
+
 The tests cover product and photo uniqueness, story coverage, attribution labels and links, budget feasibility, saved links, migration of old selections, replacement behavior, age constraints, multi-interest ordering, search, homepage destinations, note targets, curated comparison links, source attribution and the cost of each available swap. The first check refreshes `heroes.json`.
 
 ## Design evidence and what remains to test
@@ -96,7 +98,7 @@ Publisher age ranges guide browsing and include shared reading. They do not asse
 
 The catalog records the credited author and publishing imprint. The source photo map links every cover to the corresponding product feed or edition page’s cover image. Original covers were resized where needed and encoded as WebP. Artwork belongs to the respective rights holders. External links and attribution do not grant reuse rights.
 
-Ten books link to independent coverage from the American Library Association, Comic-Con International, Good Housekeeping, Kirkus Reviews or Lambda Literary. Honor books are labeled separately from medal winners in the recommendation text. Literary honors apply to the named work, including when the displayed edition is a later paperback.
+Eleven books link to independent coverage from Publishers Weekly, the American Library Association, Comic-Con International, Good Housekeeping, Kirkus Reviews or Lambda Literary. Honor books are labeled separately from medal winners in the recommendation text. Literary honors apply to the named work, including when the displayed edition is a later paperback.
 
 ## Beauty shade data
 
