@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const read=f=>fs.readFileSync('dist/'+f+'.js','utf8')
 const journey=read('journey'),app=read('app')
-const source=['catalog','boards','engine','matching'].map(read).join('\n')+'\n'+
+const source=['catalog','references','boards','engine','matching'].map(read).join('\n')+'\n'+
  journey.slice(journey.indexOf('const showcases='),journey.indexOf('function shopWindow'))+'\n'+
  app.slice(app.indexOf('function boardMatches'),app.indexOf('function browse('))+'\n'+
  app.slice(app.indexOf('function boardSuggestion'),app.indexOf('function searchFallback'))+

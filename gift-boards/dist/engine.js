@@ -47,7 +47,7 @@ function alsoFind(p){
  if(/holiday|christmas|ornament|candy cane|gingerbread|peppermint|frasier fir/i.test(p.name))extra+=' christmas xmas'
  return extra
 }
-const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.group,p.category,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p)].join(' '))]))
+const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.group,p.category,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p),REFERENCES[p.id]?.publisher,REFERENCES[p.id]?.short,REFERENCES[p.id]?.kind,p.brand==='Blundstone'||p.brand==='Red Wing'?'boot resale':'',p.group==='Boots'?'shoes':''].join(' '))]))
 const searchTerms=q=>simplify(q).split(' ').filter(t=>!['for','the','and','with','a'].includes(t))
 function containsTerm(s,k){
  const t=/^(?:chocolates|yoghurts|yogurts|truffles|bonbons|candles|gifts|teas|mugs|jams|stockings|teachers|cookies|biscuits|backpacks|trains|legos|ornaments|holidays|coffees|caramels)$/.test(k)?k.slice(0,-1):k

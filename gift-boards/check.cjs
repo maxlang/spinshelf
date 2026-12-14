@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const source=['catalog','boards','engine'].map(file=>fs.readFileSync('dist/'+file+'.js','utf8')).join('\n')
-vm.runInNewContext(source+';('+tests+')()',{assert,fs,console,URL,crypto:require('node:crypto')})
+const source=['catalog','references','boards','engine','decisions'].map(file=>fs.readFileSync('dist/'+file+'.js','utf8')).join('\n')
+vm.runInNewContext(source+';('+tests+')()',{assert,fs,console,URL,esc:String,ic:()=>'',siteName:url=>new URL(url).host,ext:(url,label)=>url+' '+label,crypto:require('node:crypto')})
 function tests(){
  const digests=new Set()
  const keys=new Set(CATALOG.map(p=>p.id))
@@ -14,7 +14,21 @@ function tests(){
   digests.add(crypto.createHash('sha256').update(fs.readFileSync('dist/p/'+p.id+'.webp')).digest('hex'))
  }
  assert.equal(digests.size,CATALOG.length)
- console.log(CATALOG.length+' products, '+new Set(CATALOG.map(p=>p.brand)).size+' brands, '+CATALOG.filter(p=>p.why).length+' stories, '+CATALOG.filter(p=>p.source).length+' sourced beyond the listing')
+ console.log(CATALOG.length+' products, '+new Set(CATALOG.map(p=>p.brand)).size+' brands, '+CATALOG.filter(p=>p.why).length+' stories, '+Object.keys(REFERENCES).length+' products with outside coverage')
+ for (const [id,ref] of Object.entries(REFERENCES)){
+  assert.ok(keys.has(id),id)
+  assert.equal(new URL(ref.url).protocol,'https:')
+  assert.ok(ref.publisher && ref.reason && ref.short && decisionLabels[ref.kind],id)
+  const p=byId(id),details=whyThis(p)
+  assert.notEqual(ref.url,p.url)
+  assert.ok(details.includes(ref.url)&&details.includes(ref.reason)&&details.includes(decisionLabels[ref.kind]),id)
+  assert.ok(searchCaption(p).includes(ref.short),id)
+ }
+ assert.match(whyThis(byId('zboots')),/Brand-wide/)
+ assert.match(whyThis(byId('zboots')),/pair’s resale value is unknown/)
+ assert.ok(!whyThis(byId('bg103')).includes('Brand-wide'))
+ assert.ok(!whyThis(byId('zmug')).includes('Gold medal'))
+ assert.ok(!whyThis(byId('r1ed1f7')).includes(' · Award'))
  let cases=0,ids=new Set()
  for(const d of BOARDS){
   const b=fresh(d)
@@ -66,5 +80,7 @@ function tests(){
    assert.ok(!fit(changed,1e6,{swap:true}).suggestion.on[j])
  }
  console.log(BOARDS.length+' boards, '+ids.size+' featured products, '+[...ids].filter(id=>byId(id).why).length+' featured with stories, '+cases+' budget scenarios passed')
+ const count=BOARDS.filter(d=>d.notes.some(([id,copy])=>REFERENCES[id]?.short===copy)).length
+ console.log([...ids].filter(k=>REFERENCES[k]).length+' featured with outside coverage, '+count+' boards with a sourced note')
  fs.writeFileSync('heroes.json', JSON.stringify([...ids]))
 }

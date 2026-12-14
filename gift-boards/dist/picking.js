@@ -24,7 +24,7 @@ function afterPick(i,removed){
  const note=removed?'Removed · '+price:'Added · '+price
  showNote(note+budget,undo)
  const toast=$('#toast')
- if(!removed)toast.querySelector('button')?.insertAdjacentHTML('beforebegin',act('item','Details','','','data-i="'+i+'"'))
+ if(!removed)toast.querySelector('button')?.insertAdjacentHTML('beforebegin',act('item',REFERENCES[p.id]?'Why this?':'Details','','','data-i="'+i+'"'))
  live((removed?'Removed ':'Added ')+label(p)+'. '+quantity(b)+' selected, '+money(total(b))+budget)
 }
 function setAll(){

@@ -74,7 +74,7 @@ board('starlight','Cocoa under|the stars','Outdoors',0,'Pick a cloudless evening
 // Small gifts, shared traditions and a few winter mornings.
 board('truffles','A chocolate|tasting','Holiday',0,'Cut each truffle in half. Take turns guessing the filling, and save the one you both love for last.','hcg27 hcr0 hct10 hcd48',{layout:treats,tags:'chocolate chocolates tasting truffles food candy sweet tooth christmas together treats'})
 board('stocking','A minty|stocking','Holiday',0,'Tuck the little bars down by the toe. Leave the gold star poking out at the top and make peppermint cocoa while everyone opens theirs.','hcg24 hcr12 hcr13 hcr14',{layout:treats,tags:'stocking stuffers filler peppermint chocolate candy christmas cocoa'})
-board('movie','Snowed|in','Holiday',0,'Wrap the remote inside the blanket. Whoever finds it picks the movie. Everyone else is on gingerbread cocoa duty.','hw01 hw02 hcd152 hw08',{tags:'together cozy night in slippers blanket throw cocoa hot chocolate movie winter christmas'})
+board('movie','Snowed|in','Holiday',0,'Wrap the remote inside the blanket. Whoever finds it picks the movie. Everyone else is on gingerbread cocoa duty.','hw01 hw30 hcd152 hw08',{tags:'together cozy night in slippers blanket throw cocoa hot chocolate movie winter christmas'})
 board('teatime','Tea for|two','Holiday',0,'Set a time on the calendar for tea. Try the same blend with three different honeys and split the last lemon tart.','hts2 htb25 htb7 hth23',{tags:'tea time together honey cookies biscuits host sampler gift basket'})
 board('thankyou','For their|teacher','Holiday',0,'Have your child write down the funniest thing the teacher said this year. Fold the note into the pencil mug with a few treats.','hw10 hw25 htx26 hct5',{layout:treats,tags:'school teacher thank you appreciation stationery stockings office coworker chocolate cookies'})
 board('evertree','Before the|presents','Holiday',0,'Put the smiling little coffee cup on the tree. The first person to spot it makes a pot of the holiday roast.','htc39 hw18 hcd211 htc35',{layout:treats,tags:'christmas coffee espresso ornament mug host beans coffee lover'})
@@ -88,18 +88,22 @@ board('starter','Sunday|starter','Holiday',0,'Give them a yogurt maker and the m
 board('bakery','Cookie|exchange','Holiday',0,'Pack a tin for the neighbor who always brings cookies. Write your family recipe on a card and tie the tiny mixing bowls to the lid.','hw28 hw14 htx37 htz31',{tags:'cookie exchange biscuits cookies host hostess neighbor holidays ornament christmas baking'})
 
 board('cutflowers','A backyard|bouquet','Gardening',0,'Give a bouquet in December that’ll bloom in summer. Start with the zinnias, add peach cosmos and leave a few sunflower heads for the birds.','rg12 rg26 rg218 rg31',{layout:[[18,39,30,53,-11,15,88],[47,31,28,50,3,89,24],[80,43,31,54,11,88,82],[48,73,29,51,-6,92,78]],tags:'gardening flowers seeds cutting garden home bouquet summer'})
+board('uniform','Saturday|uniform','Style',0,'For the one who wears a favorite pair of boots until the soles give out. Roll the beanie around the watch and tuck both into a boot.','zshirt zbeanie zboots zwatch',{tags:'men style casual dad outdoors boots shoes flannel watch workwear winter resale',layout:treats})
+board('windowseat','Window|seat','Travel',0,'Pick the window seat. Photograph the view on the way out and the way back, then put the two half-frames side by side.','zallpa zfilm zear znotebook zpen',{tags:'carry on travel trip airplane film camera journal photography everyday carry',layout:[[25,38,46,56,-7],[72,31,43,42,8],[83,76,30,35,-8],[51,76,32,41,7],[21,79,28,34,-7]]})
 const annotations={
+ uniform:[0,'GearJunkie value pick',2,'Seven winters in 550s'],
+ windowseat:[0,'GearLab carry-on pick',3,'One book per trip'],
  cutflowers:[0,'Cut more, grow more',3,'Flip a petal for red'],
  truffles:[0,'Six truffle recipes',2,'That crunch is quinoa'],
- stocking:[0,'Seven treats inside',3,'A dozen mini bars'],
- movie:[1,'Soft calfskin soles',2,'Spiced like gingerbread'],
- teatime:[0,'Ten of each blend',3,'Three kinds of honey'],
- thankyou:[0,'Painted pencils',2,'Madagascar vanilla'],
- evertree:[0,'A seasonal roast',3,'Limited-edition mug'],
+ stocking:[0,'Open this one first',3,'Split across 12 stockings'],
+ movie:[1,'GearLab all-season pick',2,'Spiced like gingerbread'],
+ teatime:[0,'Morning to bedtime',3,'Taste the same tea 3 ways'],
+ thankyou:[0,'Hide their note inside',2,'Madagascar vanilla'],
+ evertree:[0,'For Christmas morning',3,'Limited-edition mug'],
  breakfast:[0,'Four ceramic jars',3,'Real honeycomb inside'],
  toast:[1,'Oregon hazelnuts',3,'Nine tiny jars'],
- birchtree:[1,'An owl on the moon',2,'Look in both lenses'],
- letter:[0,'20 stick-on seals',2,'A shelf of classics'],
+ birchtree:[1,'Hide it for them to find',2,'Look in both lenses'],
+ letter:[0,'Send the first letter',2,'A shelf of classics'],
  candlelight:[0,'Doves in candlelight',3,'A hint of bergamot'],
  wildcard:[1,'Popping candy inside',3,'Green tea meets cacao'],
  starter:[0,'Four jars in one go',2,'Rhubarb and lemon'],
@@ -107,29 +111,29 @@ const annotations={
  bird:[1,'The lid doubles as a cup',4,'Try a photo through these'],
  train:[0,'2026 Vehicle of the Year',3,'Glows as it rolls'],
  cabin:[0,'Washed for softness',2,'Replace just the tread'],
- rose:[0,'The pouch pops out',4,'Five Allure readers’ wins'],
- market:[0,'Chalkboard price tags',2,'The dial really moves'],
+ rose:[0,'Glamour’s divider pick',4,'5× Allure readers’ pick'],
+ market:[0,'Let them set the prices',2,'Guess before weighing'],
  cars:[0,'Tiny Michelin marks',4,'Rebuild it to fly'],
  coffee:[0,'A limited run in black',3,'The base comes off'],
- nature:[0,'The mat becomes a fort',3,'Press a real flower'],
- castle:[0,'A working drawbridge',3,'Just paint with water'],
+ nature:[1,'Parent-tested at age 4',3,'PureWow gift pick'],
+ castle:[0,'Build a moat around it',3,'For mess-free travel'],
  pink:[0,'Four finishes in one',3,'Flip for a 2× mirror'],
  film:[0,'A restored Walkman',4,'Three little travel logs'],
  scoop:[0,'Two real scoops included',2,'Five tiny receipts'],
  flowers:[0,'Find the tiny frogs',3,'One rose each'],
  night:[0,'Eye gloss tucked inside',3,'A built-in sharpener'],
- gig:[0,'A cappella mode!',4,'Lights up as you shake'],
+ gig:[0,'Let them take the lead',4,'An easy first instrument'],
  map:[0,'A hidden map pocket',4,'Spot the lake monster'],
  city:[0,'A pop-up fry stand',3,'A battery under the hatch'],
  picnic:[0,'Wear it like a cape',3,'Two tiny enamel cups'],
- rail:[0,'Faster means louder',3,'Lights up on the move'],
- royal:[0,'Locks with a tiny key',2,'A removable oar'],
- craft:[0,'Turn the wheel for stars',2,'Mix and match the parts'],
+ rail:[0,'They control the sound',3,'Lights up on the move'],
+ royal:[0,'Hide a secret inside',2,'A removable oar'],
+ craft:[0,'A bedtime star show',2,'Mix and match the parts'],
  coffeehome:[0,'A Serious Eats pick',3,'Tracks the pour by %'],
  closer:[0,'One of a kind',3,'Opens a full 180°'],
  concert:[0,'Limited edition',2,'Changes with the light'],
  games:[0,'2016 Game of the Year',3,'Telephone with drawings'],
- duplo:[0,'Build as you play',3,'80 loose bricks'],
+ duplo:[0,'Act out the story',3,'For building from scratch'],
  build:[0,'Build your own pulley',3,'Turn the moon wheel'],
  color:[0,'A limited run in fuchsia',4,'Eyes, lips and cheeks'],
  animals:[0,'Built to hover',2,'Turns into an axolotl'],
@@ -143,9 +147,9 @@ const annotations={
  cargo:[0,'Crosses its own track',3,'A working cargo chute'],
  tea:[0,'Dragon included',4,'Rainbow layers inside'],
  reef:[0,'A secret trapdoor',4,'Build a coral tunnel'],
- arcade:[0,'Redesign the table',3,'A Japanese toy award'],
- tools:[0,'The gears really turn',2,'Make a working pulley'],
- garden:[0,'67 wooden pieces',4,'Press a real flower'],
+ arcade:[0,'Design a new challenge',3,'Who tips it over first?'],
+ tools:[0,'Build a chain reaction',2,'Make a working pulley'],
+ garden:[0,'Plan a garden indoors',4,'Press a real flower'],
  races:[0,'A trapdoor on the track',2,'Two rolling bases'],
  trail:[0,'GearLab’s ultralight pick',3,'Folds flat for the trail'],
  photowalk:[0,'No peeking until home',2,'Opens flat for sketches'],
@@ -154,7 +158,26 @@ const annotations={
  keepsake:[0,'Turn four screws to press',2,'Look for leaf veins'],
  starlight:[1,'An insulated cup on top',3,'One cup each']
 }
+// Each choice identifies an exact product slot and the margin for its note.
+// Keep a second, human reason where another review label would add little.
+const featuredSources={
+ cutflowers:[0],
+ bird:[0,4],cabin:[0],rose:[0,4],train:[0],cars:[0],coffee:[1],nature:[1,3],pink:[1,4],
+ film:[null,3],scoop:[0],flowers:[0],night:[0,3],map:[0],city:[0],picnic:[0],
+ coffeehome:[0,3],closer:[1],concert:[1],games:[0,3],build:[1],color:[null,4],
+ animals:[1],pocket:[0],kitchen:[0,2],space:[0],overnight:[1],ski:[0],mug:[0],
+ leather:[null,3],tea:[0],reef:[0,4],garden:[null,4],races:[0],trail:[0],
+ photowalk:[0],birdclub:[0,2],sundae:[0],keepsake:[0],starlight:[0],
+ truffles:[null,3],movie:[1],thankyou:[null,2],breakfast:[1],toast:[1],
+ candlelight:[1],wildcard:[null,2],starter:[1],bakery:[null,3],uniform:[0,2],windowseat:[0]
+}
 for(const d of BOARDS){
  const [i,first,j,second]=annotations[d.id]
- d.notes=[[d.ids[i],first],[d.ids[j],second]]
+ const slots=featuredSources[d.id]||[]
+ d.notes=[[d.ids[i],first],[d.ids[j],second]].map((note,side)=>{
+  const slot=slots[side]
+  if(slot==null)return note
+  const key=d.ids[slot]
+  return [key,REFERENCES[key].short]
+ })
 }

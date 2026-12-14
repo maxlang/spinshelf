@@ -170,17 +170,13 @@ function details(){
  const {id}=route,p=byId(id),i=b.ids.indexOf(id),here=i>=0,swapping=route.swap!=null
  const spot=route.spot,storeLink=ext(p.url,'Shop · '+money(cents(p.id))+ic('out'),'btn primary direct-shop')
  const disclaimer=p.category==='wear'?'Check available sizes and prices at the store.':(p.category==='bricks'?'LEGO set '+id.slice(1):'')
- const pubs={'toyfoundation.org':'The Toy Foundation','outdoorgearlab.com':'GearLab','allure.com':'Allure','seriouseats.com':'Serious Eats'}
- const labelSource=p.sourceLabel||p.credit||(p.source&&(pubs[siteName(p.source)]||siteName(p.source)))
- const trust=(p.badge?'<div class="reason">'+ic(p.source&&!p.evidence?'medal':'shine')+esc(p.badge)+'</div>':'')+(p.why?'<p class="tell">'+esc(p.why)+'</p>':'')+(p.evidence?'<p class="proof">'+esc(p.evidence)+'</p>':'')
- const source=(p.source?ext(p.source,esc(labelSource))+(p.alsoSource?' · '+ext(p.alsoSource,esc(siteName(p.alsoSource))):'')+' · ':'')+ext(p.url,esc(siteName(p.url)))
  let action=landing&&!swapping?act('start-product','Start a board','plus','primary'):here?act('swap','Swap','swap','secondary','data-i="'+i+'"')+act('toggle',b.on[i]?'Remove':'Add gift',b.on[i]?'cross':'plus','primary','data-i="'+i+'"'):swapping?act('replace','Use this instead','swap','primary'):b.ids.length<6?act('add-item','Add to board','plus','primary'):act('choose-slot','Replace a piece','swap','primary')
  if(landing&&spot)action=act('featured-board','See board','grid','secondary','data-id="'+spot+'"')+storeLink
  modal(!landing&&here?'On the board':swapping?'Compare a swap':'Gift details',
  '<div class="product-art">'+img(p)+'</div><div class="byline"><strong>'+esc(p.brand)+'</strong><span>'+money(cents(id))+'</span></div><h3 class="product-name">'+esc(p.name)+'</h3><p class="sub">'+metaLine(p)+'</p>'+
  (p.variant?'<p class="sub">'+esc(p.variant)+'</p>':'')+
  (swapping?'<p class="difference">In place of '+esc(byId(b.ids[route.swap]).name)+' · '+(cents(id)<cents(b.ids[route.swap])?'save '+money(cents(b.ids[route.swap])-cents(id)):cents(id)>cents(b.ids[route.swap])?money(cents(id)-cents(b.ids[route.swap]))+' more':'same price')+'</p>':'')+
- '<div class="story">'+trust+'<p class="sources">'+source+'</p></div>'+
+ whyThis(p)+'<p class="store-address">'+ext(p.url,esc(siteName(p.url))+ic('out'))+'</p>'+
  (disclaimer?'<p class="sub">'+disclaimer+'</p>':'')+
  '<div class="itemTools seller">'+(!landing&&here&&b.on[i]?act('pin',b.lock[i]?'Unpin':'Pin for budget','pin','link','data-i="'+i+'"'):'')+act('copy-store','Copy link','copy','link','data-id="'+p.id+'"')+(spot?act('start-product','Start a board','plus','link'):ext(p.url,'Shop this item','btn link'))+'</div><div class="feedback" role="status"></div>'+
  (!landing&&!here&&!swapping?act('start-product','Start a new board with this','gift','link solo'):'')+
@@ -300,7 +296,7 @@ function boardSuggestion(items,q){
  return '<button class="try-board" data-act="search-board" data-id="'+board.id+'">'+mini(idea,false)+'<span><small>See the board</small><strong>'+esc(title(idea))+'</strong></span>'+ic('right')+'</button>'
 }
 function searchFallback(){
- const q=route.q.trim(),swap=route.swap!=null,filtered=route.facet||route.less||route.bigger||route.style||route.brand
+ const q=route.q.trim(),swap=route.swap!=null,filtered=route.researched||route.facet||route.less||route.bigger||route.style||route.brand
  let msg=q?'No matches for “'+esc(q.slice(0,65))+'”':'No matches'
  msg+=swap&&!route.wide?' among these swaps.':filtered?' with these filters.':' in this catalog yet.'
  const reset=filtered?act('reset-filters','Clear filters','','secondary wide'):q?act('reset-filters','Clear search','','secondary wide'):''
@@ -311,7 +307,8 @@ function updateSearch(){
  const q=route.q,swapping=route.swap!=null,p=swapping?byId(b.ids[route.swap]):null
  let opts=swapping?[['less','Cheaper'],['brand','Same brand'],...(p.pieces?[['bigger','More pieces']]:[]),...(['Shirts','Flannel'].includes(p.group)?[['flannel','Flannel'],['shirt','Other shirts']]:[]),['wide','All categories']]:facets
  const oldLeft=$('#facets').scrollLeft
- $('#facets').innerHTML=opts.map(([k,v])=>chip('facet',v,swapping?(k==='shirt'?route.style==='Shirts':k==='flannel'?route.style==='Flannel':!!route[k]):route.facet===k,k)).join('')+
+ const sourceChip=chip('researched','With sources',route.researched,'sources')
+ $('#facets').innerHTML=opts.map(([k,v],j)=>(j===(swapping?1:2)?sourceChip:'')+chip('facet',v,swapping?(k==='shirt'?route.style==='Shirts':k==='flannel'?route.style==='Flannel':!!route[k]):route.facet===k,k)).join('')+
  (!swapping?chip('inexpensive','Under $50',route.less,'less'):'')
  $('#facets').scrollLeft=oldLeft
  const within=swapping&&!route.wide
@@ -321,12 +318,13 @@ function updateSearch(){
  const nearby=within&&!items.length&&!q&&!route.less&&!route.brand&&!route.bigger&&!route.style
  if(nearby)items=fullList.filter(x=>x.category===p.category&&!b.ids.includes(x.id)&&mayFit(x,b)&&!x.availability)
  if(q)items=items.filter(x=>hasQuery(x,q))
+ if(route.researched)items=items.filter(x=>REFERENCES[x.id])
  if(!within)items.sort((a,b)=>Number(!!a.availability)-Number(!!b.availability))
  if(route.cheap)items.sort((a,b)=>a.price-b.price)
  const count=within&&route.count===18?8:route.count
  let top=items.slice(0,count)
  $('#hits').innerHTML=boardSuggestion(items,q)+'<div class="sectionline"><span>'+items.length.toLocaleString('en-US')+(nearby?' in '+esc(facets.find(f=>f[0]===p.category)?.[1]||p.category):within?' alternatives':' products')+'</span>'+act('sort',route.cheap?'Suggested order':'Lowest price','','link')+'</div>'+
- (top.length?'<div class="results products">'+top.map(p=>'<div class="result-wrap"><button class="product-card" data-act="result" data-id="'+p.id+'"><div class="thumb">'+img(p,'',true)+'</div><small>'+esc(p.brand)+'</small><strong>'+esc(p.name)+'</strong><div class="cost">'+money(cents(p.id))+'</div><small>'+([p.pieces?p.pieces+' pcs':'',p.age?(p.age<2?Math.round(12*p.age)+' mo+':p.age+'+'):'',p.availability?'Backorder':''].filter(Boolean).join(' · ')||esc(p.badge||p.group))+'</small></button>'+(swapping?act('direct','Swap in','swap','secondary direct','data-id="'+p.id+'" aria-label="Swap in '+esc(p.name)+'"'):'')+'</div>').join('')+'</div>':
+ (top.length?'<div class="results products">'+top.map(p=>'<div class="result-wrap"><button class="product-card" data-act="result" data-id="'+p.id+'"><div class="thumb">'+img(p,'',true)+'</div><small>'+esc(p.brand)+'</small><strong>'+esc(p.name)+'</strong><div class="cost">'+money(cents(p.id))+'</div>'+searchCaption(p)+'</button>'+(swapping?act('direct','Swap in','swap','secondary direct','data-id="'+p.id+'" aria-label="Swap in '+esc(p.name)+'"'):'')+'</div>').join('')+'</div>':
  searchFallback())+
  (items.length>count?act('more-hits','Show more','','secondary wide'):'')+
  (within?act('wide','Search all categories','search','link solo'):'')
@@ -473,13 +471,14 @@ function run(t){
    go(id);break
   }
   case 'try-query':case 'reset-filters':{
-   const q=a==='try-query'?id:route.facet||route.less||route.bigger||route.style||route.brand?route.q:''
+   const q=a==='try-query'?id:route.researched||route.facet||route.less||route.bigger||route.style||route.brand?route.q:''
    route={page:'search',swap:route.swap,add:route.add,q,facet:'',count:18}
    $('#query').value=q;$('#facets').scrollLeft=0;$('.body').scrollTop=0;updateSearch()
    if(!q)$('#query').focus()
    break
   }
   case 'facet':if(id==='shirt'||id==='flannel'){const sty=id==='flannel'?'Flannel':'Shirts';route.style=route.style===sty?'':sty;route.wide=false}else if(route.swap!=null){route[id]=!route[id];if(id==='wide')route.style=''}else route.facet=id;route.count=18;updateSearch();break
+  case 'researched':route.researched=!route.researched;route.count=18;updateSearch();break
   case 'inexpensive':route.less=!route.less;updateSearch();break
   case 'keep':route.draft.lock[i]=!route.draft.lock[i];route.draft.on[i]=true;route.draft.omit[i]=false;updateBudget();break
   case 'limit':$('#limit').value=id;updateLimit(Number(id)*100);break

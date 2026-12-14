@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const read=f=>fs.readFileSync('dist/'+f+'.js','utf8')
 const app=read('app')
-const source=['catalog','boards','engine','matching'].map(read).join('\n')+'\n'+app.slice(app.indexOf('const positions='),app.indexOf('function place('))+'\n'+read('notes').split('function alignNotes')[0]
+const source=['catalog','references','boards','engine','matching'].map(read).join('\n')+'\n'+app.slice(app.indexOf('const positions='),app.indexOf('function place('))+'\n'+read('notes').split('function alignNotes')[0]
 const safe=String
 vm.runInNewContext(source+';('+tests+')()',{assert,console,esc:safe})
 function tests(){

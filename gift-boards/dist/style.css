@@ -714,3 +714,23 @@ body{min-width:296px}
 .hello{pointer-events:none}
 .hello .who,.hello .quick,.hello .home-links button{pointer-events:auto}
 .scatter:is(.f1,.f7) .price-tag,.scatter:hover .price-tag,.scatter:focus-visible .price-tag{pointer-events:auto}
+
+/* An endorsement, a published review and a staff suggestion read differently. */
+.attribution{display:flex;align-items:center;gap:7px;color:var(--rust);font-weight:700;font-size:.96rem;line-height:1.35;margin:0 0 8px}
+.attribution a,.market a,.store-address a{display:inline;text-underline-offset:3px;text-decoration-color:#8e5a4759}
+.attribution a .ico,.market a .ico,.store-address .ico{display:inline-block;margin-left:.18em;width:1em;height:1em;vertical-align:-.14em}
+.story.cited{margin-bottom:14px}
+.store-address{font-size:.86rem;margin-top:12px}
+.store-address a{font-weight:400}
+.market{border-left:2px solid #92a798;margin:14px 0 10px;padding:1px 0 1px 14px;font-size:.9rem;line-height:1.45}
+.market strong{font-size:.94rem}
+.market p{margin-top:5px;color:#3c5b4d}
+.product-card small.result-source{font-size:.84rem;color:var(--rust);font-weight:700;margin-top:3px}
+.product:has(.market) .product-art{height:clamp(140px,21svh,235px)}
+@media(max-width:680px){
+ .product .story{margin-top:13px;padding-top:13px}
+ .product .tell{font-size:1.025rem;line-height:1.37}
+ .product .attribution{font-size:.92rem}
+ .product:has(.market) .product-art{height:clamp(110px,17svh,184px)}
+ .market{padding-left:11px;font-size:.86rem}
+}

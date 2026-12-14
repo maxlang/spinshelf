@@ -1,6 +1,6 @@
 # Spinshelf gift boards
 
-A mobile-first gift finder built around **one occasion at a time**. The December 14, 2026 US catalog includes 2,032 products from 143 brands. Every one of the 243 featured products on the 64 boards has a specific reason to give it. The full catalog includes 727 individual stories.
+A mobile-first gift finder built around **one occasion at a time**. The December 14, 2026 US catalog includes 2,032 products from 143 brands. Every one of the 252 featured products on the 66 boards has a specific reason to give it. The full catalog includes 727 individual stories.
 
 ## Run the GitHub copy
 
@@ -21,6 +21,14 @@ For static hosting, run `python3 serve.py --extract-only` and deploy the resulti
 - **Holiday gifts** opens 14 boards. Try searching for chocolates, teacher gifts or yogurt. A relevant board appears above the results when available.
 - On a fresh board, tap a photo or its plus to add it. Tap a chosen photo for details, or its check to remove it. The two handwritten notes open the stories without selecting a product. View items shows the list and prices. The whole board can be added, cleared or restored with Undo.
 - Dragging changes placement. Swapping preserves whether a piece was picked. A heart saves an idea. Review commits selected items to the recipient list only when the shopper confirms. A later edit is a draft until they choose to update the picks.
+
+## Why this gift
+
+Select **With sources** in search or during a swap to see products with published coverage. Of 2,032 products, 151 have a linked source in this collection. They include 113 featured products. On 51 of the 66 boards, a handwritten note points directly to an award, a shortlist, a test, a review or an editorial selection.
+
+- Open `/#board=train` to see BRIO’s Vehicle of the Year win, then compare it with the finalist on `/#board=reef`. Open `/#board=cutflowers` for a university study of the zinnia variety. Open `/#board=uniform` for an editor’s account of seven years in Blundstone 550s.
+- `dist/references.js` ties publications to catalog IDs. Each entry needs a publisher, type, link, short label and a reason that explains the relevance to the person receiving the gift. Use the text to identify the scope when a source covers a series, formula or a different color. A finalist stays labeled as a finalist. A single review can describe one person’s experience.
+- `dist/decisions.js` shows that evidence first. Where outside coverage is missing, the app can offer an editorial reason or just the product details. Sales data stays separate. [Mustgo’s Blundstone sample](https://getmustgo.com/price-check/blundstone-boots) and [Red Wing sample](https://getmustgo.com/price-check/red-wing-boots) are dated December 11, 2026, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The summaries use the sample median and count. Both include different models, sizes and conditions. They cannot establish what an individual pair will sell for or what share of its original price it retains.
 
 ## Structure
 
@@ -43,7 +51,7 @@ node journey-check.cjs
 node intent-check.cjs
 ```
 
-The tests cover product and photo uniqueness, story coverage, budget feasibility, saved links, migration of old selections, replacement behavior, age constraints, multi-interest ordering, search, homepage destinations and note targets. The first check refreshes `heroes.json`.
+The tests cover product and photo uniqueness, story coverage, attribution labels and links, budget feasibility, saved links, migration of old selections, replacement behavior, age constraints, multi-interest ordering, search, homepage destinations and note targets. The first check refreshes `heroes.json`.
 
 ## Design evidence and what remains to test
 
