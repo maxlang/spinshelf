@@ -1,5 +1,7 @@
 # Spinshelf
 
+**[Gift boards](gift-boards/)** · Start with a person or shop a featured gift. Explore 64 boards, choose individual pieces and fit a budget. Run `python3 gift-boards/serve.py` to try it locally.
+
 [Play Keepers](https://spin-shelf-studio.maxlang.chatgpt.site/boards#play) · [Explore boards](https://spin-shelf-studio.maxlang.chatgpt.site/boards) · [Try the $100 bag](https://spin-shelf-studio.maxlang.chatgpt.site/boards#challenge) · [Play the value game](https://spin-shelf-studio.maxlang.chatgpt.site/boards#game) · [Compare resale](https://spin-shelf-studio.maxlang.chatgpt.site/boards#ranks) · [Try the Blacksmith solver](https://spin-shelf-studio.maxlang.chatgpt.site/fit?boot=black&mode=parts&view=quarter&step=6)
 
 ## Product boards
