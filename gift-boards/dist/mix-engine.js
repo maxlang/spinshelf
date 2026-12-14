@@ -126,7 +126,10 @@ function mixBridge(m,p){
  if(m.mode!=='set'||p.category!=='books')return 0
  // A book that ties two interests together can outrank an unrelated award.
  const themes={stem:/engineering|science|stem|nature|space|invent/,princess:/princess|fairy tale|royal/,lego:/build|engineer/,trains:/trains?|railway/,art:/draw|art|paint/}
- return m.slots.reduce((score,s)=>score+(themes[s.key]?.test(p.topics||'')?22:0),0)
+ return m.slots.reduce((score,s)=>{
+  const linked=s.id&&toyThemes(byId(s.id)).some(([,,pattern])=>pattern.test(p.topics||''))
+  return score+(linked?45:0)+(themes[s.key]?.test(p.topics||'')?22:0)
+ },0)
 }
 const hasSwatch=p=>!!(p.line&&p.shade&&/^#[a-f0-9]{6}$/i.test(p.hex))
 function mixShelf(m,v=mixView(m)){
@@ -222,5 +225,69 @@ function mixFits(m,items){
  const base=reserve('')
  return new Set(items.filter(p=>!p.availability&&!held.includes(p.id)&&
    cents(p.id)+(cheapest.has(p.id)?reserve(p.id):base)<=m.cap).map(p=>p.id))
+}
+
+
+// Connect a specific toy or model to book subjects. Keep broad brand names
+// out of matching, and avoid offering an unrelated book to fill space.
+const readingThemes=[
+ ['dinosaurs',/\b(dinos?|dinosaurs?|t rex|raptor|triceratops|stegosaurus|jurassic)\b/,/\bdinosaurs\b/],
+ ['space',/\b(space|astronauts?|astronomy|rockets?|solar system|planets?|shuttle|moon rover)\b/,/\bspace\b/],
+ ['unicorns',/\bunicorns?\b/,/\bunicorn\b/],
+ ['gardening',/\b(garden|gardener|gardening|greenhouse|flowers?|botanical)\b/,/\bgarden(ing)?\b/],
+ ['insects',/\b(insects?|bugs?|butterfl(y|ies)|caterpillars?|beetles?|ladybugs?)\b/,/\b(insects|butterfly|butterflies)\b/],
+ ['the ocean',/\b(oceans?|dolphins?|octopus|sharks?|marine|whales?|submarine|coral reef|sea creatures?)\b/,/\bocean\b/],
+ ['construction',/\b(construction|excavator|bulldozer|dump truck|cement mixer|crane|loader)\b/,/\bconstruction\b/],
+ ['engineering',/\b(engineering|tool belt|toolbox|builder|gears?|inventors?|architecture)\b/,/\bengineering\b/],
+ ['drawing',/\b(draw(ing)?|crayons?|coloring|colouring|doodle|sketch)\b/,/\bdrawing\b/],
+ ['painting',/\b(paint|paints|painting|watercolors?)\b/,/\b(paint|colors)\b/],
+ ['soccer',/\bsoccer\b/,/\bsoccer\b/],
+ ['dance',/\b(ballet|ballerina|dance|dancing|dancer)\b/,/\bdance\b/],
+ ['princesses',/\b(princess(es)?|cinderella|rapunzel)\b/,/\bprincess\b/],
+ ['cats',/\b(cats?|kitt(y|ies)|kittens?)\b/,/\bcats\b/],
+ ['dogs',/\b(dogs?|puppy|puppies|dachshund)\b/,/\bdogs\b/],
+ ['trains',/\b(railroad|railway|trains?|locomotive)\b/,/\btrains\b/]
+]
+function toyThemes(p){
+ if(!p||!['bricks','play','trains'].includes(p.category)||shelfHas('books',p))return []
+ const words=simplify(p.name+' '+p.group+(p.category==='trains'?' trains':''))
+ return readingThemes.filter(([,pattern])=>pattern.test(words))
+}
+// Approximate visual proximity of the published sRGB chips in Oklab.
+// This ranks colors, not cosmetic performance, skin tone or undertones.
+const chipLab=new Map()
+function swatchLab(p){
+ if(chipLab.has(p.id))return chipLab.get(p.id)
+ const [r,g,b]=p.hex.slice(1).match(/../g).map(s=>{
+  const c=parseInt(s,16)/255
+  return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+ })
+ const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b)
+ const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b)
+ const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b)
+ const lab=[.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]
+ chipLab.set(p.id,lab)
+ return lab
+}
+const chipDistance=(a,b)=>Math.hypot(...swatchLab(a).map((c,i)=>c-swatchLab(b)[i]))
+function mixCompanions(m){
+ if(m.mode!=='free'||m.free.length!==1)return null
+ const chosen=byId(m.free[0])
+ const eligible=p=>!p.availability&&p.id!==chosen.id&&mixAgeOk(p,m.age)&&(!m.cap||cents(chosen.id)+cents(p.id)<=m.cap)
+ if(hasSwatch(chosen)&&!['Metallic','Clear'].includes(chosen.tone)){
+  const lips=shelfHas('cheeks',chosen)
+  const items=shelfProducts(lips?'lips':'cheeks').filter(p=>hasSwatch(p)&&eligible(p)&&
+   !['Metallic','Clear'].includes(p.tone)&&chipDistance(chosen,p)<.12)
+   .sort((a,b)=>chipDistance(chosen,a)-chipDistance(chosen,b)).slice(0,4)
+  if(items.length)return {chosen,items,title:lips?'Similar lip colors':'Similar blushes',color:true}
+ }
+ const themes=toyThemes(chosen)
+ for(const [topic,,matches] of themes){
+  const items=shelfProducts('books').filter(p=>p.topics&&matches.test(p.topics)&&eligible(p)&&
+   (m.age||!p.maxAge||p.maxAge>=chosen.age)&&(!chosen.maxAge||chosen.maxAge>=p.age))
+   .sort((a,b)=>Number(!!REFERENCES[b.id])-Number(!!REFERENCES[a.id])||a.price-b.price).slice(0,4)
+  if(items.length)return {chosen,items,title:'Pair with a book',topic}
+ }
+ return null
 }
 

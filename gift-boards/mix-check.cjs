@@ -105,6 +105,41 @@ function tests(){
   }
  }
  assert.equal(namedMixRequest('Mia, 5, one STEM toy, one princess toy and one book under $75').options.age,5)
+ const dino=makeMixer({age:5,cap:5000})
+ dino.browse={...mixBlank('lego'),q:'creative dinosaurs'}
+ assert.ok(mixShelf(dino).some(p=>p.id==='l11041'))
+ assert.equal(mixCompanions(dino),null)
+ pickMix(dino,'l11041')
+ assert.equal(mixCompanions(dino).items.map(p=>p.id).join(),'bk538')
+ assert.equal(mixTotal(dino),3499)
+ dino.cap=4700
+ assert.equal(mixCompanions(dino),null)
+ const duo=makeMixer({age:5,cap:5000},'set',['lego','books'])
+ pickMix(duo,'l11041')
+ assert.equal(mixProposal(duo).ids.join(),'l11041,bk538')
+ const pairs=makeMixer(null)
+ let count=0
+ for(const p of CATALOG){
+  pairs.free=[p.id]
+  const result=mixCompanions(pairs)
+  if(!result)continue
+  count++
+  assert.ok(result.items.length>0&&result.items.length<=4)
+  for(const [i,x] of result.items.entries()){
+   assert.ok(x.id!==p.id&&!x.availability)
+   if(result.color){
+    assert.ok(hasSwatch(x)&&shelfHas('lips',p)!==shelfHas('lips',x))
+    assert.ok(chipDistance(x,p)<.12)
+    if(i)assert.ok(chipDistance(result.items[i-1],p)<=chipDistance(x,p))
+   }else assert.ok(x.topics&&toyThemes(p).some(([topic,,pattern])=>topic===result.topic&&pattern.test(x.topics)))
+  }
+ }
+ console.log(count,'contextual pairings checked for topic, color, stock and distinct products')
+ pairs.free=['sh5004'];pairs.cap=4900
+ assert.ok(mixCompanions(pairs).items.every(p=>cents(p.id)<=2400))
+ assert.equal(mixCompanions(pairs).title,'Similar lip colors')
+ pairs.cap=4800
+ assert.equal(mixCompanions(pairs),null)
  const separate=makeMixer(null,'set')
  separate.age=5;separate.cap=7500
  changeMixMode(separate,'free')

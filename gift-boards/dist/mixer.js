@@ -55,7 +55,7 @@ function mixDeepLink(){
  if(keys.length>6||!keys.every(validShelf)||!set&&keys.length>1)return false
  const age=Number(params.get('age')),amount=Math.round(Number(params.get('budget'))*100)
  if(!Number.isInteger(age)||age<0||age>17||!Number.isInteger(amount)||amount<0||amount>=1e8)return false
- startMix({mode:set?'set':'free',keys:set&&keys.length?keys:undefined,key:set?'':keys[0]||'all',age,cap:amount,palette:params.get('view')==='palette'})
+ startMix({mode:set?'set':'free',keys:set&&keys.length?keys:undefined,key:set?'':keys[0]||'all',q:set?'':(params.get('q')||'').trim().slice(0,110),age,cap:amount,palette:params.get('view')==='palette'})
  if(location.protocol!=='file:')try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  return true
 }
@@ -217,9 +217,11 @@ function mixTray(){
  const footnote=!set&&n===6?'Six gifts fill a board. Remove a pick to add another.':set&&!n?'Choose one gift per spot or preview a suggestion.':''
  const current=!landing&&quantity(b)&&m.mode==='free'&&b.ids.some((k,i)=>b.on[i]&&!ids.includes(k))?mixButton('include',ic('plus')+'Use board picks','mx-text'):''
  const line='<div class="mx-summary">'+(person?'<small class="mx-for">'+esc(person.name)+'</small>':'')+'<div><b>'+money(amt)+'</b> <small>'+n+(set?' of '+m.slots.length:n===1?' gift':' gifts')+'</small></div>'+budget+'</div>'
+ const match=!current&&mixCompanions(m)
+ const next=match?mixButton('pair',esc(match.title)+ic('right'),'mx-text mx-pair-link'):''
  const old=$('.mx-pieces')?.scrollLeft||0
  $('.mx-tray').innerHTML=title+empty+'<div class="mx-pieces '+(set?'planned':'loose')+'">'+pieces+'</div>'+
-  '<div class="mx-caption"><span role="status">'+esc(route.status||footnote)+'</span>'+undo+(!set&&n?mixButton('clear','Clear','mx-text'):'')+current+'</div>'+
+  '<div class="mx-caption"><span role="status"'+(match?' class="sr"':'')+'>'+esc(route.status||footnote)+'</span>'+next+undo+(!set&&n?mixButton('clear','Clear','mx-text','','aria-label="Clear picks"'):'')+current+'</div>'+
   '<div class="mx-end">'+line+'<div class="mx-act">'+suggest+(!set||n?cta:'')+'</div></div>'
  const strip=$('.mx-pieces')
  strip.scrollLeft=old
@@ -269,8 +271,25 @@ function mixPreview(){
   '<p class="sub spaced" role="status">'+(route.same?'No fresh combination fits these filters. ': '')+'Your picks stay put when you try another set.</p>',
   mixButton('again',ic('restore')+'Try another','secondary','',''+(route.same?'disabled':''))+mixButton('accept','Use this set','primary'))
 }
+function mixPair(){
+ const {m}=route,{chosen,items,color,title,topic}=mixCompanions(m)
+ const cost=cents(chosen.id),budget=m.cap?' · '+money(m.cap-cost)+' left':''
+ const intro=color?'Ranked by the distance between brand swatches. Sheer and glossy colors can look different on skin.':
+  'Keep the story going with '+(items.length===1?'a book':'books')+' about '+topic+'.'
+ const picture=p=>'<span class="pic-box">'+(color?'<i style="background:'+p.hex+'"></i>':'')+img(p)+'</span>'
+ const anchor='<div class="mx-pair-anchor">'+picture(chosen)+'<span><small>Your pick · '+money(cost)+budget+'</small><b>'+esc(label(chosen))+'</b></span></div>'
+ const rows=items.map(p=>{
+  const desc=color?p.shadeNote:[mixAgeLabel(p),REFERENCES[p.id]?.short].filter(Boolean).join(' · ')
+  const body=picture(p)+'<span><small>'+esc(color?nameOfLine(p):p.author)+'</small><b>'+esc(p.shade||p.name)+'</b><small>'+esc(desc)+'</small>'+
+   '<span class="mx-pair-price">'+money(cents(p.id))+' · '+money(cents(p.id)+cost)+' together</span></span>'
+  return '<div class="mx-pair-row">'+mixButton('info',body,'mx-pair-detail',p.id)+
+   mixButton('detail-pick',ic('plus'),'mx-pair-add',p.id,'aria-label="Add '+esc(label(p))+' to mix"')+'</div>'
+ }).join('')
+ modal(title,anchor+'<p class="sub mx-pair-note">'+esc(intro)+'</p>'+rows,act('back','Keep browsing','left','secondary'))
+}
 function mixPane(){
  if(route.page==='mix')mixMain()
+ else if(route.page==='mix-pair')mixPair()
  else if(route.page==='mix-settings')mixSettings()
  else if(route.page==='mix-edit')mixEdit()
  else if(route.page==='mix-preview')mixPreview()
@@ -346,7 +365,12 @@ function mixAction(a,id){
   case 'mix-shelf':m.browse=mixBlank(id);route.status='';mxReopen();break
   case 'mix-slot':m.active=+id;route.status=mixView(m).id?'Choose a replacement':'';mxReopen();break
   case 'mix-info':openPane('item',{id,mixing:true,m},true);break
-  case 'mix-detail-pick':route=stack.pop();mixMain();mixTap(id);break
+  case 'mix-pair':if(mixCompanions(m))openPane('mix-pair',{m},true);break
+  case 'mix-detail-pick':{
+   route=stack.pop()
+   if(route.page==='mix-pair')route=stack.pop()
+   mixMain();mixTap(id);break
+  }
   case 'mix-pick':mixTap(id);break
   case 'mix-remove':{
    const before=clone(m)
