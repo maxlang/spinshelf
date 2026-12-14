@@ -194,7 +194,7 @@ function openComparisonLink(){
 }
 function beginComparison(id){
  const left=route.id,i=b.ids.indexOf(left)
- const side=landing||i<0?'shop':b.ids.includes(id)?'board':'swap'
+ const side=route.mixing||landing||i<0?'shop':b.ids.includes(id)?'board':'swap'
  openPane('comparison',{left,id,side,swap:side==='swap'?i:undefined},true)
 }
 

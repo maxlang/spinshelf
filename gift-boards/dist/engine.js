@@ -19,7 +19,8 @@ function valid(data) {
   if(!data || !definition(data.key) || !Array.isArray(data.ids) || data.ids.length<1 || data.ids.length>6 || !data.ids.every(id=>index.has(id)) || uniq(data.ids).length!==data.ids.length) return null
   let ids=data.ids
   let on=ids.map((_,i)=>!!data.on?.[i])
-  return {key:data.key,ids,on,omit:ids.map((_,i)=>!on[i]&&!!data.omit?.[i]),lock:ids.map((_,i)=>on[i]&&!!data.lock?.[i]),xy:ids.map((_,i)=>{
+  const age=data.key==='own'&&Number.isInteger(data.forAge)&&data.forAge>0&&data.forAge<18?{forAge:data.forAge}:{}
+  return {...age,key:data.key,ids,on,omit:ids.map((_,i)=>!on[i]&&!!data.omit?.[i]),lock:ids.map((_,i)=>on[i]&&!!data.lock?.[i]),xy:ids.map((_,i)=>{
     let p=data.xy?.[i]
     return Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=100)?p:null
   }),name:String(data.name||'').trim().slice(0,55),cap:Number.isInteger(data.cap)&&data.cap>=0&&data.cap<100000000?data.cap:0}
@@ -29,6 +30,7 @@ const words = s=>simplify(s).split(/ +/).filter(t=>t.length>2 && !['and','the','
 // Index relevant shopping vocabulary once. Keep the matching explicit so
 // suggestions cannot be mistaken for ratings, ingredients or stock claims.
 function alsoFind(p){
+ if(p.category==='beauty')return 'makeup makeups cosmetics'
  if(p.category==='garden')return 'gardening gardener gifts'
  if(p.category!=='holiday')return ''
  let extra='gifts'
@@ -47,7 +49,7 @@ function alsoFind(p){
  if(/holiday|christmas|ornament|candy cane|gingerbread|peppermint|frasier fir/i.test(p.name))extra+=' christmas xmas'
  return extra
 }
-const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.group,p.category,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p),REFERENCES[p.id]?.publisher,REFERENCES[p.id]?.short,REFERENCES[p.id]?.also?.publisher,REFERENCES[p.id]?.kind,p.brand==='Blundstone'||p.brand==='Red Wing'?'boot resale':'',p.group==='Boots'?'shoes':''].join(' '))]))
+const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.author,p.isbn,p.topics,p.group,p.category,p.shade,p.shadeNote,p.tone,p.line,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p),REFERENCES[p.id]?.publisher,REFERENCES[p.id]?.short,REFERENCES[p.id]?.also?.publisher,REFERENCES[p.id]?.kind,p.brand==='Blundstone'||p.brand==='Red Wing'?'boot resale':'',p.group==='Boots'?'shoes':''].join(' '))]))
 const searchTerms=q=>simplify(q).split(' ').filter(t=>!['for','the','and','with','a'].includes(t))
 function containsTerm(s,k){
  const t=/^(?:chocolates|yoghurts|yogurts|truffles|bonbons|candles|gifts|teas|mugs|jams|stockings|teachers|cookies|biscuits|backpacks|trains|legos|ornaments|holidays|coffees|caramels)$/.test(k)?k.slice(0,-1):k
@@ -57,7 +59,8 @@ function containsTerm(s,k){
 const hasQuery=(p,q)=>searchTerms(q).every(t=>containsTerm(hay.get(p.id),t))
 function mayFit(p,b) {
   const def=definition(b.key)
-  return !def.age || def.age>=18 || (p.age!=null && p.age<=def.age && ['bricks','play','trains','games'].includes(p.category))
+  if(b.forAge)return p.age!=null&&p.age<=b.forAge&&(!p.maxAge||p.maxAge>=b.forAge)&&['books','bricks','play','trains','games'].includes(p.category)
+  return !def.age || def.age>=18 || (p.age!=null && p.age<=def.age && (!p.maxAge||p.maxAge>=def.age) && ['books','bricks','play','trains','games'].includes(p.category))
 }
 // Some legacy groups describe an aisle rather than interchangeable gifts.
 // Keep these distinctions in the automatic budget planner as well as in search.
@@ -146,6 +149,7 @@ function fit(b,limit,options={}) {
 }
 function boardLink(b,base) {
   const data={...b,name:b.name||''}
+  delete data.forAge
   return base+'#gift='+encodeURIComponent(JSON.stringify(data))
 }
 function giftFromHash(str) {

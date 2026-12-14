@@ -38,7 +38,7 @@ function header(){
  act('people','My list'+(count?'<b class="badge-count">'+count+'</b>':''),'list','people-btn','aria-label="My gift list"')+'</div>'
 }
 function introInput(){
- return '<form class="who" id="who"><input aria-label="Name or description" id="person" autocomplete="off" maxlength="200" placeholder="A name or “Mia, 5, trains”" required><button class="go-person" type="submit" aria-label="Find gifts">'+ic('search')+'</button></form>'
+ return '<form class="who" id="who"><input aria-label="Name or description" id="person" autocomplete="off" maxlength="200" placeholder="Try “Mia, 5, trains” or “LEGO”" required><button class="go-person" type="submit" aria-label="Find gifts">'+ic('search')+'</button></form>'
 }
 const underline='<svg class="underline" preserveAspectRatio="none" viewBox="0 0 184 13" aria-hidden="true"><path fill="currentColor" d="M1 10Q34-1 95 1T183 6Q185 9 177 8Q93 1 24 10L6 13Q0 14 1 10Z"/></svg>'
 // Each object on the front page leads to a real listing and its own scene.
@@ -68,7 +68,7 @@ function welcome(){
  stage.innerHTML='<section class="welcome">'+
  '<div class="hello"><h1>Who’s next<br>on your <i>list?'+underline+'</i></h1>'+
  '<p>Find a gift that feels like them.</p>'+introInput()+'<div class="quick">'+actions+'</div>'+
- '<div class="home-links">'+act('paste','Paste a list','list','link')+'<span></span>'+act('holiday','Holiday gifts','gift','link')+'<span></span>'+act('explore','Browse','grid','link')+'</div></div>'+shopWindow()+'</section>'
+ '<div class="home-links">'+act('paste','Paste a list','list','link')+'<span></span>'+act('holiday','Holiday gifts','gift','link')+'<span></span>'+act('studio','Mix &amp; match','swap','link')+'</div></div>'+shopWindow()+'</section>'
  reel.innerHTML=resume?'<button class="resume" data-act="resume" data-id="'+last.uid+'">'+mini(resume)+'<span>Continue for '+esc(last.name)+'<small>'+esc(title(resume))+' · '+boardPrice(resume)+'</small></span>'+ic('right')+'</button>':''
  reel.hidden=!resume
 }
@@ -118,6 +118,14 @@ function addPerson(raw){
 function startName(raw){
  if(!raw.trim())return
  // A plain product query should never create a person called “Yogurt”.
+ const named=namedMixRequest(raw)
+ if(named){
+  const {name,options}=named
+  const p=addPerson(name+(options.age?', '+options.age:'')+(options.cap?', $'+options.cap/100:''))
+  savePeople();startPerson(p);startMix(options);return
+ }
+ const request=mixRequest(raw)
+ if(request){startMix(request);return}
  const term=simplify(raw)
  if(/^(?:holiday gifts?|christmas gifts?|(?:hot |dark |milk |boxed )?chocolates?|coffees?|tea|cocoa|(?:greek )?yoghur?ts?|yogurts?|yog[h]?urt (?:maker|jars?)|granola|stocking stuffers|cookies?|candles?|backpacks?|mugs?|ornaments?|legos?|brio|trains?)$/.test(term)){
   openPane('search',{q:raw.trim()});return
@@ -257,6 +265,7 @@ function journeyAction(a,id,i){
    people=people.filter(q=>q!==p);savePeople()
    for(const entry of saved)if(entry.uid===id)delete entry.uid
    put('saved',saved)
+   put('mix.1.'+p.uid,null)
    if(p===person)home();else render()
    openPane('people');break
   case 'import':{
@@ -287,10 +296,18 @@ function assignPanel(){
  modal('Who is this for?', '<p>'+esc(title(b))+' · '+money(total(b))+'</p>'+
  '<div class="topics">'+people.map(p=>act('assign-to',esc(p.name),'','recipient','data-id="'+p.uid+'"')).join('')+'</div>'+
  '<label class="formlabel" for="assign-name">Or add someone</label><div class="inputline"><input id="assign-name" autocomplete="off" maxlength="36" placeholder="Name"></div>'+
- '<p class="sub spaced">Review the selection for this person before choosing it.</p>',act('assign-new','Continue','check','primary','disabled'))
+ '<p id="assign-feedback" role="status" class="sub spaced">Review the selection for this person before choosing it.</p>',act('assign-new','Continue','check','primary','disabled'))
 }
 function moveToPerson(p){
  const x=clone(b)
+ if(x.key==='own'&&p.age){
+  x.forAge=p.age
+  const outside=x.ids.filter((id,i)=>x.on[i]&&!mayFit(byId(id),x))
+  if(outside.length){
+   $('#assign-feedback').textContent='Check ages before choosing for '+p.name+'. These picks have a different age range or no age listed: '+outside.map(id=>byId(id).name).join(', ')+'.'
+   return
+  }
+ }
  x.cap=p.cap||x.cap
  if(!p.cap)p.cap=x.cap
  startPerson(p,{exact:x});openPane('review')

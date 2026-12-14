@@ -33,7 +33,7 @@ function notesFor(x){
  const d=definition(x.key),slots=layout(x)
  const choices=slots.map((slot,i)=>{
   const p=byId(x.ids[i]),copy=d.notes.find(([k])=>k===p.id)?.[1]
-  const short=REFERENCES[p.id]?.short||(p.badge?.length<=27?p.badge:p.pieces?p.pieces.toLocaleString('en-US')+' pieces':p.brand.length<21?p.brand+' · '+money(cents(p.id)):money(cents(p.id)))
+  const short=REFERENCES[p.id]?.short||(p.shade&&p.shade.length<26?p.shade:'')||(p.badge?.length<=27?p.badge:p.pieces?p.pieces.toLocaleString('en-US')+' pieces':p.brand.length<21?p.brand+' · '+money(cents(p.id)):money(cents(p.id)))
   return {i,xy:x.xy[i]||slot,note:copy||short,rank:(copy?120:REFERENCES[p.id]?25:p.badge?9:0)+(x.on[i]?2:0)}
  })
  // Pair the two most relevant ideas with the nearest margin, even after a drag.

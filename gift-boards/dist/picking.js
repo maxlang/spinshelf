@@ -12,7 +12,7 @@ function controlsHtml(n,amt,savedHere){
  const limit=act('budget',budget?(over?'Over ':'')+money(budget):'Budget','tune',over?'over':'','aria-label="'+(budget?'Budget '+money(budget):'Set budget')+'"')
  const swap=act('swap-mode',swapMode?'Done':'Swap','swap','','aria-pressed="'+swapMode+'"')
  const more=act('edit','Edit','edit','')
- return '<div class="controls"><div class="actions">'+choose+heart+shareBtn+'</div><div class="meta">'+picks+limit+swap+more+'</div></div>'
+ return '<div class="controls"><div class="actions">'+choose+heart+shareBtn+'</div><div class="meta">'+picks+limit+swap+more+'</div>'+mixBoardLink()+'</div>'
 }
 function addOrInspect(i){
  if(b.on[i])return openPane('item',{id:b.ids[i]})
