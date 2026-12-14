@@ -26,13 +26,13 @@ board('film','The long|way home','Travel',0,'Make a mixtape, pack some instant f
 board('scoop','One more|scoop','Pretend play',3,'A living-room ice cream shop with a real payday. Two of the tokens are good for actual scoops at Van Leeuwen.','rfa91c5 rd982e8 r72ae38 rfdab9a',{tags:'ice cream store restaurant food treats play kitchen'})
 board('flowers','Flowers|forever','LEGO',18,'Build the bouquet together. See who spots the tiny brown frogs hiding in the magnolia branches first.','l11510 l11502 l11514 l40460',{tags:'lego botanicals flowers nature home flowers adult building'})
 board('night','After|midnight','Beauty',0,'A smoky eye, a flash of plum gloss and a little champagne on the cheekbones.','bh128 bf75 bw60 ba58 br109',{tags:'makeup eyes evening party palette',layout:gloss})
-board('gig','The living|room tour','Music',3,'One sibling on drums, the other on vocals. Save the tambourine for whoever gets asked to join the encore.','r8c4735 ra90b92 rf53234 r39675f r04dcac',{tags:'karaoke music sing concert band sound guitar'})
+board('gig','The living|room tour','Music',3,'One sibling on drums, the other on vocals. Save the tambourine for whoever gets asked to join the encore.','r8c4735 r94f1ae rf53234 ra90b92 r04dcac',{tags:'karaoke music sing concert band sound guitar'})
 board('map','Off the|map','Style',0,'A jacket that fits a map across the back and jeans with San Francisco printed inside a pocket. Let’s get lost.','of147 ot80 oh227 ob89 od232',{layout:clothes,tags:'flannel winter men outfit explorer boots wool'})
 board('city','Main Street|after dark','LEGO',5,'Give the hot rod and electric car a street of their own. The fries truck stays open until the last car goes home.','l60488 l60304 l60485 l60486 l42644',{tags:'cars city roads food truck building'})
 board('picnic','A table for|two','Outdoors',0,'Lunch in a tin, coffee for two and an entire national park to sit on. Just add a good loaf of bread.','g204 g207 g003 g293 g307',{tags:'nature coffee picnic blanket outside camping weekend'})
 board('rail','Last stop,|London','Trains',3,'Build a little Underground. Ring the bell as the train pulls in and turn down the lights for the last ride.','rda6792 r9ad59e ra4bea3 rcbe417 rc97315',{layout:longTrain,tags:'train metro brio subway city wooden'})
 board('royal','A pocket|kingdom','Princesses',5,'Rapunzel’s tower has a real key. Hide the figures inside before setting sail to visit Belle and Tiana.','l43294 l43291 l43282',{tags:'lego disney princess boats castles'})
-board('craft','Rocket|factory','Science',3,'Launch from the playroom rug. Pick a crew, send them up to the station and build them a way home.','r6e7f41 r775108 rfe5417 r579fb3',{tags:'STEM science astronaut outer space moon planet wooden'})
+board('craft','Rocket|factory','Science',3,'Launch from the playroom rug. Pick a crew, send them up to the station and build them a way home.','r66be55 r775108 rfe5417 r579fb3',{tags:'STEM science astronaut outer space moon planet wooden'})
 board('coffeehome','The slow|pour','Coffee',0,'For someone who already weighs their beans. Give them a Sunday to dial in the grind and a second cup to share.','g239 g250 g218 g241 g248',{tags:'kitchen home espresso pour over kettle',sub:{g239:['g235','g238']}})
 board('closer','A closer|look','Outdoors',0,'Spot a tree at 8× and a single fleck of bark at 32×. A daypack and a notebook make a field lab of the whole trail.','g020 g163 g164 g354 g275',{anchor:1,tags:'hiking bag microscope science nature unique'})
 board('concert','Front|row','Beauty',0,'A tiny constellation of stars, color-shifting shadow and a metallic pink bag for the encore.','bg6 bm20 ba30 bk27 bk25',{tags:'makeup concert festival'})
@@ -102,7 +102,7 @@ const annotations={
  evertree:[0,'For Christmas morning',3,'Limited-edition mug'],
  breakfast:[0,'Four ceramic jars',3,'Real honeycomb inside'],
  toast:[1,'Oregon hazelnuts',3,'Nine tiny jars'],
- birchtree:[1,'Hide it for them to find',2,'Look in both lenses'],
+ birchtree:[1,'For the last one awake',3,'A Christmas bird count'],
  letter:[0,'Send the first letter',2,'A shelf of classics'],
  candlelight:[0,'Doves in candlelight',3,'A hint of bergamot'],
  wildcard:[1,'Popping candy inside',3,'Green tea meets cacao'],
@@ -112,23 +112,23 @@ const annotations={
  train:[0,'2026 Vehicle of the Year',3,'Glows as it rolls'],
  cabin:[0,'Washed for softness',2,'Replace just the tread'],
  rose:[0,'Glamour’s divider pick',4,'5× Allure readers’ pick'],
- market:[0,'Let them set the prices',2,'Guess before weighing'],
+ market:[1,'Start with the till',2,'Guess before weighing'],
  cars:[0,'Tiny Michelin marks',4,'Rebuild it to fly'],
  coffee:[0,'A limited run in black',3,'The base comes off'],
  nature:[1,'Parent-tested at age 4',3,'PureWow gift pick'],
- castle:[0,'Build a moat around it',3,'For mess-free travel'],
+ castle:[0,'Start with 25 pieces',3,'For mess-free travel'],
  pink:[0,'Four finishes in one',3,'Flip for a 2× mirror'],
  film:[0,'A restored Walkman',4,'Three little travel logs'],
  scoop:[0,'Two real scoops included',2,'Five tiny receipts'],
  flowers:[0,'Find the tiny frogs',3,'One rose each'],
  night:[0,'Eye gloss tucked inside',3,'A built-in sharpener'],
- gig:[0,'Let them take the lead',4,'An easy first instrument'],
+ gig:[1,'Play by color',4,'An easy first instrument'],
  map:[0,'A hidden map pocket',4,'Spot the lake monster'],
  city:[0,'A pop-up fry stand',3,'A battery under the hatch'],
  picnic:[0,'Wear it like a cape',3,'Two tiny enamel cups'],
  rail:[0,'They control the sound',3,'Lights up on the move'],
  royal:[0,'Hide a secret inside',2,'A removable oar'],
- craft:[0,'A bedtime star show',2,'Mix and match the parts'],
+ craft:[0,'A station they design',2,'Mix and match the parts'],
  coffeehome:[0,'A Serious Eats pick',3,'Tracks the pour by %'],
  closer:[0,'One of a kind',3,'Opens a full 180°'],
  concert:[0,'Limited edition',2,'Changes with the light'],
@@ -161,6 +161,8 @@ const annotations={
 // Each choice identifies an exact product slot and the margin for its note.
 // Keep a second, human reason where another review label would add little.
 const featuredSources={
+ gig:[1],rail:[0],royal:[1],craft:[0],duplo:[0,2],cargo:[0],arcade:[null,3],tools:[1],
+ stocking:[null,3],teatime:[0],evertree:[0],letter:[null,2],
  cutflowers:[0],
  bird:[0,4],cabin:[0],rose:[0,4],train:[0],cars:[0],coffee:[1],nature:[1,3],pink:[1,4],
  film:[null,3],scoop:[0],flowers:[0],night:[0,3],map:[0],city:[0],picnic:[0],

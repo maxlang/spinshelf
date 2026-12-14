@@ -14,13 +14,17 @@ function tests(){
   digests.add(crypto.createHash('sha256').update(fs.readFileSync('dist/p/'+p.id+'.webp')).digest('hex'))
  }
  assert.equal(digests.size,CATALOG.length)
- console.log(CATALOG.length+' products, '+new Set(CATALOG.map(p=>p.brand)).size+' brands, '+CATALOG.filter(p=>p.why).length+' stories, '+Object.keys(REFERENCES).length+' products with outside coverage')
+ console.log(CATALOG.length+' products, '+new Set(CATALOG.map(p=>p.brand)).size+' brands, '+CATALOG.filter(p=>p.why||REFERENCES[p.id]).length+' stories, '+Object.keys(REFERENCES).length+' products with outside coverage')
  for (const [id,ref] of Object.entries(REFERENCES)){
   assert.ok(keys.has(id),id)
   assert.equal(new URL(ref.url).protocol,'https:')
   assert.ok(ref.publisher && ref.reason && ref.short && decisionLabels[ref.kind],id)
   const p=byId(id),details=whyThis(p)
   assert.notEqual(ref.url,p.url)
+  if(ref.also){
+   assert.notEqual(new URL(ref.url).hostname,new URL(ref.also.url).hostname)
+   assert.ok(details.includes(ref.also.url)&&details.includes(ref.also.note))
+  }
   assert.ok(details.includes(ref.url)&&details.includes(ref.reason)&&details.includes(decisionLabels[ref.kind]),id)
   assert.ok(searchCaption(p).includes(ref.short),id)
  }
@@ -41,7 +45,7 @@ function tests(){
     if(d.age&&d.age<18&&(!p.age||p.age>d.age))console.log('Check age',d.id,id,p.age)
   }
   for(const note of d.notes)assert.ok(d.ids.includes(note[0]),note[0])
-  const items=b.ids.filter(id=>!byId(id).why)
+  const items=b.ids.filter(id=>!byId(id).why&&!REFERENCES[id])
   assert.equal(items.length,0,'Missing story '+items.join(' '))
   for(const amount of [100,5000,10000,20000,35000,75000,1e6]){
    for(const opts of [{},{swap:true},{swap:true,brand:true},{skip:true},{swap:true,skip:true}]){
@@ -79,7 +83,7 @@ function tests(){
    changed.omit[j]=true
    assert.ok(!fit(changed,1e6,{swap:true}).suggestion.on[j])
  }
- console.log(BOARDS.length+' boards, '+ids.size+' featured products, '+[...ids].filter(id=>byId(id).why).length+' featured with stories, '+cases+' budget scenarios passed')
+ console.log(BOARDS.length+' boards, '+ids.size+' featured products, '+[...ids].filter(id=>byId(id).why||REFERENCES[id]).length+' featured with stories, '+cases+' budget scenarios passed')
  const count=BOARDS.filter(d=>d.notes.some(([id,copy])=>REFERENCES[id]?.short===copy)).length
  console.log([...ids].filter(k=>REFERENCES[k]).length+' featured with outside coverage, '+count+' boards with a sourced note')
  fs.writeFileSync('heroes.json', JSON.stringify([...ids]))

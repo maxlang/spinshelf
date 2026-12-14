@@ -734,3 +734,63 @@ body{min-width:296px}
  .product:has(.market) .product-art{height:clamp(110px,17svh,184px)}
  .market{padding-left:11px;font-size:.86rem}
 }
+
+/* A two-item comparison stays in the product sheet. */
+.also{line-height:1.38;color:var(--ink);font-size:1rem}
+.also a{display:inline;color:var(--rust);text-decoration-color:#8e5a4759}
+.also a .ico{display:inline-block;vertical-align:-.14em;margin-inline:2px 3px;width:1em;height:1em}
+.compare-offer{display:grid;grid-template-columns:50px 1fr 20px;gap:12px;padding:10px 14px 10px 10px;background:#e8ede3;border-radius:14px;text-align:left;width:100%;font-size:1rem;margin:15px 0;line-height:1.22}
+.compare-offer:hover{background:#dfe9db}
+.compare-offer small{font-size:.875rem;margin-top:4px;color:#3e594e}
+.compare-offer .pic-box{background:#fffcf5;width:50px;height:50px;flex:none;border-radius:9px}
+.compare-offer .pic-box img{width:88%;height:88%;object-fit:contain}
+.swap-hint{color:var(--muted);font-size:.94rem;margin:-5px 0 17px}
+dialog.comparison{width:min(660px,100vw)}
+.comparison .body{padding-top:18px}
+.compared,.compare-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;width:100%}
+.choice{min-width:0;display:flex;align-items:flex-start;flex-direction:column;overflow-wrap:anywhere}
+.which{font-weight:700;font-size:.91rem;line-height:1.32;margin-bottom:9px}
+.choice+.choice .which{color:var(--rust)}
+.compare-art{display:block;width:100%;text-align:left}
+.compare-art .thumb{height:clamp(125px,21svh,218px);padding:12px;margin:0 0 13px;aspect-ratio:auto;width:100%}
+.compare-art small{text-transform:uppercase;color:var(--rust);font-size:.83rem;font-weight:700;letter-spacing:.055em}
+.compare-art strong{display:block;font:400 1.6rem/1.08 Book,Georgia,serif;letter-spacing:-.033em;margin-top:5px;text-wrap:pretty}
+.compare-price{font-size:1.11rem;font-weight:700;margin:6px 0 0}
+.choice p{margin:12px 0 8px;font-size:1rem;line-height:1.42;text-wrap:pretty}
+.compare-cite{font-size:.89rem;line-height:1.32;margin-bottom:4px;padding:4px 0;color:var(--rust);text-decoration-color:#8e5a4759;text-underline-offset:3px}
+.compare-cite .ico{display:inline-block;vertical-align:-.13em;width:.96em;height:.96em;margin-left:.2em}
+.choice .read-choice{font-size:.92rem;margin-top:auto;gap:6px;padding:6px 0;min-height:42px}
+.read-choice .ico{width:17px;height:17px}
+.comparison .foot{display:block}
+.comparison .market{margin-bottom:0}
+.compare-effect{font-size:.94rem;font-weight:700;margin:0 0 12px;text-align:center;line-height:1.35}
+.compare-actions .primary,.compare-actions .secondary{padding-inline:9px;min-width:0}
+.compare-actions .ico{width:18px;height:18px}
+.product:has(.compare-offer) .product-art{height:clamp(120px,21svh,230px)}
+@media(max-width:680px){
+ dialog.comparison{--pad:clamp(14px,4.6vw,23px)}
+ .comparison .body{padding-block:14px 10px}
+ .compared,.compare-actions{gap:14px}
+ .compare-art strong{font-size:1.24rem;line-height:1.12}
+ .compare-art small{font-size:.8rem}
+ .compare-art .thumb{height:clamp(88px,15svh,153px);padding:9px;border-radius:14px;margin-bottom:10px}
+ .choice p{font-size:1rem;line-height:1.33;margin-top:9px}
+ .compare-price{font-size:1rem}
+ .compare-effect{font-size:.9rem;margin-bottom:9px}
+ .compare-actions .primary,.compare-actions .secondary{font-size:.92rem;padding-inline:4px;gap:4px}
+ .comparison .market{margin-block:6px 9px}
+ .product:has(.compare-offer) .product-art{height:clamp(112px,17svh,161px)}
+}
+@media(max-width:370px){
+ .compare-actions a .ico{display:none}
+ .compare-actions .primary,.compare-actions .secondary{font-size:.88rem}
+ .compared,.compare-actions{gap:10px}
+}
+.compare-cite span{white-space:nowrap}
+.sources a .ico{display:inline-block;vertical-align:-.14em;width:1em;height:1em;margin-left:.18em}
+@supports(grid-template-rows:subgrid){
+ .compared{row-gap:0}
+ .choice{display:grid;grid-row:span 6;grid-template-rows:subgrid;justify-items:start;align-items:start}
+ .choice .compare-cite{grid-row:5}
+ .choice .read-choice{grid-row:6}
+}

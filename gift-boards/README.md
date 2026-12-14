@@ -1,6 +1,6 @@
 # Spinshelf gift boards
 
-A mobile-first gift finder built around **one occasion at a time**. The December 14, 2026 US catalog includes 2,032 products from 143 brands. Every one of the 252 featured products on the 66 boards has a specific reason to give it. The full catalog includes 727 individual stories.
+A mobile-first gift finder built around **one occasion at a time**. The December 14, 2026 US catalog includes 2,032 products from 143 brands. Every one of the 252 featured products on the 66 boards has a specific reason to give it. The full catalog includes 729 individual stories.
 
 ## Run the GitHub copy
 
@@ -22,9 +22,17 @@ For static hosting, run `python3 serve.py --extract-only` and deploy the resulti
 - On a fresh board, tap a photo or its plus to add it. Tap a chosen photo for details, or its check to remove it. The two handwritten notes open the stories without selecting a product. View items shows the list and prices. The whole board can be added, cleared or restored with Undo.
 - Dragging changes placement. Swapping preserves whether a piece was picked. A heart saves an idea. Review commits selected items to the recipient list only when the shopper confirms. A later edit is a draft until they choose to update the picks.
 
+## Comparing two gifts
+
+- Try the boots on the homepage or open `/#compare=on0,zboots`. Either item can be bought from its seller. A comparison link contains only a pair of catalog IDs. It opens in shopping mode and does not update a board. Only curated pairs can open through a link.
+- Try `/#board=bird`, tap the Cornell note and compare the binoculars. Or open `/#board=truffles` and compare the two truffle boxes. When both items are on the board, choose either, both or neither.
+- A swap opens alternatives. Tap a photo to compare the current idea with a candidate. The current picks stay untouched until confirmation. A selected swap previews the total and any budget overage. An unselected swap only replaces the idea. Use **Keep original** to return or **Back** to keep exploring with the same filters.
+- `dist/compare.js` holds 41 pairs with original, product-specific guidance. These are editorial comparisons. Each source link refers to its own product. Shared resale data appears once per brand. For other pairs the interface presents available product evidence and details without inferring a winner.
+- `dist/engine.js` limits substitutions in broad categories by purpose. When there is no direct substitute, shoppers can explicitly expand the search. Default ordering keeps the closest result and can surface a curated alternative within budget in the second spot. Price ordering stays separate.
+
 ## Why this gift
 
-Select **With sources** in search or during a swap to see products with published coverage. Of 2,032 products, 151 have a linked source in this collection. They include 113 featured products. On 51 of the 66 boards, a handwritten note points directly to an award, a shortlist, a test, a review or an editorial selection.
+Select **With sources** in search or during a swap to see products with published coverage. Of 2,032 products, 177 have a linked source in this collection. They include 136 featured products. On 63 of the 66 boards, a handwritten note points directly to an award, a shortlist, a test, a review or an editorial selection.
 
 - Open `/#board=train` to see BRIO’s Vehicle of the Year win, then compare it with the finalist on `/#board=reef`. Open `/#board=cutflowers` for a university study of the zinnia variety. Open `/#board=uniform` for an editor’s account of seven years in Blundstone 550s.
 - `dist/references.js` ties publications to catalog IDs. Each entry needs a publisher, type, link, short label and a reason that explains the relevance to the person receiving the gift. Use the text to identify the scope when a source covers a series, formula or a different color. A finalist stays labeled as a finalist. A single review can describe one person’s experience.
@@ -49,9 +57,10 @@ Run from this directory after the photos are in place. No package installation i
 node check.cjs
 node journey-check.cjs
 node intent-check.cjs
+node compare-check.cjs
 ```
 
-The tests cover product and photo uniqueness, story coverage, attribution labels and links, budget feasibility, saved links, migration of old selections, replacement behavior, age constraints, multi-interest ordering, search, homepage destinations and note targets. The first check refreshes `heroes.json`.
+The tests cover product and photo uniqueness, story coverage, attribution labels and links, budget feasibility, saved links, migration of old selections, replacement behavior, age constraints, multi-interest ordering, search, homepage destinations, note targets, curated comparison links, source attribution and the cost of each available swap. The first check refreshes `heroes.json`.
 
 ## Design evidence and what remains to test
 

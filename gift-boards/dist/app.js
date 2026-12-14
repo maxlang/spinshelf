@@ -143,7 +143,7 @@ function modal(heading,content,foot='',className=''){
 
 function openPane(page,options={},push=false){
  disappear()
- if(push&&route)stack.push({...route,offset:$('.body')?.scrollTop||0})
+ if(push&&route)stack.push({...route,offset:$('.body')?.scrollTop||0,facetOffset:$('#facets')?.scrollLeft||0})
  else stack=[]
  route={page,...options}
  draw()
@@ -151,6 +151,7 @@ function openPane(page,options={},push=false){
 function draw(){
  const {page}=route
  if(page==='item')details()
+ else if(page==='comparison')compareChoices()
  else if(page==='review')review()
  else if(page==='budget')budget()
  else if(page==='search')search()
@@ -161,27 +162,30 @@ function draw(){
  else if(page==='saved'||page==='recent')collection()
  else personPane(page)
  if(route?.offset&&$('.body'))$('.body').scrollTop=route.offset
+ if(route?.facetOffset&&$('#facets'))$('#facets').scrollLeft=route.facetOffset
 }
 function back(){if(!stack.length)closeSheet();else {route=stack.pop();draw()}}
 function chip(a,label,active,key){return act(a,esc(label),'','chip','data-id="'+esc(key)+'" aria-pressed="'+!!active+'"')}
 const metaLine=p=>[p.group,p.age?(p.age<2?Math.round(12*p.age)+' months+':'Ages '+p.age+'+'):'',p.pieces?p.pieces.toLocaleString('en-US')+' pieces':'',p.availability==='Backorder'?'Backorder':''].filter(Boolean).map(esc).join(' · ')
 const siteName=url=>new URL(url).hostname.replace(/^www\./,'')
 function details(){
- const {id}=route,p=byId(id),i=b.ids.indexOf(id),here=i>=0,swapping=route.swap!=null
+ const {id,reading}=route,p=byId(id),i=b.ids.indexOf(id),here=i>=0
  const spot=route.spot,storeLink=ext(p.url,'Shop · '+money(cents(p.id))+ic('out'),'btn primary direct-shop')
  const disclaimer=p.category==='wear'?'Check available sizes and prices at the store.':(p.category==='bricks'?'LEGO set '+id.slice(1):'')
- let action=landing&&!swapping?act('start-product','Start a board','plus','primary'):here?act('swap','Swap','swap','secondary','data-i="'+i+'"')+act('toggle',b.on[i]?'Remove':'Add gift',b.on[i]?'cross':'plus','primary','data-i="'+i+'"'):swapping?act('replace','Use this instead','swap','primary'):b.ids.length<6?act('add-item','Add to board','plus','primary'):act('choose-slot','Replace a piece','swap','primary')
- if(landing&&spot)action=act('featured-board','See board','grid','secondary','data-id="'+spot+'"')+storeLink
- modal(!landing&&here?'On the board':swapping?'Compare a swap':'Gift details',
+ const action=reading?act('back','Compare','left','secondary')+storeLink:
+  landing&&spot?act('featured-board','See board','grid','secondary','data-id="'+spot+'"')+storeLink:
+  landing?act('start-product','Start a board','plus','primary'):
+  here?act('swap','Swap','swap','secondary','data-i="'+i+'"')+act('toggle',b.on[i]?'Remove':'Add gift',b.on[i]?'cross':'plus','primary','data-i="'+i+'"'):
+  b.ids.length<6?act('add-item','Add to board','plus','primary'):act('choose-slot','Replace a piece','swap','primary')
+ modal(!reading&&!landing&&here?'On the board':'Gift details',
  '<div class="product-art">'+img(p)+'</div><div class="byline"><strong>'+esc(p.brand)+'</strong><span>'+money(cents(id))+'</span></div><h3 class="product-name">'+esc(p.name)+'</h3><p class="sub">'+metaLine(p)+'</p>'+
  (p.variant?'<p class="sub">'+esc(p.variant)+'</p>':'')+
- (swapping?'<p class="difference">In place of '+esc(byId(b.ids[route.swap]).name)+' · '+(cents(id)<cents(b.ids[route.swap])?'save '+money(cents(b.ids[route.swap])-cents(id)):cents(id)>cents(b.ids[route.swap])?money(cents(id)-cents(b.ids[route.swap]))+' more':'same price')+'</p>':'')+
- whyThis(p)+'<p class="store-address">'+ext(p.url,esc(siteName(p.url))+ic('out'))+'</p>'+
+ whyThis(p,{showMarket:false})+(reading?'':compareOffer(p,!landing&&here?b:null))+resaleContext(p)+'<p class="store-address">'+ext(p.url,esc(siteName(p.url))+ic('out'))+'</p>'+
  (disclaimer?'<p class="sub">'+disclaimer+'</p>':'')+
- '<div class="itemTools seller">'+(!landing&&here&&b.on[i]?act('pin',b.lock[i]?'Unpin':'Pin for budget','pin','link','data-i="'+i+'"'):'')+act('copy-store','Copy link','copy','link','data-id="'+p.id+'"')+(spot?act('start-product','Start a board','plus','link'):ext(p.url,'Shop this item','btn link'))+'</div><div class="feedback" role="status"></div>'+
- (!landing&&!here&&!swapping?act('start-product','Start a new board with this','gift','link solo'):'')+
+ '<div class="itemTools seller">'+(!reading&&!landing&&here&&b.on[i]?act('pin',b.lock[i]?'Unpin':'Pin for budget','pin','link','data-i="'+i+'"'):'')+act('copy-store','Copy link','copy','link','data-id="'+p.id+'"')+(reading?'':spot?act('start-product','Start a board','plus','link'):ext(p.url,'Shop this item','btn link'))+'</div><div class="feedback" role="status"></div>'+
+ (!reading&&!landing&&!here?act('start-product','Start a new board with this','gift','link solo'):'')+
  (p.availability==='Backorder'?'<p class="over">This set was on backorder. Check its ship date before gifting.</p>':'')+
- (!landing&&template().age&&!mayFit(p,b)?'<p class="over">This product falls outside the board’s suggested age or has no age listed.</p>':''),action,spot?'product featured-sheet':'product')
+ (!landing&&template().age&&!mayFit(p,b)?'<p class="over">This product falls outside the board’s suggested age or has no age listed.</p>':''),action,spot||reading?'product featured-sheet':'product')
 }
 function controlRow(x,i,mode='review'){
  const id=x.ids[i],p=byId(id),isOn=x.on[i],how=mode==='edit',plan=mode==='plan',slot=mode==='slot'
@@ -276,7 +280,7 @@ function updateBrowse(){
 }
 const facets=[['','All'],['holiday','Holiday gifts'],['garden','Garden'],['bricks','LEGO'],['trains','Trains'],['play','Toys'],['wear','Style'],['beauty','Beauty'],['gear','Gear'],['kitchen','Kitchen'],['games','Games']]
 const featured=uniq(BOARDS.flatMap(d=>d.ids))
-const fullList=uniq([...featured,...CATALOG.filter(p=>p.why).map(p=>p.id),...CATALOG.map(p=>p.id)]).map(byId)
+const fullList=uniq([...featured,...CATALOG.filter(p=>p.why||REFERENCES[p.id]).map(p=>p.id),...CATALOG.map(p=>p.id)]).map(byId)
 function search(){
  route.q=route.q||'';route.facet=route.facet||'';route.count=route.count||18
  const swap=route.swap!=null,p=swap&&byId(b.ids[route.swap])
@@ -298,6 +302,7 @@ function boardSuggestion(items,q){
 function searchFallback(){
  const q=route.q.trim(),swap=route.swap!=null,filtered=route.researched||route.facet||route.less||route.bigger||route.style||route.brand
  let msg=q?'No matches for “'+esc(q.slice(0,65))+'”':'No matches'
+ if(swap&&!q&&!filtered&&!route.wide)return '<p class="spaced">No similar alternatives for this item yet. You can choose a different kind of gift instead.</p>'
  msg+=swap&&!route.wide?' among these swaps.':filtered?' with these filters.':' in this catalog yet.'
  const reset=filtered?act('reset-filters','Clear filters','','secondary wide'):q?act('reset-filters','Clear search','','secondary wide'):''
  const suggestions=swap?'':'<div class="topics example-search">'+['Chocolates','Tea','Breakfast','Mugs','LEGO'].map(word=>act('try-query',word,'search','chip','data-id="'+word+'"')).join('')+'</div>'
@@ -315,16 +320,17 @@ function updateSearch(){
  let items=within?matches(b,route.swap,route):fullList.filter(x=>
  (!route.facet||x.category===route.facet)&&(!route.less||x.price<(swapping?p.price:50))&&
  (!swapping||(!b.ids.includes(x.id)&&(!route.brand||p.brand===x.brand)&&(!route.bigger||x.pieces>p.pieces)))&&(!route.add||!b.ids.includes(x.id)))
- const nearby=within&&!items.length&&!q&&!route.less&&!route.brand&&!route.bigger&&!route.style
- if(nearby)items=fullList.filter(x=>x.category===p.category&&!b.ids.includes(x.id)&&mayFit(x,b)&&!x.availability)
  if(q)items=items.filter(x=>hasQuery(x,q))
  if(route.researched)items=items.filter(x=>REFERENCES[x.id])
+ if(swapping&&!within)items=items.filter(x=>mayFit(x,b))
  if(!within)items.sort((a,b)=>Number(!!a.availability)-Number(!!b.availability))
  if(route.cheap)items.sort((a,b)=>a.price-b.price)
+ else if(within)items=orderSwaps(items,b,route.swap)
  const count=within&&route.count===18?8:route.count
  let top=items.slice(0,count)
- $('#hits').innerHTML=boardSuggestion(items,q)+'<div class="sectionline"><span>'+items.length.toLocaleString('en-US')+(nearby?' in '+esc(facets.find(f=>f[0]===p.category)?.[1]||p.category):within?' alternatives':' products')+'</span>'+act('sort',route.cheap?'Suggested order':'Lowest price','','link')+'</div>'+
- (top.length?'<div class="results products">'+top.map(p=>'<div class="result-wrap"><button class="product-card" data-act="result" data-id="'+p.id+'"><div class="thumb">'+img(p,'',true)+'</div><small>'+esc(p.brand)+'</small><strong>'+esc(p.name)+'</strong><div class="cost">'+money(cents(p.id))+'</div>'+searchCaption(p)+'</button>'+(swapping?act('direct','Swap in','swap','secondary direct','data-id="'+p.id+'" aria-label="Swap in '+esc(p.name)+'"'):'')+'</div>').join('')+'</div>':
+ $('#hits').innerHTML=boardSuggestion(items,q)+'<div class="sectionline"><span>'+items.length.toLocaleString('en-US')+(swapping?(items.length===1?' option':' options'):' products')+'</span>'+act('sort',route.cheap?'Suggested order':'Lowest price','','link')+'</div>'+
+ (swapping&&top.length?'<p class="swap-hint">Tap a photo to compare before you swap.</p>':'')+
+ (top.length?'<div class="results products">'+top.map(p=>'<div class="result-wrap"><button class="product-card" data-act="result" data-id="'+p.id+'" '+(swapping?'aria-label="Compare with '+esc(label(p))+' · '+money(cents(p.id))+'"':'')+'><div class="thumb">'+img(p,'',true)+'</div><small>'+esc(p.brand)+'</small><strong>'+esc(p.name)+'</strong><div class="cost">'+money(cents(p.id))+'</div>'+searchCaption(p)+'</button>'+(swapping?act('direct','Swap in','swap','secondary direct','data-id="'+p.id+'" aria-label="Swap in '+esc(p.name)+'"'):'')+'</div>').join('')+'</div>':
  searchFallback())+
  (items.length>count?act('more-hits','Show more','','secondary wide'):'')+
  (within?act('wide','Search all categories','search','link solo'):'')
@@ -397,7 +403,7 @@ function useProduct(i,id){
  commit(x=>{
    if(add){x.ids.push(id);x.on.push(true);x.omit.push(false);x.lock.push(false);x.xy=[]}
    else replacePiece(x,i,id)
- },(add?'Added ':'Swapped in ')+byId(id).brand)
+ },add?'Added '+byId(id).brand:b.on[i]?'Swapped · '+money(total(b))+' selected':'Idea swapped · No gift added')
 }
 function rememberScope(view){
  scope={...view};filtered=scope.age||scope.tag||scope.q?BOARDS.filter(d=>boardMatches(d,scope)):[]
@@ -449,7 +455,10 @@ function run(t){
   case 'all':setAll();break
   case 'copy-store':copyText(byId(id).url);break
   case 'swap':if(swapMode){swapMode=false;render()}openPane('search',{swap:i},true);break
-  case 'result':openPane('item',{id,swap:route.swap},true);break
+  case 'result':if(route.swap!=null)openPane('comparison',{id,swap:route.swap,left:b.ids[route.swap]},true);else openPane('item',{id},true);break
+  case 'compare':beginComparison(id);break
+  case 'compare-details':openPane('item',{id,reading:true},true);break
+  case 'compare-pick':chooseInComparison(i);break
   case 'rename':{let name=$('#new-name').value.trim();if(name!==b.name)commit(x=>x.name=name);closeSheet();break}
   case 'reset':closeSheet();commit(x=>Object.assign(x,x.key==='own'?{on:x.ids.map(()=>false),cap:0,name:'',xy:[],omit:x.ids.map(()=>false),lock:x.ids.map(()=>false)}:fresh(template())),'Board restored');break
   case 'tidy':closeSheet();commit(x=>x.xy=[],'Layout reset');break
@@ -559,5 +568,6 @@ document.addEventListener('pointermove',dragMove)
 document.addEventListener('pointerup',dragEnd)
 document.addEventListener('pointercancel',dragEnd)
 stage.addEventListener('contextmenu',e=>{if(e.target.closest('.cut'))e.preventDefault()})
-window.addEventListener('hashchange',()=>{const v=giftFromHash(location.hash);if(v){clearFilter();go(v.key,v)}else if(location.hash.startsWith('#board=')&&BOARDS.some(d=>d.id===location.hash.slice(7))){clearFilter();go(location.hash.slice(7),fresh(definition(location.hash.slice(7))))}})
+window.addEventListener('hashchange',()=>{if(comparisonFromHash(location.hash))return openComparisonLink();const v=giftFromHash(location.hash);if(v){clearFilter();go(v.key,v)}else if(location.hash.startsWith('#board=')&&BOARDS.some(d=>d.id===location.hash.slice(7))){clearFilter();go(location.hash.slice(7),fresh(definition(location.hash.slice(7))))}})
 boot()
+openComparisonLink()

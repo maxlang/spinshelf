@@ -47,7 +47,7 @@ function alsoFind(p){
  if(/holiday|christmas|ornament|candy cane|gingerbread|peppermint|frasier fir/i.test(p.name))extra+=' christmas xmas'
  return extra
 }
-const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.group,p.category,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p),REFERENCES[p.id]?.publisher,REFERENCES[p.id]?.short,REFERENCES[p.id]?.kind,p.brand==='Blundstone'||p.brand==='Red Wing'?'boot resale':'',p.group==='Boots'?'shoes':''].join(' '))]))
+const hay = new Map(CATALOG.map(p=>[p.id,simplify([p.brand,p.name,p.group,p.category,p.variant,p.id,p.id.slice(1),p.badge,alsoFind(p),REFERENCES[p.id]?.publisher,REFERENCES[p.id]?.short,REFERENCES[p.id]?.also?.publisher,REFERENCES[p.id]?.kind,p.brand==='Blundstone'||p.brand==='Red Wing'?'boot resale':'',p.group==='Boots'?'shoes':''].join(' '))]))
 const searchTerms=q=>simplify(q).split(' ').filter(t=>!['for','the','and','with','a'].includes(t))
 function containsTerm(s,k){
  const t=/^(?:chocolates|yoghurts|yogurts|truffles|bonbons|candles|gifts|teas|mugs|jams|stockings|teachers|cookies|biscuits|backpacks|trains|legos|ornaments|holidays|coffees|caramels)$/.test(k)?k.slice(0,-1):k
@@ -59,11 +59,40 @@ function mayFit(p,b) {
   const def=definition(b.key)
   return !def.age || def.age>=18 || (p.age!=null && p.age<=def.age && ['bricks','play','trains','games'].includes(p.category))
 }
+// Some legacy groups describe an aisle rather than interchangeable gifts.
+// Keep these distinctions in the automatic budget planner as well as in search.
+const purposes=new Map()
+for(const [key,ids] of Object.entries({
+ 'camp mugs':'g206 g212 g271 zmug g286 g287 g293',
+ 'travel flasks':'g003 g280','lunch tins':'g207 g281','water bottles':'g272 g273 g274 g275 g276 g277 g278 g279 zbottle',
+ 'kitchen scales':'g240 g241 g244 g247','coffee servers':'g242 g243 g245 g249',
+ 'paper filters':'g246','coffee storage':'g248',
+ 'earplugs':'zear g115','speakers':'zaudio zclip zpop','headlamps':'g193 zlamp',
+ 'desk lighting':'g181 g195','string lights':'g191 g194',
+ 'chocolate gifts':'zchocolate','cooking pots':'zpot g288','seasonings':'zsalt','zesters':'zzest',
+ 'pens':'zpen zfountain g352','pen trays':'g351 g353','compendiums':'g348 g349',
+ 'hand warmers':'hw07 zglove zliner of28 of32','microscope adapter':'g164',
+ 'packing aids':'g112 g113 g117','bike storage':'g118 g119 g120','adapters':'g114',
+ 'dry bags':'g110','travel towel':'g111','toiletry canisters':'g116','rolling luggage':'g121',
+ 'toiletry bags':'g086 g100 g101 g102','bar soap cases':'g103',
+ 'racing ramps':'re94229 r3ca409','space play':'r66be55',
+ 'trail packs':'g028 g040 g041 g044 g045','carry-on packs':'zmlc zallpa g015 g018 g027 g049',
+ 'pretend treats':'r4d444f re6ce08 r9aa8ce rfdab9a r4651b2 rcfecfd rd982e8 rfa91c5 r4bab00 rd63168',
+ 'track accessories':'l60205 l60238','baseplates':'l11023 l11024 l11026'
+}))for(const id of ids.split(' '))purposes.set(id,key)
+function purpose(p){
+ if(p.group==='Boxed chocolates'||p.group==='Chocolate bars')return 'chocolate gifts'
+ if(p.group==='Space')return 'space play'
+ if(p.group==='Coffee makers')return 'coffee makers'
+ if(p.category==='gear'&&p.group==='Camp kitchen'&&!purposes.has(p.id))return /Plate|Bowl/.test(p.name)?'tableware':'cooking pots'
+ return purposes.get(p.id)||''
+}
 function matches(b,i,{strict=false,brand=false,bigger=false,less=false,style=''}={}) {
   const p=byId(b.ids[i]),tags=words(p.name)
-  const same = x=>p.group===x.group&&p.category===x.category
-  const similar = x=>p.family&&p.family===x.family
-  const score=x=>(same(x)?60:0)+(similar(x)?48:0)+(x.brand===p.brand?6:0)+tags.filter(w=>hay.get(x.id).includes(w)).length*15+(x.why?3:0)+(x.availability==='Backorder'?-13:0)-Math.min(8,Math.abs(p.price-x.price)/Math.max(1,p.price))
+  const job=purpose(p)
+  const same = x=>(job||purpose(x))?job===purpose(x):p.group===x.group&&p.category===x.category
+  const similar = x=>!job&&!purpose(x)&&p.family&&p.family===x.family
+  const score=x=>(same(x)?60:0)+(job&&p.group===x.group?12:0)+(similar(x)?48:0)+(x.brand===p.brand?6:0)+tags.filter(w=>hay.get(x.id).includes(w)).length*15+(x.why?3:0)+(x.availability==='Backorder'?-13:0)-Math.min(8,Math.abs(p.price-x.price)/Math.max(1,p.price))
   return CATALOG.filter(x=>!b.ids.includes(x.id)&&mayFit(x,b)&&
     (style ? x.category==='wear'&&x.group===style : same(x)||similar(x)||(!strict&&p.category==='bricks'&&x.category==='bricks'&&bigger)||(!strict&&p.category==='wear'&&['Shirts','Flannel'].includes(p.group)&&['Shirts','Flannel'].includes(x.group)))&&(!brand||p.brand===x.brand)&&
     (!bigger||x.pieces>p.pieces&&(!p.pieces||p.brand===x.brand))&&(!less||cents(x.id)<cents(p.id))&&(!strict||x.availability!=='Backorder'))
